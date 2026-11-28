@@ -14,7 +14,7 @@ void main() { gl_Position = vec4(position, 0., 1.); }
 const fragment = `
 precision highp float;
 uniform vec2 resolution, pointer;
-uniform float adjustment, pulse, time, shotTime;
+uniform float adjustment, pulse, time, shotTime, travel;
 uniform float chapters[8];
 uniform vec3 inputDrops[5];
 
@@ -122,30 +122,52 @@ vec3 blackWater(vec2 q) {
   return water+oilLight(p,surface,swell);
 }
 
+float coastline(float x, float phase) {
+  return .086 + .061*sin(5.65*x+phase) + .033*sin(14.3*x+phase*.9)
+    + .012*sin(31.*x-phase) + .004*sin(88.*x+phase);
+}
+
 vec3 landscape(vec2 q) {
-  float peak = .10 + .11*sin(q.x*5.8) + .046*sin(q.x*17.0+.4) + .022*sin(q.x*37.);
-  float ridge = smoothstep(-.004,.004,q.y-peak);
-  vec3 sky = mix(vec3(.28,.47,.57),vec3(.045,.095,.18),smoothstep(-.15,.72,q.y));
-  sky += vec3(.55,.39,.24) * (1. - smoothstep(.143,.15,length(q-vec2(.27,.23))));
-  vec3 land = mix(vec3(.051,.11,.17),vec3(.15,.26,.31),smoothstep(-.5,.29,q.y));
-  float reflection = .018 * sin(q.y*112. + .38*sin(q.x*8.));
-  return mix(land + reflection*(1.-smoothstep(-.38,-.1,q.y)), sky, ridge);
+  vec3 sky = mix(vec3(.23,.19,.164),vec3(.039,.047,.049),smoothstep(-.06,.40,q.y));
+  vec2 moon = q-vec2(.22,.164);
+  float distance = length(moon);
+  sky += vec3(.26,.17,.104)*(1.-smoothstep(.027,.030,distance));
+  sky += vec3(.089,.049,.024)*exp(-25.*distance);
+
+  float farRidge = smoothstep(-.004,.004,coastline(q.x+ .06,2.2)+.024-q.y);
+  float nearRidge = smoothstep(-.003,.003,coastline(q.x-.08,5.1)-.025-q.y);
+  sky = mix(sky,vec3(.087,.093,.085),farRidge*.84);
+  sky = mix(sky,vec3(.031,.038,.038),nearRidge);
+
+  vec2 mirror = q+vec2(.0,-.020);
+  mirror.x += .015*sin(mirror.y*100. + time*.42);
+  float streaks = pow(.5+.5*sin(mirror.y*91.+1.6*sin(mirror.x*33.)+time*.69),5.);
+  float lightPath = exp(-11.*abs(mirror.x-.22) - 5.*abs(mirror.y));
+  vec3 water = mix(vec3(.025,.032,.034),vec3(.075,.062,.051),exp(-11.*abs(mirror.y)));
+  water += vec3(.14,.084,.045)*lightPath*streaks;
+  return mix(water,sky,smoothstep(-.005,.019,q.y));
 }
 
 vec3 chapter(vec2 q, float h, float n, int index) {
   vec3 base = spectrumAt(h, 190. + h*990.);
   vec3 photo = landscape(q);
   if (index == 0) {
-    vec2 cell = fract((q + .5) * vec2(3.3, 2.7)) - .5;
-    vec2 card = floor((q + .5) * vec2(3.3, 2.7));
-    float mat = 1. - smoothstep(.43,.45,max(abs(cell.x),abs(cell.y)));
-    float frame = 1. - smoothstep(.41,.43,max(abs(cell.x),abs(cell.y+.045)));
-    float scan = exp(-16. * abs(q.y - (adjustment-.5) - .13*sin(shotTime*1.45) - .12*pulse));
-    vec3 thumbnail = landscape(cell*.96 + card*.13) * (1.12 + .10*card.x);
-    return mix(vec3(.028,.032,.049), mix(vec3(.16,.19,.24), thumbnail * (.59 + scan*.63), frame), mat);
+    vec2 roll = (q+vec2(.444,.177))/vec2(.888,.354);
+    if (any(lessThan(roll,vec2(0.))) || any(greaterThan(roll,vec2(1.)))) return vec3(.023,.020,.017);
+    vec2 grid = roll*vec2(3.,2.);
+    vec2 cell = fract(grid)-.5;
+    vec2 card = floor(grid);
+    float mount = 1.-smoothstep(.45,.47,max(abs(cell.x),abs(cell.y)));
+    float photoArea = 1.-smoothstep(.37,.39,max(abs(cell.x),abs(cell.y-.026)*1.15));
+    vec2 scan = vec2(.19*sin(shotTime*.72), .13*cos(shotTime*.72)) + pointer*.62;
+    float head = exp(-5.5*length(q - scan - vec2(0.,adjustment-.5)));
+    vec3 thumbnail = landscape(cell*vec2(.84,.48)+vec2(card.x*.084, card.y*.063)-vec2(.072,.026));
+    thumbnail *= .66+.55*head + .12*card.y;
+    vec3 frame = mix(vec3(.075,.066,.052)*(1.+.5*head),thumbnail,photoArea);
+    return mix(vec3(.022,.018,.014),frame,mount);
   }
   if (index == 1) {
-    float split = (adjustment-.5)*1.55 + .14*sin(shotTime*1.26) + .12*pulse;
+    float split = (adjustment-.5)*1.55 + .09*sin(shotTime*1.26) + .82*pointer.x;
     float wipe = smoothstep(split-.007, split+.007, q.x);
     return mix(pow(photo,vec3(1.21)), photo * vec3(1.33,1.05,.91) + .038, wipe) + vec3(.24)*exp(-180. * abs(q.x-split));
   }
@@ -155,11 +177,11 @@ vec3 chapter(vec2 q, float h, float n, int index) {
     return mix(photo, lifted, mask) + vec3(.18,.27,.36) * 4.*mask*(1.-mask)*pulse;
   }
   if (index == 3) {
-    float separation = adjustment * (1. + .20*sin(shotTime*1.23) + .28*pulse);
+    float separation = clamp(adjustment * (1. + .20*sin(shotTime*1.23) + .28*pulse) + .70*pointer.x, .04, 1.);
     float tone = dot(photo,vec3(.22,.71,.07));
     vec3 graded = photo * mix(vec3(.86,.99,1.24),vec3(1.6,1.12,.79),smoothstep(.04,.4,tone)*separation);
-    float trace = exp(-145.*abs(q.y + .32 - .16*pow(clamp((q.x+.7)/1.4,0.,1.),1.+1.5*separation)));
-    return mix(photo, graded, adjustment) + trace*vec3(.22,.7,.83);
+    float trace = exp(-177.*abs(q.y + .142 - .258*pow(clamp((q.x+.41)/.82,0.,1.),1.+1.55*separation)));
+    return mix(photo,graded,adjustment) + trace*vec3(.28,.196,.134);
   }
   if (index == 4) {
     float movingFilm = h + ripple(q) + .035*sin(q.y*15. - shotTime*3.9);
@@ -180,7 +202,7 @@ vec3 chapter(vec2 q, float h, float n, int index) {
     return mix(base, shaped, adjustment) + .045*sweep*adjustment;
   }
   vec2 frame = abs(q - pointer*.075);
-  float aperture = mix(.23,.49,adjustment) + .040*sin(shotTime*1.35);
+  float aperture = mix(.23,.49,adjustment) + .030*sin(shotTime*1.35) + .19*pointer.y;
   float edge = max(frame.x*.75 - aperture, frame.y - aperture*.69);
   float inside = 1. - smoothstep(-.004,.004,edge);
   return photo * (.26+1.15*inside) + vec3(.22)*exp(-120.*abs(edge));
@@ -188,32 +210,43 @@ vec3 chapter(vec2 q, float h, float n, int index) {
 
 void main() {
   vec2 q = (gl_FragCoord.xy - .5 * resolution) / min(resolution.x,resolution.y);
-  float h = heightAt(q);
-  float grain = fract(sin(dot(gl_FragCoord.xy,vec2(27.39,83.29))) * 42364.42) - .5;
   vec3 water = blackWater(q);
-  vec3 image = vec3(0.);
-  for (int i=0; i<8; i++) {
-    if (chapters[i] > .001) image += chapters[i] * chapter(q,h,grain,i);
+  vec3 color = water;
+  vec2 gate = q - vec2(-travel*.15,.145);
+  vec2 aperture = abs(gate);
+  float shift = abs(travel)*2.;
+  float frame = max(aperture.x-.50, aperture.y-.236*(1.-shift*.65));
+  float vignette = 1.-smoothstep(-.062,.006,frame);
+  if (vignette > .002) {
+    float h = heightAt(gate);
+    float grain = fract(sin(dot(gl_FragCoord.xy,vec2(27.39,83.29))) * 42364.42) - .5;
+    vec3 image = vec3(0.);
+    float exposure = 0.;
+    for (int i=0; i<8; i++) {
+      if (chapters[i] > .001) {
+        image += chapters[i] * chapter(gate,h,grain,i);
+        exposure += chapters[i];
+      }
+    }
+    float mid = dot(image,vec3(.22,.71,.07));
+    image = mix(vec3(mid)*vec3(1.08,1.,.88), image, .35);
+    color = water*(1.-.96*exposure*vignette) + image*vignette*(1.04-.61*shift);
+    color += vec3(.093,.069,.046)*exp(-205.*abs(frame+.006))*exposure*(1.-shift);
   }
-  vec2 aperture = abs(q - vec2(.0,.10));
-  float projection = (1.-smoothstep(.21,.44,aperture.y)) * (1.-smoothstep(.44,.89,aperture.x));
-  float mid = dot(image,vec3(.22,.71,.07));
-  image = mix(vec3(mid)*vec3(1.08,1.,.88), image, .43);
-  vec3 color = water + image * projection * .8;
   float edge = 1. - smoothstep(.36,1.28,length(q*vec2(.66,.83)));
   gl_FragColor = vec4(vec3(.0025,.002,.0015) + color * edge, 1.);
 
 }
 `;
 
-export function SpectralSurface({ value, mode, action }: { value: number; mode: SpectralMode; action: number }) {
+export function SpectralSurface({ value, mode, action, travel }: { value: number; mode: SpectralMode; action: number; travel: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const fallbackRipple = useRef<HTMLDivElement>(null);
   const rippleAnimation = useRef<Animation>(null);
   const [contextRevision, setContextRevision] = useState(0);
-  const values = useRef({ value, mode });
+  const values = useRef({ value, mode, travel });
   const interact = useRef<((x?: number, y?: number) => void) | null>(null);
-  useEffect(() => { values.current = { value, mode }; }, [value, mode]);
+  useEffect(() => { values.current = { value, mode, travel }; }, [value, mode, travel]);
   const disturb = (x?: number, y?: number, left = .5, top = .46) => {
     if (canvas.current?.hasAttribute("data-live")) {
       interact.current?.(x, y);
@@ -274,6 +307,7 @@ export function SpectralSurface({ value, mode, action }: { value: number; mode: 
     const pointerUniform = gl.getUniformLocation(program, "pointer");
     const chapterUniform = gl.getUniformLocation(program, "chapters[0]");
     const inputDrops = gl.getUniformLocation(program, "inputDrops[0]");
+    const slide = gl.getUniformLocation(program, "travel");
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
     const drops: { x: number; y: number; at: number }[] = [];
     const valuesForGPU = new Float32Array(15);
@@ -282,6 +316,7 @@ export function SpectralSurface({ value, mode, action }: { value: number; mode: 
     if (current >= 0) weights[current] = 1;
     const pointer = { x: 0, y: 0, toX: 0, toY: 0 };
     let shown = values.current.value;
+    let travel = 0;
     let pulse = 0;
     let nextFrame = 0;
     const start = performance.now();
@@ -294,6 +329,7 @@ export function SpectralSurface({ value, mode, action }: { value: number; mode: 
         previous = now;
         const blend = reduced.matches ? 1 : 1 - Math.exp(-Math.min(150, elapsed) / 112);
         shown += (values.current.value - shown) * blend;
+        travel += (values.current.travel - travel) * blend;
         pointer.x += (pointer.toX - pointer.x) * blend;
         pointer.y += (pointer.toY - pointer.y) * blend;
         const time = Math.max(0, (now - start) / 1000);
@@ -314,6 +350,7 @@ export function SpectralSurface({ value, mode, action }: { value: number; mode: 
         gl.uniform2f(resolution, width, height);
         gl.uniform1f(timeUniform, reduced.matches ? 0 : time);
         gl.uniform1f(shotTime, reduced.matches ? 0 : time - shotStart);
+        gl.uniform1f(slide, reduced.matches ? 0 : travel);
         gl.uniform1f(adjustment, shown);
         gl.uniform1f(pulseUniform, pulse);
         gl.uniform2f(pointerUniform, pointer.x, pointer.y);

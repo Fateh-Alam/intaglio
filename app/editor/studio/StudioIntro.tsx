@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type WheelEvent } from "react";
 import { IconX } from "@tabler/icons-react";
 import { isDesktopApp } from "../../lib/platform";
 import { SpectralSurface } from "./SpectralSurface";
@@ -25,7 +25,8 @@ function StudioDialog({ children, onClose, label }: { children: ReactNode; onClo
 }
 
 const FRAMES = [{ id: null, label: "Etch" }, ...CHAPTERS] as const;
-const FRAME_WIDTH = 132;
+const FRAME_WIDTH = 116;
+const HANDOFF_MS = 280;
 const last = FRAMES.length - 1;
 const clampFrame = (frame: number) => Math.max(0, Math.min(last, frame));
 
@@ -33,6 +34,9 @@ export function StudioIntro({ close, start }: { close: () => void; start: (chapt
   const dialog = useRef<HTMLDialogElement>(null);
   const transport = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; frame: number; axis?: "x" | "y" } | null>(null);
+  const wheel = useRef({ distance: 0, lastAt: -Infinity, advanced: false });
+  const handoff = useRef<number | null>(null);
+  const [closing, setClosing] = useState(false);
   const [position, setPosition] = useState(0);
   const [pull, setPull] = useState(0);
   const [dragging, setDragging] = useState(false);
@@ -59,17 +63,51 @@ export function StudioIntro({ close, start }: { close: () => void; start: (chapt
     }).catch(() => undefined) : Promise.resolve(undefined);
     return () => {
       closed = true;
+      if (handoff.current !== null) window.clearTimeout(handoff.current);
       element?.close();
       void fullscreen.then((window) => window?.setFullscreen(false)).catch(() => undefined);
     };
   }, []);
 
+  const exit = (destination: () => void) => {
+    if (handoff.current !== null) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      destination();
+      return;
+    }
+    setClosing(true);
+    handoff.current = window.setTimeout(destination, HANDOFF_MS);
+  };
+
   const openFrame = () => {
-    if (chapter) start(chapter, tool);
+    if (chapter) exit(() => start(chapter, tool));
     else setPosition(1);
   };
 
+  const advance = (event: WheelEvent<HTMLElement>) => {
+    if (closing) return;
+    const sensitivity = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1;
+    if (event.altKey) {
+      setAmount((value) => Math.max(0, Math.min(1, value - event.deltaY * sensitivity * .0015)));
+      return;
+    }
+    const delta = (Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY) * sensitivity;
+    const gesture = wheel.current;
+    const now = performance.now();
+    if (now - gesture.lastAt > 175) {
+      gesture.distance = 0;
+      gesture.advanced = false;
+    }
+    gesture.lastAt = now;
+    if (gesture.advanced) return;
+    gesture.distance += delta;
+    if (Math.abs(gesture.distance) < 32) return;
+    gesture.advanced = true;
+    setPosition((value) => clampFrame(Math.round(value) + Math.sign(gesture.distance)));
+  };
+
   const key = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (closing) return;
     if (event.key === "Enter") openFrame();
     else if (event.key === "ArrowRight") setPosition(clampFrame(frame + 1));
     else if (event.key === "ArrowLeft") setPosition(clampFrame(frame - 1));
@@ -100,72 +138,69 @@ export function StudioIntro({ close, start }: { close: () => void; start: (chapt
     setPull(0);
     if (axis === "y" && gesture && event.clientY - gesture.y < -54) return openFrame();
     if (!axis) {
-      const center = event.currentTarget.getBoundingClientRect().left + event.currentTarget.clientWidth / 2;
-      const offset = Math.round((event.clientX - center) / FRAME_WIDTH);
-      if (offset) return setPosition(clampFrame(frame + offset));
-      if (event.detail > 1) return openFrame();
+      const bounds = event.currentTarget.getBoundingClientRect();
+      const mark = Math.floor((event.clientX - bounds.left) / (bounds.width / FRAMES.length));
+      return setPosition(clampFrame(mark));
     }
     setPosition(frame);
   };
 
   return (
-    <dialog ref={dialog} aria-labelledby="etch-intro-title" onCancel={(event) => { event.preventDefault(); close(); }}
-      className="ui-root fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden border-0 bg-[#060504] p-0 text-[#eee2d0] backdrop:bg-[#060504]">
-      <div className="absolute inset-0 cursor-crosshair bg-[radial-gradient(ellipse_at_48%_37%,#16120e,#090806_52%,#030302_92%)]"
-        onWheel={(event) => setAmount((value) => Math.max(0, Math.min(1, value - event.deltaY * 0.0014)))}>
-        <SpectralSurface mode={mode} value={amount} action={action} />
+    <dialog ref={dialog} aria-labelledby="etch-intro-title" onWheel={advance}
+      onCancel={(event) => { event.preventDefault(); exit(close); }}
+      data-closing={closing || undefined} data-arrival={!chapter || undefined}
+      className="etch-walkthrough ui-root fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden border-0 bg-[#050403] p-0 text-[#eee2d0] backdrop:bg-[#050403]">
+      <div className="absolute inset-0 cursor-crosshair">
+        <SpectralSurface mode={mode} value={amount} action={action} travel={position - frame} />
       </div>
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/55 via-transparent to-black/95" />
-      <div className="absolute inset-x-0 top-0 flex items-start justify-between px-6 pt-5 sm:px-10 sm:pt-8">
-        <div className="pointer-events-none select-none text-[21px] font-medium tracking-[-.06em]">Etch</div>
-        <button type="button" onClick={close} className="ui-focus rounded px-2 py-1 text-xs text-white/70 hover:text-white">
-          <kbd className="mr-1.5 font-mono text-white/90">Esc</kbd> Leave walkthrough
-        </button>
-      </div>
-      <section key={mode} className="etch-walkthrough-caption pointer-events-none absolute bottom-[145px] left-6 right-6 sm:bottom-[175px] sm:left-10 sm:right-10" aria-describedby="etch-walkthrough-instruction">
-        <h1 id="etch-intro-title" className="type-display max-w-[16em] text-[clamp(3rem,7.35vw,7.7rem)] leading-[.86] drop-shadow-lg">
-          {topic?.title ?? "Everything starts with light."}
-        </h1>
-        <p id="etch-walkthrough-instruction" className="mt-4 max-w-xl text-sm leading-relaxed text-white/85 sm:text-base">
-          {experiment?.experiment ?? topic?.prompt ?? "Brush across the water to send a ripple. Pull the strip left to begin."}
-        </p>
-        {topic && <ul className="mt-4 grid max-w-[66rem] gap-2 text-[12px] leading-relaxed text-white/80 md:grid-cols-3 md:gap-5">
-          {topic.topics.map((point) => <li className="border-l border-white/35 pl-3" key={point}>{point}</li>)}
-        </ul>}
-        {chapter === "create" && <div className="pointer-events-auto mt-3 flex flex-wrap gap-3 text-xs text-white/80">
-          {STUDIO_TOOLS.map((item, index) => <span key={item.id} onPointerEnter={() => setTool(item.id)}
-            className={tool === item.id ? "text-white underline decoration-white/55 underline-offset-4" : "text-white/60"}>
-            {index + 1} {LESSONS[item.id].title}
-          </span>)}
-          {tool === "motion" && <a className="ui-focus text-white/65 underline" href="/studio/attribution.txt" target="_blank" rel="noreferrer">Practice photo credit</a>}
+      <div className="etch-walkthrough-vignette pointer-events-none absolute inset-0" aria-hidden />
+      <button type="button" onClick={() => exit(close)} className="etch-walkthrough-exit ui-focus absolute rounded">
+        Leave <kbd>esc</kbd>
+      </button>
+      <section className="etch-walkthrough-caption" aria-describedby="etch-walkthrough-instruction">
+        <div key={mode} className="etch-caption-exposure">
+          <h1 id="etch-intro-title" className="type-display">{topic?.title ?? "Etch"}</h1>
+          <p id="etch-walkthrough-instruction">
+            {experiment?.experiment ?? topic?.prompt ?? "Swipe to begin."}
+          </p>
+        </div>
+        {chapter === "create" && <div className="etch-walkthrough-tools" role="group" aria-label="Creative experiments">
+          {STUDIO_TOOLS.map((item) => <button type="button" key={item.id} onPointerEnter={() => setTool(item.id)}
+            onClick={() => setTool(item.id)} aria-pressed={tool === item.id} className="ui-focus">
+            {LESSONS[item.id].title}
+          </button>)}
         </div>}
       </section>
-      <div className="absolute inset-x-0 bottom-0 border-t border-[#eee2d0]/15 bg-[#0d0b09]/95 pt-3 pb-3">
-        <div className="pointer-events-none absolute top-2 bottom-9 left-1/2 z-10 w-px bg-[#e2ac8b] shadow-[0_0_13px_2px_#b46d4866]" />
+      {topic && <details key={chapter} className="etch-walkthrough-notes">
+        <summary className="ui-focus">{FRAMES[frame].label} notes</summary>
+        <ul className="space-y-2">
+          {topic.topics.map((point) => <li key={point}>{point}</li>)}
+        </ul>
+        {chapter === "create" && <a className="ui-focus mt-3 block underline" href="/studio/attribution.txt" target="_blank" rel="noreferrer">Practice photo credit</a>}
+      </details>}
+      <div className="etch-film-edge">
         <div ref={transport} role="slider" aria-label="Film transport" aria-valuemin={0} aria-valuemax={last} aria-valuenow={frame}
-          aria-valuetext={FRAMES[frame].label} tabIndex={0} onKeyDown={key}
+          aria-valuetext={FRAMES[frame].label} aria-describedby="etch-film-gesture" tabIndex={0} onKeyDown={key}
           onPointerDown={(event) => {
+            if (closing || !event.isPrimary || event.button !== 0) return;
+            event.currentTarget.focus({ preventScroll: true });
             event.currentTarget.setPointerCapture(event.pointerId);
             drag.current = { x: event.clientX, y: event.clientY, frame };
             setDragging(true);
           }}
           onPointerMove={dragFilm} onPointerUp={releaseFilm} onPointerCancel={() => {
-            drag.current = null; setDragging(false); setPull(0); setPosition(frame);
+            drag.current = null;
+            setDragging(false);
+            setPull(0);
+            setPosition(frame);
           }}
-          className="group relative h-[76px] w-full cursor-grab touch-none select-none overflow-visible focus-visible:outline-none active:cursor-grabbing">
-          <div className={`pointer-events-none absolute left-1/2 flex h-full ${dragging ? "" : "motion-safe:transition-transform motion-safe:duration-[460ms] motion-safe:ease-[cubic-bezier(.16,1,.3,1)]"}`}
-            style={{ transform: `translate3d(${-position * FRAME_WIDTH - FRAME_WIDTH / 2}px,${pull}px,0)` }}>
-            {FRAMES.map((item, index) => <div key={item.label} style={{ width: FRAME_WIDTH }} aria-hidden className={`relative grid place-content-center overflow-hidden border-r border-black/70 text-center text-sm font-medium ${index === frame ? "bg-[#cd8a70] text-[#20140f] group-focus-visible:ring-1 group-focus-visible:ring-inset group-focus-visible:ring-[#f3d1ac]" : "bg-[#2a221c] text-[#dfcdb8]"}`}>
-              <div className="absolute inset-x-1 top-1 h-1.5 bg-[repeating-linear-gradient(90deg,_#100c09_0_7px,_transparent_7px_15px)]" />
-              <div className="absolute inset-x-1 bottom-1 h-1.5 bg-[repeating-linear-gradient(90deg,_#100c09_0_7px,_transparent_7px_15px)]" />
-              {item.label}
-            </div>)}
-          </div>
+          className="etch-film-marks ui-focus" data-dragging={dragging || undefined}
+          style={{ transform: `translateY(${pull * .40}px)` }}>
+          {FRAMES.map((item, index) => <span key={item.label} aria-hidden data-current={index === frame || undefined} />)}
         </div>
-        <p role="status" className="pointer-events-none relative z-10 mx-4 mt-2 text-center text-xs text-white/75">
-          {chapter ? `Drag to travel · Pull up or press Enter to ${topic?.open.toLowerCase()} · Space to interact` : "Drag the strip left · Arrow keys move the film · Space sends a ripple"}
-        </p>
+        <p id="etch-film-gesture">{topic ? `Pull up or press ↵ to ${topic.open.toLowerCase()}` : "Drag the film edge · ← →"}</p>
       </div>
+      <div className="etch-walkthrough-shutter pointer-events-none absolute inset-0" aria-hidden />
     </dialog>
   );
 }

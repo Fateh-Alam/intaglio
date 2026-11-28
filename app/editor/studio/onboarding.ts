@@ -13,16 +13,12 @@ export type SpectralMode = Exclude<Chapter, "create"> | "motion" | "exposure" | 
 export const WALKTHROUGH: Record<Chapter, {
   title: string;
   prompt: string;
-  adjustment: string;
-  gesture: string;
   open: string;
   topics: string[];
 }> = {
   library: {
     title: "From folder to photograph",
-    prompt: "Sweep across the contact sheet to inspect a frame. Etch keeps the entire shoot within reach while you cull.",
-    adjustment: "Scan position",
-    gesture: "Sweep the sheet",
+    prompt: "Sweep across the contact sheet to bring different frames into light.",
     open: "Open Library",
     topics: [
       "Reference a folder of RAW or finished photos on this Mac. Keep the files where they are.",
@@ -32,9 +28,7 @@ export const WALKTHROUGH: Record<Chapter, {
   },
   edit: {
     title: "Read the whole photograph",
-    prompt: "Move the comparison line across the scene. Look for changes in dark detail, highlights, and color.",
-    adjustment: "Comparison position",
-    gesture: "Move the comparison",
+    prompt: "Drag across the photograph to move the before-and-after line.",
     open: "Try the Edit panel",
     topics: [
       "Open JPEG, PNG, WebP, or a supported camera RAW. Set white balance and exposure before shaping contrast.",
@@ -44,9 +38,7 @@ export const WALKTHROUGH: Record<Chapter, {
   },
   masks: {
     title: "Give an edit a boundary",
-    prompt: "Drag the selection across the scene. The local adjustment follows its coverage.",
-    adjustment: "Edge softness",
-    gesture: "Place a soft mask",
+    prompt: "Drag the window of light. Everything outside it holds still.",
     open: "Try masking a photo",
     topics: [
       "Start with a brush, radial, linear, luminance, or color-range mask.",
@@ -56,9 +48,7 @@ export const WALKTHROUGH: Record<Chapter, {
   },
   grade: {
     title: "Shape how color relates",
-    prompt: "Move the color separation control. Watch the cool shadows and warm highlights change independently.",
-    adjustment: "Color separation",
-    gesture: "Swap the response",
+    prompt: "Drag sideways to change the balance between warm highlights and cool shadows.",
     open: "Open Grade",
     topics: [
       "Start with Film Looks, tone curves, the color mixer, or wheels. Open scopes to inspect luminance and color.",
@@ -69,8 +59,6 @@ export const WALKTHROUGH: Record<Chapter, {
   create: {
     title: "Give the frame a new behavior",
     prompt: "Use the spectral surface to explore local motion, a second exposure, or the response of a film stock.",
-    adjustment: "Spectral response",
-    gesture: "Disturb the surface",
     open: "Open Creative Studio",
     topics: [
       "Browse Effects, preview a look before applying it, then reorder and tune the effect stack.",
@@ -80,9 +68,7 @@ export const WALKTHROUGH: Record<Chapter, {
   },
   deliver: {
     title: "Make the final frame",
-    prompt: "Close the aperture around the composition. Use the frame edges to check what survives the crop.",
-    adjustment: "Frame aperture",
-    gesture: "Reframe the print",
+    prompt: "Drag up or down within the photograph to change the crop.",
     open: "Open export",
     topics: [
       "Save an editable .etch project with the original and its project assets. Open it later from Finder or File.",

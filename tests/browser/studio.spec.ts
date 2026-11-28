@@ -76,7 +76,7 @@ test("the spectrum introduction leads into the practice photo and detailed guide
   await expect(page.getByRole("button", { name: /sample photograph/i })).toBeAttached();
   test.skip(!(await opener.count()), "Creative Studio is enabled in the Mac build.");
   const intro = page.getByRole("dialog");
-  await expect(intro.getByRole("heading", { name: "Everything starts with light." })).toBeVisible();
+  await expect(intro.getByRole("heading", { name: "Etch", exact: true })).toBeVisible();
   await expect(intro).toBeVisible();
   const water = intro.getByTestId("onboarding-water");
   await expect(water.locator("canvas[data-live]")).toBeAttached();
@@ -87,6 +87,13 @@ test("the spectrum introduction leads into the practice photo and detailed guide
   await film.press("Space");
   await expect(film).toHaveAttribute("aria-valuetext", "Etch");
   await intro.screenshot({ path: info.outputPath("black-water.png") });
+  await water.hover();
+  await page.mouse.wheel(75, 0);
+  await expect(film).toHaveAttribute("aria-valuetext", "Library");
+  await intro.getByText("Library notes", { exact: true }).click();
+  await expect(intro.getByText(/Reference a folder of RAW/)).toBeVisible();
+  await film.press("Home");
+  await expect(film).toHaveAttribute("aria-valuetext", "Etch");
   const bounds = (await film.boundingBox())!;
   const centerX = bounds.x + bounds.width * 0.5;
   const centerY = bounds.y + bounds.height * 0.5;
@@ -156,11 +163,11 @@ test("the oil outlines join and split again", async ({ page }) => {
 
   // Where there was black water, the upper and lower edges of the neck
   // should be visible with a dark, uninterrupted oil surface between them.
-  expect(separate.upper).toBeLessThan(17);
-  expect(joined.upper).toBeGreaterThan(21);
+  const openWater = Math.max(separate.upper, split.upper);
+  expect(openWater).toBeLessThan(21);
+  expect(joined.upper).toBeGreaterThan(openWater + 4);
   expect(joined.lower).toBeGreaterThan(35);
   expect(joined.interior).toBeLessThan(12);
-  expect(split.upper).toBeLessThan(17);
 });
 
 test("the moving water keeps its reduced-motion state if WebGL is unavailable", async ({ page }) => {

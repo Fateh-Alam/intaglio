@@ -50,8 +50,197 @@
   box-shadow: 0 0 12px #b5834e61;
 }
 
+.etch-walkthrough {
+  --etch-edge-inset: clamp(22px, 4.75vw, 90px);
+  overscroll-behavior: none;
+}
+
+.etch-walkthrough-vignette {
+  background: linear-gradient(180deg, #03020166, transparent 18%, transparent 64%, #040302e8 93%);
+}
+
+.etch-walkthrough-exit {
+  z-index: 2;
+  top: clamp(20px, 3vh, 38px);
+  right: var(--etch-edge-inset);
+  padding: 6px 0 6px 8px;
+  color: #e7d7bf9b;
+  font-size: 12px;
+  transition: color .18s ease;
+}
+
+.etch-walkthrough-exit:hover, .etch-walkthrough-exit:focus-visible { color: #f2dec3; }
+
+.etch-walkthrough-exit kbd {
+  margin-inline-start: .65em;
+  color: #e7d7bf7d;
+  font-family: var(--font-geist-mono), monospace;
+  font-size: 10px;
+}
+
 .etch-walkthrough-caption {
-  animation: etch-caption-expose .56s cubic-bezier(.19, 1, .22, 1) both;
+  pointer-events: none;
+  position: absolute;
+  inset-inline: min(17vw, 16rem);
+  bottom: clamp(96px, 16vh, 172px);
+  text-align: center;
+}
+
+.etch-walkthrough-caption h1 {
+  margin: 0;
+  font-size: clamp(32px, 4.7vw, 72px);
+  line-height: 1;
+  font-weight: 400;
+  color: #eee4d5;
+  text-wrap: balance;
+}
+
+.etch-walkthrough[data-arrival] h1 { font-size: clamp(48px, 6.5vw, 98px); }
+
+.etch-walkthrough-caption p {
+  max-width: 28rem;
+  margin: 13px auto 0;
+  color: #b9ab97;
+  font-size: clamp(12px, 1.1vw, 15px);
+  line-height: 1.55;
+  text-wrap: balance;
+}
+
+.etch-walkthrough-caption .etch-caption-exposure {
+  animation: etch-caption-expose .62s cubic-bezier(.18,.65,.22,1) both;
+}
+
+.etch-walkthrough[data-arrival] .etch-caption-exposure {
+  animation-duration: 1.5s;
+  animation-delay: .55s;
+}
+
+.etch-walkthrough-tools {
+  pointer-events: auto;
+  display: flex;
+  justify-content: center;
+  gap: clamp(9px, 1.4vw, 24px);
+  margin-top: 12px;
+}
+
+.etch-walkthrough-tools button {
+  padding: 4px 2px;
+  color: #b9ab97;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.etch-walkthrough-tools button[aria-pressed="true"] {
+  color: #e3b392;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.etch-film-edge {
+  position: absolute;
+  inset-inline: 50% auto;
+  bottom: clamp(17px, 3.4vh, 43px);
+  transform: translateX(-50%);
+  width: max-content;
+  text-align: center;
+  color: #ac9a83;
+  font-size: 11px;
+}
+
+.etch-film-marks {
+  display: flex;
+  width: 196px;
+  margin-inline: auto;
+  height: 33px;
+  touch-action: none;
+  cursor: grab;
+  border-radius: 4px;
+  user-select: none;
+  transition: transform .4s cubic-bezier(.18,.75,.22,1);
+}
+
+.etch-film-marks[data-dragging] {
+  cursor: grabbing;
+  transition: none;
+}
+
+.etch-film-marks span {
+  flex: 1;
+  position: relative;
+  pointer-events: none;
+}
+
+.etch-film-marks span::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 1px;
+  background: #695c4b;
+  transform: translate(-50%,-50%);
+  transition: width .28s ease, background-color .28s ease, box-shadow .28s ease;
+}
+
+.etch-film-marks span[data-current]::after {
+  width: 21px;
+  height: 2px;
+  background: #cc9771;
+  box-shadow: 0 0 8px #cc97715e;
+}
+
+.etch-film-marks:focus-visible { outline: none; }
+.etch-film-marks:focus-visible span[data-current]::after {
+  background: #f0bb94;
+  box-shadow: 0 0 0 2px #200f0b, 0 0 0 3px #a57754;
+}
+
+.etch-film-edge p { padding-inline: 8px; }
+
+.etch-walkthrough-notes {
+  position: absolute;
+  right: var(--etch-edge-inset);
+  bottom: clamp(32px, 4vh, 54px);
+  z-index: 2;
+  width: max-content;
+  max-width: min(310px, 42vw);
+  font-size: 11px;
+  color: #ab9b84;
+}
+
+.etch-walkthrough-notes summary {
+  cursor: pointer;
+  text-align: right;
+  list-style: none;
+  border-radius: 3px;
+}
+
+.etch-walkthrough-notes summary::-webkit-details-marker { display: none; }
+.etch-walkthrough-notes summary::after { content: " +"; margin-left: .4em; color: #ce9675; }
+.etch-walkthrough-notes[open] summary::after { content: " −"; }
+.etch-walkthrough-notes[open] {
+  background: #16120fec;
+  border: 1px solid #73614951;
+  border-radius: 7px;
+  padding: 13px 15px;
+  color: #e0d3be;
+}
+
+.etch-walkthrough-notes ul { margin-top: 12px; line-height: 1.5; }
+
+.etch-walkthrough-shutter {
+  z-index: 3;
+  background: #030201;
+  opacity: 0;
+}
+
+.etch-walkthrough[data-closing] .etch-walkthrough-shutter {
+  animation: etch-shutter-close .28s cubic-bezier(.33,0,.63,1) both;
+}
+
+@keyframes etch-shutter-close {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @keyframes etch-water-swell {
@@ -67,13 +256,23 @@
 }
 
 @keyframes etch-caption-expose {
-  from { opacity: .28; transform: translateY(16px); }
-  to { opacity: 1; transform: translateY(0); }
+  from { opacity: 0; transform: translateY(7px); filter: blur(3px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .etch-water-fallback::before,
   .etch-oil-fallback,
-  .etch-walkthrough-caption { animation: none; }
+  .etch-walkthrough-caption .etch-caption-exposure,
+  .etch-walkthrough[data-closing] .etch-walkthrough-shutter { animation: none; }
+  .etch-film-marks,
+  .etch-film-marks span::after { transition: none; }
   .etch-oil-fallback { transform: translate(-46%, -48%); }
+}
+
+@media (max-width: 720px) {
+  .etch-walkthrough-caption { inset-inline: 20px; }
+  .etch-walkthrough-notes { bottom: 74px; }
+  .etch-walkthrough-notes[open] { max-width: min(310px, 80vw); }
+  .etch-walkthrough-tools { gap: 9px; }
 }

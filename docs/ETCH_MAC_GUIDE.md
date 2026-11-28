@@ -2,9 +2,9 @@
 
 ## The first launch
 
-Etch opens its walkthrough in a macOS full-screen Space. Press and drag across the black water to disturb the oil-film edges. Drag the film strip left to move from the opening frame into the Library chapter. Drag it right to return. The fixed line in the center reads the chapter that is under it.
+Etch opens into black water in a macOS full-screen Space. Drag across the scene to disturb the oil edges. Swipe or scroll to expose the next chapter. You can also drag the row of marks near the bottom or use the left and right arrow keys.
 
-Use the left and right arrow keys for the same movement. With the film strip focused, press Space to interact with the scene and Up or Down to adjust its response. The Create chapter lets you try Motion, Exposure, and Film with 1, 2, and 3. Pull the strip up or press Enter to open the actual workspace for the selected chapter. Press Escape to leave. Find the walkthrough again under **Help → Etch Walkthrough**.
+Each chapter responds to a different gesture within the light. Space lets you interact from the keyboard. Use Up or Down to adjust the scene and 1, 2, or 3 to switch experiments in Create. Open the notes beside the frame marks for the complete feature list. Pull the marks up or press Enter to open the current workspace. Escape leaves the walkthrough. Replay it under **Help → Etch Walkthrough**.
 
 ## Library and RAW
 

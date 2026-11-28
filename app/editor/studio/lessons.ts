@@ -11,7 +11,7 @@ export const LESSONS: Record<StudioTool, {
   motion: {
     title: "Motion Prints",
     action: "Disturb the surface",
-    experiment: "Touch the film to send a ripple through the spectrum. Drag the thickness control to separate the colors.",
+    experiment: "Brush across the surface to send a ripple through the film.",
     slider: "Film thickness",
     project: "Make reflections move while the surrounding scene stays still.",
     sections: [
@@ -43,7 +43,7 @@ export const LESSONS: Record<StudioTool, {
   exposure: {
     title: "Double Exposure",
     action: "Overlap two films",
-    experiment: "Turn the control to bring a second spectral field through the first. Watch what happens where bright bands overlap.",
+    experiment: "Drag one exposure through the other and watch the light build where they overlap.",
     slider: "Layer overlap",
     project: "Align and blend two photographs in a single frame.",
     sections: [
@@ -74,7 +74,7 @@ export const LESSONS: Record<StudioTool, {
   stock: {
     title: "Film Stock",
     action: "Tune the emulsion",
-    experiment: "Change the amount of texture and color response across the same spectral image. Look at the bright and dark parts separately.",
+    experiment: "Move the light across the frame. Grain responds differently in shadows and highlights.",
     slider: "Emulsion response",
     project: "Build a reusable recipe for grain, halation, and tone-dependent color.",
     sections: [
