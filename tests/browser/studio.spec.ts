@@ -111,6 +111,58 @@ test("the spectrum introduction leads into the practice photo and detailed guide
   await expect(page.getByRole("heading", { name: "Shape the grain response" })).toBeVisible();
 });
 
+test("the oil outlines join and split again", async ({ page }) => {
+  await page.setViewportSize({ width: 1120, height: 730 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const start = Date.UTC(2026, 0, 1);
+  await page.clock.install({ time: start });
+  await page.clock.pauseAt(start + 1000);
+  await page.goto("/editor/");
+  test.skip(!(await page.getByText("Etch walkthrough", { exact: true }).count()), "Creative Studio is enabled in the Mac build.");
+  const water = page.getByTestId("onboarding-water");
+  await expect(water).toBeVisible();
+
+  const measureNeck = async () => {
+    const frame = await water.screenshot();
+    return page.evaluate(async (base64) => {
+      const bitmap = await createImageBitmap(await (await fetch("data:image/png;base64," + base64)).blob());
+      const canvas = document.createElement("canvas");
+      canvas.width = 1120;
+      canvas.height = 730;
+      const ctx = canvas.getContext("2d")!;
+      ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      const brightestRed = (x: number, y: number, width: number, height: number) => {
+        const rgba = ctx.getImageData(x, y, width, height).data;
+        let peak = 0;
+        for (let offset = 0; offset < rgba.length; offset += 4) peak = Math.max(peak, rgba[offset]);
+        return peak;
+      };
+      return {
+        upper: brightestRed(545, 100, 40, 132),
+        interior: brightestRed(550, 176, 20, 60),
+        lower: brightestRed(545, 235, 40, 125),
+      };
+    }, frame.toString("base64"));
+  };
+
+  await page.clock.fastForward(200);
+  await expect(water.locator("canvas[data-live]")).toBeAttached();
+  const separate = await measureNeck();
+  await page.clock.fastForward(5100);
+  const joined = await measureNeck();
+  await page.clock.fastForward(7600);
+  const split = await measureNeck();
+
+  // Where there was black water, the upper and lower edges of the neck
+  // should be visible with a dark, uninterrupted oil surface between them.
+  expect(separate.upper).toBeLessThan(17);
+  expect(joined.upper).toBeGreaterThan(21);
+  expect(joined.lower).toBeGreaterThan(35);
+  expect(joined.interior).toBeLessThan(12);
+  expect(split.upper).toBeLessThan(17);
+});
+
 test("the moving water keeps its reduced-motion state if WebGL is unavailable", async ({ page }) => {
   await page.setViewportSize({ width: 1000, height: 700 });
   await page.addInitScript(() => {

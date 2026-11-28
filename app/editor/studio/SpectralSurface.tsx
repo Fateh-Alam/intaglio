@@ -55,35 +55,43 @@ float mirroredLight(vec2 p) {
   return .004 + envelope * (.012 + .076*crests + .022*capillary);
 }
 
-vec3 oilRim(vec2 q, vec2 center, float radius, float phase, float swell) {
-  vec2 p = (q-center) * vec2(1., 1.20);
-  float dist = length(p);
-  float theta = atan(p.y, p.x);
-  float fold = .13*sin(theta*2. + phase - time*.74)
-    + .082*sin(theta*3. - phase + time*1.09)
-    + .034*cos(theta*5. + phase + time*1.62);
-  float d = dist - radius*(1.+fold) + swell*.023;
-  if (abs(d) > radius+.048) return vec3(0.);
-  vec2 normal = p / max(.001,dist);
+// The distance and outward direction are carried together so light follows
+// the shared surface even where the neck is almost pinched off.
+vec3 oilBody(vec2 q, vec2 center, float radius, float phase) {
+  vec2 p = (q-center) * vec2(1.,1.24);
+  float distance = length(p);
+  float angle = atan(p.y, p.x);
+  float fold = .105*sin(angle*2. + phase - time*.36)
+    + .048*sin(angle*3. - phase + time*.53);
+  return vec3(distance-radius*(1.+fold), p/max(.001,distance));
+}
 
-  float rim = exp(-125.*abs(d));
-  float lip = exp(-252.*abs(d+.008));
-  float halo = exp(-47.*abs(d));
-  float glint = pow(.5+.5*cos(theta + phase + time*1.30), 12.);
-  float catchlight = pow(.5+.5*cos(theta - phase*.65 - time*.68), 28.);
-  float thickness = 365. + 166.*sin(theta*2. - time*1.6 + phase) + 1900.*d;
+vec3 joinOil(vec3 a, vec3 b, float width) {
+  float t = clamp(.5 + .5*(b.x-a.x)/width, 0., 1.);
+  return vec3(mix(b.x,a.x,t) - width*t*(1.-t), mix(b.yz,a.yz,t));
+}
+
+vec3 oilLight(vec2 p, vec3 surface, float swell) {
+  float d = surface.x;
+  if (d > .065) return vec3(0.);
+  vec2 normal = surface.yz / max(.12,length(surface.yz));
+  float rim = exp(-142.*abs(d));
+  float innerLip = exp(-245.*abs(d+.006));
+  float interior = 1.-smoothstep(-.019,-.004,d);
+  float phase = dot(p,vec2(27.,-36.)) - time*2.65 + 1.4*sin(p.y*14.+time*.62);
+  float glint = pow(.5+.5*cos(phase), 6.);
+  float rake = pow(max(0.,.50-.47*normal.y+.16*normal.x), 2.);
+  float thickness = 415. + 90.*sin(phase*.57) + 2600.*d;
   vec3 interference = .5-.5*cos(6.283185*thickness / vec3(656.,546.,456.));
-  vec3 copper = mix(vec3(.92,.64,.41), interference, .22);
-  vec3 bent = vec3(
-    mirroredLight(q + normal*.026),
-    mirroredLight(q + normal*.036),
-    mirroredLight(q + normal*.050)
+  vec3 copper = mix(vec3(.79,.48,.29),interference,.12);
+  vec3 refracted = vec3(
+    mirroredLight(p+normal*.022),
+    mirroredLight(p+normal*.034),
+    mirroredLight(p+normal*.045)
   );
-  float interior = smoothstep(-.024,-.002,-d);
-  float highlight = .20 + .80*glint + .50*catchlight + min(.35, abs(swell)*.45);
-  return bent * (rim*1.45 + interior*.55) * vec3(.95,.80,.63)
-    + copper * (rim * .37*highlight + halo * .058*glint)
-    + lip * (.022 + .21*catchlight) * vec3(.93,.82,.67);
+  return refracted*vec3(.82,.67,.55)*(rim*.85+interior*.30)
+    + copper*rim*(.11 + .15*rake + .16*glint + .14*abs(swell))
+    + vec3(.74,.59,.43)*innerLip*(.025+.079*rake*glint);
 }
 
 vec3 blackWater(vec2 q) {
@@ -92,17 +100,26 @@ vec3 blackWater(vec2 q) {
   float cycle = mod(time+.88, 6.4);
   float crest = front - cycle*.225;
   float swell = sin(56.*crest) * exp(-26.*abs(crest)) * exp(-.69*cycle);
-  vec2 p = q + vec2(wave*.095, wave*.125 + swell*.013);
-  vec3 water = mirroredLight(p) * vec3(.83,.76,.66);
-  water += pow(max(0., swell), 2.) * vec3(.17,.13,.089);
-  float t = time;
-  vec2 large = vec2(-.23 + .135*sin(.65*t), .14 + .070*sin(.84*t+.2));
-  vec2 middle = vec2(.23 + .105*sin(.88*t+2.4), .062 + .105*sin(.76*t+1.7));
-  vec2 small = middle + vec2(.17*cos(.92*t-.58), .13*sin(.92*t-.58)-.049);
-  water += oilRim(p, large, .225 + adjustment*.041 + .016*sin(t*1.46), .55, swell);
-  water += oilRim(p, middle, .120 + .012*sin(t*1.25+1.8), 3.1, swell);
-  water += oilRim(p, small, .044 + .005*sin(t*1.76+.7), 4.7, swell);
-  return water;
+  vec2 p = q + vec2(wave*.095, wave*.125 + swell*.011);
+  vec3 water = mirroredLight(p) * vec3(.53,.46,.39);
+  water += pow(max(0., swell), 2.) * vec3(.10,.075,.048);
+
+  float orbit = time * (6.283185 / 18.);
+  float approach = .5+.5*cos(orbit-1.9);
+  float separation = .537-.250*approach*approach;
+  vec2 current = vec2(-.065+.031*sin(orbit), .183+.015*sin(orbit+.46));
+  vec2 axis = vec2(cos(.20*sin(orbit)-.09), sin(.20*sin(orbit)-.09));
+  vec2 large = current-axis*separation*.53;
+  vec2 middle = current+axis*separation*.47;
+  float orbitSmall = .5+.5*cos(orbit-2.26);
+  float smallGap = .239-.114*orbitSmall*orbitSmall;
+  vec2 small = middle + smallGap * vec2(cos(orbit-.62), sin(orbit-.62));
+  vec3 primary = oilBody(p,large,.212+adjustment*.052,.65);
+  vec3 secondary = oilBody(p,middle,.121+.006*sin(orbit+1.7),3.05);
+  vec3 satellite = oilBody(p,small,.039+.003*sin(orbit+.5),4.6);
+  vec3 surface = joinOil(joinOil(primary,secondary,.091),satellite,.046);
+  surface.x += swell*.012;
+  return water+oilLight(p,surface,swell);
 }
 
 vec3 landscape(vec2 q) {
