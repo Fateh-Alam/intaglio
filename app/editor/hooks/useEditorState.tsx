@@ -536,23 +536,26 @@ function useEditorStateController() {
   };
 
   const loadImageFile = useCallback(async (file: File) => {
+    rawAbortRef.current?.abort();
+    const controller = new AbortController();
+    rawAbortRef.current = controller;
+    setRawProgress(null);
     try {
-      rawAbortRef.current?.abort();
       let displayFile: File | Blob = file;
       let nextImageInfo: ImageFileInfo;
       let cameraMetadata: Record<string, string | number | null> = {};
       let rawWorkingBuffer: RuntimeAssetStore["rawWorkingBuffer"];
+      let rawDevelopment = DEFAULT_RAW_DEVELOP_STATE;
       if (isRawFile(file)) {
-        const controller = new AbortController();
-        rawAbortRef.current = controller;
-        const developed = await decodeRawFile(file, DEFAULT_RAW_DEVELOP_STATE, controller.signal, (progress, stage) => setRawProgress({ progress, stage }));
+        const developed = await decodeRawFile(file, DEFAULT_RAW_DEVELOP_STATE, controller.signal, (progress, stage) => {
+          if (!controller.signal.aborted) setRawProgress({ progress, stage });
+        });
         displayFile = developed.preview;
         nextImageInfo = { width: developed.width, height: developed.height, fileType: file.type || "application/octet-stream", fileSize: file.size };
         cameraMetadata = developed.metadata;
-        setRawDevelop(developed.rawDevelop);
+        rawDevelopment = developed.rawDevelop;
         rawWorkingBuffer = { width: developed.width, height: developed.height, pixels: developed.pixels16 };
       } else {
-        setRawDevelop(DEFAULT_RAW_DEVELOP_STATE);
         const probeUrl = URL.createObjectURL(file);
         try {
           nextImageInfo = await getImageFileInfo(probeUrl, file);
@@ -560,7 +563,9 @@ function useEditorStateController() {
           URL.revokeObjectURL(probeUrl);
         }
       }
+      if (controller.signal.aborted) return false;
       const objectUrl = URL.createObjectURL(displayFile);
+      setRawDevelop(rawDevelopment);
       setImageSrc(prevSrc => {
         if (prevSrc && prevSrc.startsWith('blob:')) {
           URL.revokeObjectURL(prevSrc);
@@ -584,12 +589,18 @@ function useEditorStateController() {
         description: [cameraMetadata.cameraMake, cameraMetadata.cameraModel].filter(Boolean).join(" "),
       });
       setWatermark(DEFAULT_WATERMARK);
+      return true;
     } catch (error) {
-      console.error("Failed to open image:", error);
-      void showError(error instanceof Error ? error.message : "Could not open this image file.");
+      if (!controller.signal.aborted) {
+        console.error("Failed to open image:", error);
+        void showError(error instanceof Error ? error.message : "Could not open this image file.");
+      }
+      return false;
     } finally {
-      rawAbortRef.current = null;
-      setRawProgress(null);
+      if (rawAbortRef.current === controller) {
+        rawAbortRef.current = null;
+        setRawProgress(null);
+      }
     }
   }, []);
 

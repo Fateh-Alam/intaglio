@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode, type WheelEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { IconX } from "@tabler/icons-react";
 import { isDesktopApp } from "../../lib/platform";
 import { SpectralSurface } from "./SpectralSurface";
 import { STUDIO_TOOLS, type StudioTool } from "./StudioPanel";
 import { LESSONS } from "./lessons";
 import { CHAPTERS, WALKTHROUGH, type Chapter, type SpectralMode } from "./onboarding";
+import { filmFrameAfterScroll, filmScrollStep } from "./walkthroughInput";
 
 function StudioDialog({ children, onClose, label }: { children: ReactNode; onClose: () => void; label: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -34,6 +35,7 @@ export function StudioIntro({ close, start }: { close: () => void; start: (chapt
   const dialog = useRef<HTMLDialogElement>(null);
   const transport = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number; frame: number; axis?: "x" | "y" } | null>(null);
+  const surfaceDrag = useRef<{ x: number; y: number; frame: number; horizontal?: boolean } | null>(null);
   const wheel = useRef({ distance: 0, lastAt: -Infinity, advanced: false });
   const handoff = useRef<number | null>(null);
   const [closing, setClosing] = useState(false);
@@ -53,6 +55,22 @@ export function StudioIntro({ close, start }: { close: () => void; start: (chapt
     const element = dialog.current;
     element?.showModal();
     transport.current?.focus({ preventScroll: true });
+    const advance = (event: WheelEvent) => {
+      if (handoff.current !== null || surfaceDrag.current || drag.current || event.ctrlKey || event.metaKey) return;
+      if (!element?.open) return;
+      if (event.target instanceof Element && event.target.closest(".etch-walkthrough-notes[open]")) return;
+      const sensitivity = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1;
+      if (event.cancelable) event.preventDefault();
+      if (event.altKey) {
+        setAmount((value) => Math.max(0, Math.min(1, value - event.deltaY * sensitivity * .0015)));
+        return;
+      }
+      const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
+      const step = filmScrollStep(wheel.current, delta * sensitivity, performance.now());
+      if (step !== 0) setPosition((value) => filmFrameAfterScroll(Math.round(value), step, last));
+    };
+    // Capture trackpad wheel events before WKWebView handles scroll or horizontal navigation.
+    window.addEventListener("wheel", advance, { capture: true, passive: false });
     let closed = false;
     const fullscreen = isDesktopApp() ? import("@tauri-apps/api/window").then(async ({ getCurrentWindow }) => {
       const window = getCurrentWindow();
@@ -63,6 +81,7 @@ export function StudioIntro({ close, start }: { close: () => void; start: (chapt
     }).catch(() => undefined) : Promise.resolve(undefined);
     return () => {
       closed = true;
+      window.removeEventListener("wheel", advance, true);
       if (handoff.current !== null) window.clearTimeout(handoff.current);
       element?.close();
       void fullscreen.then((window) => window?.setFullscreen(false)).catch(() => undefined);
@@ -84,30 +103,40 @@ export function StudioIntro({ close, start }: { close: () => void; start: (chapt
     else setPosition(1);
   };
 
-  const advance = (event: WheelEvent<HTMLElement>) => {
-    if (closing) return;
-    const sensitivity = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 400 : 1;
-    if (event.altKey) {
-      setAmount((value) => Math.max(0, Math.min(1, value - event.deltaY * sensitivity * .0015)));
-      return;
-    }
-    const delta = (Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY) * sensitivity;
-    const gesture = wheel.current;
-    const now = performance.now();
-    if (now - gesture.lastAt > 175) {
-      gesture.distance = 0;
-      gesture.advanced = false;
-    }
-    gesture.lastAt = now;
-    if (gesture.advanced) return;
-    gesture.distance += delta;
-    if (Math.abs(gesture.distance) < 32) return;
-    gesture.advanced = true;
-    setPosition((value) => clampFrame(Math.round(value) + Math.sign(gesture.distance)));
+  const startSurfaceDrag = (event: PointerEvent<HTMLDivElement>) => {
+    if (closing || !event.isPrimary || event.button !== 0) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) / bounds.width;
+    if (frame === 0 || x < .10 || x > .90) surfaceDrag.current = { x: event.clientX, y: event.clientY, frame };
   };
 
-  const key = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (closing) return;
+  const moveSurfaceDrag = (event: PointerEvent<HTMLDivElement>) => {
+    const gesture = surfaceDrag.current;
+    if (!gesture || !event.isPrimary) return;
+    const dx = event.clientX - gesture.x;
+    const dy = event.clientY - gesture.y;
+    if (gesture.horizontal === undefined && Math.hypot(dx, dy) > 9) {
+      gesture.horizontal = Math.abs(dx) > 1.18 * Math.abs(dy);
+    }
+    if (!gesture.horizontal) return;
+    event.stopPropagation();
+    setPosition(clampFrame(gesture.frame - dx / FRAME_WIDTH));
+  };
+
+  const endSurfaceDrag = (event: PointerEvent<HTMLDivElement>) => {
+    if (!event.isPrimary) return;
+    const gesture = surfaceDrag.current;
+    surfaceDrag.current = null;
+    if (gesture?.horizontal) {
+      const dx = event.clientX - gesture.x;
+      setPosition(event.type === "pointerup" ? clampFrame(Math.round(gesture.frame - dx / FRAME_WIDTH)) : gesture.frame);
+      transport.current?.focus({ preventScroll: true });
+    }
+  };
+
+  const key = (event: KeyboardEvent<HTMLDialogElement>) => {
+    if (closing || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (event.target instanceof Element && event.target.closest("button, a, summary, input, select, textarea, [contenteditable]")) return;
     if (event.key === "Enter") openFrame();
     else if (event.key === "ArrowRight") setPosition(clampFrame(frame + 1));
     else if (event.key === "ArrowLeft") setPosition(clampFrame(frame - 1));
@@ -146,11 +175,14 @@ export function StudioIntro({ close, start }: { close: () => void; start: (chapt
   };
 
   return (
-    <dialog ref={dialog} aria-labelledby="etch-intro-title" onWheel={advance}
+    <dialog ref={dialog} aria-labelledby="etch-intro-title" onKeyDown={key}
       onCancel={(event) => { event.preventDefault(); exit(close); }}
       data-closing={closing || undefined} data-arrival={!chapter || undefined}
       className="etch-walkthrough ui-root fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden border-0 bg-[#050403] p-0 text-[#eee2d0] backdrop:bg-[#050403]">
-      <div className="absolute inset-0 cursor-crosshair">
+      <div className="absolute inset-0 cursor-crosshair"
+        onPointerDownCapture={startSurfaceDrag} onPointerMoveCapture={moveSurfaceDrag}
+        onPointerUpCapture={endSurfaceDrag} onPointerCancelCapture={endSurfaceDrag}
+        onLostPointerCapture={endSurfaceDrag}>
         <SpectralSurface mode={mode} value={amount} action={action} travel={position - frame} />
       </div>
       <div className="etch-walkthrough-vignette pointer-events-none absolute inset-0" aria-hidden />
@@ -161,7 +193,7 @@ export function StudioIntro({ close, start }: { close: () => void; start: (chapt
         <div key={mode} className="etch-caption-exposure">
           <h1 id="etch-intro-title" className="type-display">{topic?.title ?? "Etch"}</h1>
           <p id="etch-walkthrough-instruction">
-            {experiment?.experiment ?? topic?.prompt ?? "Swipe to begin."}
+            {experiment?.experiment ?? topic?.prompt ?? "Scroll or drag left to begin."}
           </p>
         </div>
         {chapter === "create" && <div className="etch-walkthrough-tools" role="group" aria-label="Creative experiments">
@@ -180,7 +212,7 @@ export function StudioIntro({ close, start }: { close: () => void; start: (chapt
       </details>}
       <div className="etch-film-edge">
         <div ref={transport} role="slider" aria-label="Film transport" aria-valuemin={0} aria-valuemax={last} aria-valuenow={frame}
-          aria-valuetext={FRAMES[frame].label} aria-describedby="etch-film-gesture" tabIndex={0} onKeyDown={key}
+          aria-valuetext={FRAMES[frame].label} aria-describedby="etch-film-gesture" tabIndex={0}
           onPointerDown={(event) => {
             if (closing || !event.isPrimary || event.button !== 0) return;
             event.currentTarget.focus({ preventScroll: true });

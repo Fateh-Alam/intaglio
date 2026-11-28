@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { IconMovie, IconX } from "@tabler/icons-react";
 import { useEditorState } from "../hooks/useEditorState";
@@ -20,14 +20,15 @@ const stem = (name: string) => name.replace(/\.[^.]+$/, "").replace(/[^\w-]+/g, 
 export function VideoExportModal() {
   const { settings, imageSrc, rawSource, imageInfo, imageName, gradeGraph, textOverlay, watermark } = useEditorState();
   const shell = useShell();
-  const open = shell.videoExportOpen;
+  const { videoExportOpen: open, setVideoExportOpen } = shell;
   const [seconds, setSeconds] = useState<(typeof LENGTHS)[number]["id"]>("5");
   const [shortEdge, setShortEdge] = useState<(typeof SIZES)[number]["id"]>("1080");
   const [fps, setFps] = useState<(typeof RATES)[number]["id"]>("30");
   const [withTitles, setWithTitles] = useState(true);
   const [progress, setProgress] = useState<number | null>(null);
-  const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
-  const [support, setSupport] = useState<VideoSupport | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ tone: "ok" | "error" | "info"; text: string } | null>(null);
+  const [encoder, setEncoder] = useState<{ key: string; support: VideoSupport } | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   useEffect(() => () => abortRef.current?.abort(), []);
 
@@ -37,30 +38,37 @@ export function VideoExportModal() {
     [imageInfo, settings.crop, shortEdge],
   );
   const frames = Number(seconds) * Number(fps);
+  const encoderKey = size ? `${size.width}x${size.height}@${fps}` : "";
+  const support = encoder?.key === encoderKey ? encoder.support : null;
 
   useEffect(() => {
     if (!open || !size) return;
     let cancelled = false;
-    void videoSupport(size.width, size.height, Number(fps)).then((result) => { if (!cancelled) setSupport(result); });
+    void videoSupport(size.width, size.height, Number(fps)).then((result) => {
+      if (!cancelled) setEncoder({ key: encoderKey, support: result });
+    });
     return () => { cancelled = true; };
-  }, [open, size, fps]);
+  }, [open, size, fps, encoderKey]);
 
-  const close = () => {
-    abortRef.current?.abort();
-    setProgress(null);
+  const close = useCallback(() => {
+    if (abortRef.current) return;
     setMessage(null);
-    shell.setVideoExportOpen(false);
-  };
+    setVideoExportOpen(false);
+  }, [setVideoExportOpen]);
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && progress === null) shell.setVideoExportOpen(false); };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      close();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, progress, shell]);
+  }, [open, close]);
 
   const run = async () => {
-    if (!imageSrc) return;
+    if (!imageSrc || abortRef.current || !animated || !support?.ok) return;
     const controller = new AbortController();
     abortRef.current = controller;
     setMessage(null);
@@ -77,17 +85,20 @@ export function VideoExportModal() {
         signal: controller.signal,
         onProgress: setProgress,
       });
+      controller.signal.throwIfAborted();
+      setSaving(true);
       const name = `${stem(imageName)}_loop_${seconds}s.mp4`;
       const savedName = await saveVideoFile(blob, name);
       if (savedName) {
         setMessage({ tone: "ok", text: `Saved ${savedName} (${(blob.size / 1_048_576).toFixed(1)} MB).` });
-      }
+      } else setMessage({ tone: "info", text: "Save cancelled." });
     } catch (error) {
-      if (controller.signal.aborted) setMessage({ tone: "error", text: "Export cancelled." });
+      if (controller.signal.aborted) setMessage({ tone: "info", text: "Export cancelled." });
       else setMessage({ tone: "error", text: error instanceof Error ? error.message : typeof error === "string" ? error : "Video export failed." });
     } finally {
       texture?.dispose();
       abortRef.current = null;
+      setSaving(false);
       setProgress(null);
     }
   };
@@ -125,36 +136,37 @@ export function VideoExportModal() {
                 Add a Creative Effect that moves (any effect with a Phase control), then come back here to export it as video.
               </p>
             ) : (
-              <div className="mt-5 space-y-3">
-                <Row label="Length"><Segmented value={seconds} onChange={setSeconds} options={LENGTHS} /></Row>
-                <Row label="Size"><Segmented value={shortEdge} onChange={setShortEdge} options={SIZES} /></Row>
-                <Row label="Frame rate"><Segmented value={fps} onChange={setFps} options={RATES} /></Row>
+              <fieldset className="mt-5 min-w-0 space-y-3 border-0 p-0 disabled:opacity-60" disabled={busy} aria-label="Video settings">
+                <Row label="Length"><Segmented label="Length" value={seconds} onChange={setSeconds} options={LENGTHS} /></Row>
+                <Row label="Size"><Segmented label="Size" value={shortEdge} onChange={setShortEdge} options={SIZES} /></Row>
+                <Row label="Frame rate"><Segmented label="Frame rate" value={fps} onChange={setFps} options={RATES} /></Row>
                 <Switch label="Include titles and watermark" checked={withTitles} onChange={setWithTitles} />
                 {size && (
                   <p className="ui-num text-[11.5px] text-[var(--ui-text-3)]">
                     {size.width} × {size.height} · {frames} frames · H.264 MP4 · loops seamlessly
                   </p>
                 )}
+                {!support && size && <p role="status" className="text-[12px] text-[var(--ui-text-2)]">Checking H.264 support…</p>}
                 {support && !support.ok && <p role="alert" className="text-[12px] text-[var(--ui-warn)]">{support.reason}</p>}
-              </div>
+              </fieldset>
             )}
 
             {busy && (
-              <div className="mt-5" role="status" aria-live="polite">
+              <div className="mt-5">
                 <div className="mb-1.5 flex justify-between text-[11.5px] text-[var(--ui-text-2)]">
-                  <span>Rendering frame {Math.min(frames, Math.round((progress ?? 0) * frames))} of {frames}</span>
+                  <span>{saving ? "Saving video…" : progress === 1 ? "Finishing video…" : `Rendering · ${Math.round((progress ?? 0) * frames)} of ${frames} frames`}</span>
                   <span className="ui-num">{Math.round((progress ?? 0) * 100)}%</span>
                 </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+                <div role="progressbar" aria-label="Video export progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((progress ?? 0) * 100)} className="h-1.5 overflow-hidden rounded-full bg-white/10">
                   <div className="h-full rounded-full bg-[var(--ui-accent)] transition-[width] duration-150" style={{ width: `${(progress ?? 0) * 100}%` }} />
                 </div>
               </div>
             )}
-            {message && <p role="status" className={`mt-4 text-[12px] ${message.tone === "ok" ? "text-[var(--ui-success)]" : "text-[var(--ui-danger)]"}`}>{message.text}</p>}
+            {message && <p role="status" className={`mt-4 text-[12px] ${message.tone === "ok" ? "text-[var(--ui-success)]" : message.tone === "error" ? "text-[var(--ui-danger)]" : "text-[var(--ui-text-2)]"}`}>{message.text}</p>}
 
             <div className="mt-6 flex justify-end gap-2">
               {busy ? (
-                <Button onClick={() => abortRef.current?.abort()}>Cancel</Button>
+                <Button disabled={saving} onClick={() => abortRef.current?.abort()}>Cancel</Button>
               ) : (
                 <>
                   <Button variant="ghost" onClick={close}>Close</Button>

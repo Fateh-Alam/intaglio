@@ -29,6 +29,13 @@ test("animated Creative Effects export as a looping H.264 MP4", async ({ page })
     test.skip(true, "This browser build has no H.264 encoder.");
   }
 
+  const exportButton = dialog.getByRole("button", { name: "Export MP4" });
+  await exportButton.click();
+  await expect(dialog.getByRole("radio", { name: "5 s" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(dialog.getByRole("status")).toHaveText("Export cancelled.");
+  await expect(exportButton).toBeEnabled();
+
   const download = page.waitForEvent("download");
   await dialog.getByRole("button", { name: "Export MP4" }).click();
   const file = await download;

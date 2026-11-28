@@ -2,7 +2,7 @@
 
 ## The first launch
 
-Etch opens into black water in a macOS full-screen Space. Drag across the scene to disturb the oil edges. Swipe or scroll to expose the next chapter. You can also drag the row of marks near the bottom or use the left and right arrow keys.
+Etch opens into black water in a macOS full-screen Space. Drag left across the water or scroll with two fingers to begin. After the opening, scroll through chapters with two fingers. You can also drag from the sides, drag the row of marks near the bottom, or use the left and right arrow keys. Drag within an illuminated frame to interact with it.
 
 Each chapter responds to a different gesture within the light. Space lets you interact from the keyboard. Use Up or Down to adjust the scene and 1, 2, or 3 to switch experiments in Create. Open the notes beside the frame marks for the complete feature list. Pull the marks up or press Enter to open the current workspace. Escape leaves the walkthrough. Replay it under **Help → Etch Walkthrough**.
 

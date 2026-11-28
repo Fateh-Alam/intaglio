@@ -88,10 +88,17 @@ test("the spectrum introduction leads into the practice photo and detailed guide
   await expect(film).toHaveAttribute("aria-valuetext", "Etch");
   await intro.screenshot({ path: info.outputPath("black-water.png") });
   await water.hover();
-  await page.mouse.wheel(75, 0);
+  await page.mouse.wheel(-75, 0);
   await expect(film).toHaveAttribute("aria-valuetext", "Library");
   await intro.getByText("Library notes", { exact: true }).click();
   await expect(intro.getByText(/Reference a folder of RAW/)).toBeVisible();
+  await film.press("Home");
+  await expect(film).toHaveAttribute("aria-valuetext", "Etch");
+  await page.mouse.move(560, 290);
+  await page.mouse.down();
+  await page.mouse.move(440, 292, { steps: 7 });
+  await page.mouse.up();
+  await expect(film).toHaveAttribute("aria-valuetext", "Library");
   await film.press("Home");
   await expect(film).toHaveAttribute("aria-valuetext", "Etch");
   const bounds = (await film.boundingBox())!;
@@ -174,7 +181,7 @@ test("the moving water keeps its reduced-motion state if WebGL is unavailable", 
   await page.setViewportSize({ width: 1000, height: 700 });
   await page.addInitScript(() => {
     const getContext = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (type: string, options?: unknown) {
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, options?: unknown) {
       return type === "webgl" || type === "webgl2" ? null : Reflect.apply(getContext, this, [type, options]);
     } as typeof getContext;
   });

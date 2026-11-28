@@ -66,25 +66,35 @@ export function StudioPanel({ tool, setTool, openGuide }: {
   const motion = settings.creativeEffects.find((effect) => effect.effect === "ripple" && effect.id.startsWith("motion-"));
   const exposure = settings.secondExposure;
   const stock = settings.filmStock;
-  const masks = settings.adjustmentLayers.filter((plate) => plate.maskIds.length > 0);
+  const availableMaskIds = new Set(settings.masks.map((mask) => mask.id));
+  const masks = settings.adjustmentLayers.filter((plate) => plate.maskIds.some((id) => availableMaskIds.has(id)));
   const motionPlate = masks.find((plate) => plate.id === motion?.maskPlateId);
+  const motionMask = motionPlate?.maskIds.find((id) => availableMaskIds.has(id));
+  const motionEnabled = Boolean(motion?.enabled && motion.opacity > 0);
+  const exposurePlate = masks.find((plate) => plate.id === exposure?.maskPlateId);
+  const exposureMask = exposurePlate?.maskIds.find((id) => availableMaskIds.has(id));
 
   useEffect(() => {
-    if (!playing || tool !== "motion" || !motionPlate) return;
+    if (!playing || tool !== "motion" || !motionMask || !motionEnabled) return;
     const start = performance.now();
     let frame = 0;
     let previous = -1;
+    let transient: EditorSettings | null = null;
     const tick = (time: number) => {
       const index = Math.floor((time - start) / (1000 / 24));
       if (previous !== index) {
         previous = index;
-        preview.current(frameSettings(settings, ((time - start) % 5000) / 5000));
+        transient = frameSettings(settings, ((time - start) % 5000) / 5000);
+        preview.current(transient);
       }
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    return () => { cancelAnimationFrame(frame); preview.current(null); };
-  }, [playing, motionPlate, settings, tool]);
+    return () => {
+      cancelAnimationFrame(frame);
+      if (transient) preview.current((current) => current === transient ? null : current);
+    };
+  }, [playing, motionMask, motionEnabled, settings, tool]);
 
   const activateMask = (plate: AdjustmentLayer, firstMask: string) => {
     setPlaying(false);
@@ -160,16 +170,17 @@ export function StudioPanel({ tool, setTool, openGuide }: {
           <h2 className="text-base font-semibold">Motion Prints</h2>
           <p className={note}>Paint the part of the photo you want to ripple.</p>
         </div>
-        {!motionPlate ? <Button variant="primary" icon={<IconBrush size={16} />} onClick={() => newBrush("motion")}>Paint motion</Button> : <>
-          <Button icon={<IconBrush size={16} />} onClick={() => activateMask(motionPlate, motionPlate.maskIds[0])}>Edit motion mask</Button>
+        {!motionPlate || !motionMask ? <Button variant="primary" icon={<IconBrush size={16} />} onClick={() => newBrush("motion")}>Paint motion</Button> : <>
+          <Button icon={<IconBrush size={16} />} onClick={() => activateMask(motionPlate, motionMask)}>Edit motion mask</Button>
           {motion && <div className="space-y-3">
             <DevSlider label="Strength" value={motion.detail} min={0} max={1} defaultValue={0.5} onChange={(detail) => adjustMotion({ detail })} format={pct} />
             <DevSlider label="Ripple size" value={motion.size} min={1} max={120} defaultValue={12} onChange={(size) => adjustMotion({ size })} />
             <DevSlider label="Phase" value={motion.phase} min={0} max={1} onChange={(phase) => adjustMotion({ phase })} format={pct} />
           </div>}
           <div className="grid gap-2">
-            <Button icon={<IconPlayerPlay size={15} />} onClick={() => { shell.setShowMaskOverlay(false); setPlaying(!playing); }}>{playing ? "Stop preview" : "Preview loop"}</Button>
-            <Button variant="primary" icon={<IconMovie size={16} />} onClick={() => { setPlaying(false); shell.setVideoExportOpen(true); }}>Export MP4</Button>
+            {!motionEnabled && <p className={note}>Enable Ripple and raise its opacity in Effects to preview this Motion Print.</p>}
+            <Button icon={<IconPlayerPlay size={15} />} disabled={!motionEnabled} onClick={() => { shell.setShowMaskOverlay(false); setPlaying(!playing); }}>{playing && motionEnabled ? "Stop preview" : "Preview loop"}</Button>
+            <Button variant="primary" icon={<IconMovie size={16} />} disabled={!motionEnabled} onClick={() => { setPlaying(false); shell.setVideoExportOpen(true); }}>Export MP4</Button>
             <Button variant="ghost" onClick={() => { setPlaying(false); updateSettings({ creativeEffects: settings.creativeEffects.filter((item) => item.id !== motion?.id) }, "Remove Motion Print"); }}>Remove motion</Button>
           </div>
         </>}
@@ -208,6 +219,7 @@ export function StudioPanel({ tool, setTool, openGuide }: {
               adjustExposure({ maskPlateId: value === "frame" || value === "light" ? null : value, luminance: value === "light" ? 0.5 : null });
             }}>
               <option value="frame">Whole photo</option><option value="light">Luminance</option>
+              {exposure.maskPlateId && !exposurePlate && <option value={exposure.maskPlateId} disabled>Mask removed</option>}
               {masks.map((plate) => <option value={plate.id} key={plate.id}>{plate.name}</option>)}
             </select>
           </label>
@@ -216,10 +228,9 @@ export function StudioPanel({ tool, setTool, openGuide }: {
             <DevSlider label="Luminance feather" value={exposure.feather} defaultValue={0.2} min={0.01} max={1} onChange={(feather) => adjustExposure({ feather })} format={pct} />
           </div>}
           <Button icon={<IconBrush size={15} />} onClick={() => {
-            const plate = masks.find((item) => item.id === exposure.maskPlateId);
-            if (plate) activateMask(plate, plate.maskIds[0]);
+            if (exposurePlate && exposureMask) activateMask(exposurePlate, exposureMask);
             else newBrush("exposure");
-          }}>{exposure.maskPlateId ? "Edit exposure mask" : "Paint exposure mask"}</Button>
+          }}>{exposureMask ? "Edit exposure mask" : "Paint exposure mask"}</Button>
           <Button variant="ghost" onClick={() => updateSettings({ secondExposure: null }, "Remove Second Exposure")}>Remove second photo</Button>
         </>}
       </>}

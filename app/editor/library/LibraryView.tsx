@@ -83,7 +83,8 @@ export function LibraryView({ active, onClose }: { active: boolean; onClose: () 
   const current = visible[index];
   const page = Math.floor(index / PAGE);
   const pageCount = Math.ceil(visible.length / PAGE);
-  const selectionSize = visible.filter((photo) => photo.available && selected.has(photo.id)).length;
+  const exportable = visible.filter((photo) => photo.available && (selected.size === 0 || selected.has(photo.id)));
+  const selectionSize = selected.size === 0 ? 0 : exportable.length;
   const activeCell = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -149,15 +150,14 @@ export function LibraryView({ active, onClose }: { active: boolean; onClose: () 
     setBusy("edit");
     setError("");
     try {
-      await editor.openDroppedFile(await originalFile(photo));
-      onClose();
+      if (await editor.openDroppedFile(await originalFile(photo))) onClose();
     } catch (e) { setError(message(e)); }
     finally { setBusy(undefined); }
   };
 
   const batch = async () => {
     if (busy) return;
-    const photos = visible.filter((photo) => photo.available && (!selected.size || selected.has(photo.id)));
+    const photos = exportable;
     if (!photos.length) return;
     setBusy("choose");
     setError("");
@@ -190,12 +190,13 @@ export function LibraryView({ active, onClose }: { active: boolean; onClose: () 
       const key = event.key.toLowerCase();
       if ((event.metaKey || event.ctrlKey) && key === "a") {
         event.preventDefault();
-        setSelected(new Set(visible.map((photo) => photo.id)));
+        setSelected(new Set(visible.filter((photo) => photo.available).map((photo) => photo.id)));
       } else if (!event.metaKey && !event.ctrlKey && !event.altKey) {
         const grid = document.querySelector<HTMLElement>("[data-library-grid]");
         const columns = grid ? getComputedStyle(grid).gridTemplateColumns.split(" ").length : 1;
         const delta = { arrowright: 1, arrowleft: -1, arrowup: -columns, arrowdown: columns }[key];
         if (delta !== undefined) { event.preventDefault(); move(delta); }
+        else if (key === "escape" && selected.size) { event.preventDefault(); setSelected(new Set()); }
         else if (key === "p") { event.preventDefault(); mark({ flag: 1 }, true); }
         else if (key === "x") { event.preventDefault(); mark({ flag: -1 }, true); }
         else if (key === "u") { event.preventDefault(); mark({ flag: 0 }); }
@@ -233,13 +234,14 @@ export function LibraryView({ active, onClose }: { active: boolean; onClose: () 
           <option value="all">All photos</option><option value="picks">Picks</option><option value="unflagged">Unflagged</option>
           <option value="rejects">Rejects</option><option value="rated">Rated</option>
         </select>
-        <span className="mr-auto text-xs tabular-nums text-[var(--ui-text-2)]">{visible.length} photos{selectionSize ? ` · ${selectionSize} selected` : ""}</span>
+        <span className="mr-auto text-xs tabular-nums text-[var(--ui-text-2)]">{visible.length} photos{selected.size ? ` · ${selected.size} selected` : ""}</span>
         <button type="button" className={button} aria-pressed={loupe} onClick={() => setLoupe(!loupe)} disabled={!current || Boolean(busy)}>
           {loupe ? <><IconGridDots size={16} /> Grid</> : <><IconPhoto size={16} /> Preview</>}
         </button>
         <button type="button" className={button} onClick={() => void open()} disabled={!current?.available || Boolean(busy)}>{busy === "edit" ? "Opening…" : "Open in Edit"}</button>
-        <button type="button" className={button} onClick={() => void batch()} title="Uses the current editor adjustments and export settings" disabled={!visible.some((item) => item.available) || Boolean(busy)}>
-          {selectionSize ? `Export ${selectionSize}` : "Batch export"}
+        <button type="button" className={button} onClick={() => void batch()} title={selected.size && !selectionSize ? "The selected photos are unavailable" : "Uses the current editor adjustments and export settings"}
+          disabled={exportable.length === 0 || Boolean(busy)}>
+          {selectionSize ? `Export ${selectionSize} selected` : selected.size ? "Export selection" : "Batch export"}
         </button>
       </div>
 
@@ -286,10 +288,10 @@ export function LibraryView({ active, onClose }: { active: boolean; onClose: () 
           <span className="max-w-48 truncate text-[var(--ui-text-2)]" title={current.name}>{current.name}</span>
         </div>
         <div className="flex items-center gap-1">
-          <button className={button} aria-label="Pick photo" aria-pressed={current.flag === 1} onClick={() => mark({ flag: current.flag === 1 ? 0 : 1 })}><IconFlag size={15} /></button>
-          <button className={button} aria-label="Reject photo" aria-pressed={current.flag === -1} onClick={() => mark({ flag: current.flag === -1 ? 0 : -1 })}><IconX size={15} /></button>
-          {[1, 2, 3, 4, 5].map((rating) => <button className="ui-focus p-1.5 text-[var(--ui-accent)]" key={rating} aria-label={`Rate ${rating} stars`}
-            aria-pressed={rating === current.rating} onClick={() => mark({ rating: rating === current.rating ? 0 : rating })}>
+          <button className={button} aria-label="Pick photo" aria-pressed={current.flag === 1} disabled={!current.available || Boolean(busy)} onClick={() => mark({ flag: current.flag === 1 ? 0 : 1 })}><IconFlag size={15} /></button>
+          <button className={button} aria-label="Reject photo" aria-pressed={current.flag === -1} disabled={!current.available || Boolean(busy)} onClick={() => mark({ flag: current.flag === -1 ? 0 : -1 })}><IconX size={15} /></button>
+          {[1, 2, 3, 4, 5].map((rating) => <button className="ui-focus p-1.5 text-[var(--ui-accent)] disabled:opacity-40" key={rating} aria-label={`Rate ${rating} stars`}
+            aria-pressed={rating === current.rating} disabled={!current.available || Boolean(busy)} onClick={() => mark({ rating: rating === current.rating ? 0 : rating })}>
             <IconStar size={17} fill={current.rating >= rating ? "currentColor" : "none"} />
           </button>)}
         </div>

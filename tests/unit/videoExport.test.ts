@@ -25,6 +25,6 @@ describe("video export", () => {
   it("sizes video to even dimensions without upscaling", () => {
     const full = { x: 0, y: 0, width: 1, height: 1 };
     expect(videoSize(2000, 2500, full, 1080)).toEqual({ width: 1080, height: 1350 });
-    expect(videoSize(1001, 667, full, 2160)).toEqual({ width: 1002, height: 668 });
+    expect(videoSize(1001, 667, full, 2160)).toEqual({ width: 1000, height: 666 });
   });
 });
