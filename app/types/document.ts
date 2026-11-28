@@ -12,7 +12,7 @@ export const INTAGLIO_FORMAT_VERSION = "2.0.0" as const;
 export const MAX_CONTAINER_BYTES = 1_073_741_824;
 export const MAX_CONTAINER_ENTRIES = 10_000;
 
-export type AssetKind = "source" | "lut" | "font" | "preview" | "comparison";
+export type AssetKind = "source" | "lut" | "font" | "preview" | "comparison" | "exposure";
 
 export interface AssetReference {
   id: string;
@@ -267,6 +267,7 @@ export interface RuntimeAssetStore {
   lutFiles: Map<string, Blob>;
   fontFiles: Map<string, Blob>;
   comparisonFiles: Map<string, Blob>;
+  exposureFiles?: Map<string, Blob>;
   rawWorkingBuffer?: { width: number; height: number; pixels: Uint16Array };
 }
 

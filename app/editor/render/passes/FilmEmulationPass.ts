@@ -16,6 +16,7 @@ const fragmentShader = `
 uniform sampler2D tDiffuse;
 uniform int uFilmType;
 uniform float uFilmStrength;
+uniform float uExposureShift;
 varying vec2 vUv;
 
 // Helper functions needed by the chunk
@@ -82,6 +83,8 @@ void main() {
     texel.rgb = applyFilmEmulation(texel.rgb, uFilmType, uFilmStrength);
   }
   
+  float response = smoothstep(0.025, 0.85, getLuma(max(texel.rgb, vec3(0.0)))) * 2.0 - 1.0;
+  texel.rgb *= exp2(vec3(0.4, 0.0, -0.4) * uExposureShift * response);
   gl_FragColor = texel;
 }
 `;
@@ -97,6 +100,7 @@ export class FilmEmulationPass extends RenderPass {
       uniforms: {
         tDiffuse: { value: null },
         uFilmType: { value: 0 },
+        uExposureShift: { value: 0 },
         uFilmStrength: { value: 1.0 }
       }
     });
@@ -107,6 +111,7 @@ export class FilmEmulationPass extends RenderPass {
   }
 
   public updateUniforms(settings: EditorSettings): void {
+    this.material.uniforms.uExposureShift.value = settings.filmStock?.exposureShift ?? 0;
     const filmIndex = FILM_EMULATIONS.findIndex(f => f.id === settings.filmEmulation);
     
     // Fallback to 0 (none) if not found

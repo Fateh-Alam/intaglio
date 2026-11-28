@@ -350,7 +350,7 @@ export default function PresetCreatorModal({
             <button
               type="button"
               onClick={() => setStep(2)}
-              className="ui-focus flex h-10 w-full items-center justify-center gap-1.5 rounded-[10px] bg-[var(--ui-accent)] text-[13px] font-semibold text-white transition-colors hover:bg-[var(--ui-accent-strong)]"
+              className="ui-focus flex h-10 w-full items-center justify-center gap-1.5 rounded-[10px] bg-[var(--ui-accent)] text-[13px] font-semibold text-[var(--ui-accent-ink)] transition-colors hover:bg-[var(--ui-accent-strong)]"
             >
               Next: Select Settings <IconChevronRight size={15} stroke={2} />
             </button>
@@ -409,7 +409,7 @@ export default function PresetCreatorModal({
                     <span
                       className={`grid h-5 w-5 shrink-0 place-items-center rounded-[6px] ring-1 ring-inset transition-colors ${
                         isSelected
-                          ? "bg-[var(--ui-accent)] text-white ring-transparent"
+                          ? "bg-[var(--ui-accent)] text-[var(--ui-accent-ink)] ring-transparent"
                           : "bg-black/30 ring-[var(--ui-line-strong)]"
                       }`}
                     >
@@ -432,7 +432,7 @@ export default function PresetCreatorModal({
                 type="button"
                 onClick={() => setStep(3)}
                 disabled={selectedCategories.length === 0}
-                className="ui-focus flex h-10 flex-1 items-center justify-center gap-1 rounded-[10px] bg-[var(--ui-accent)] text-[12.5px] font-semibold text-white transition-colors hover:bg-[var(--ui-accent-strong)] disabled:pointer-events-none disabled:opacity-40"
+                className="ui-focus flex h-10 flex-1 items-center justify-center gap-1 rounded-[10px] bg-[var(--ui-accent)] text-[12.5px] font-semibold text-[var(--ui-accent-ink)] transition-colors hover:bg-[var(--ui-accent-strong)] disabled:pointer-events-none disabled:opacity-40"
               >
                 Next <IconChevronRight size={15} stroke={2} />
               </button>
@@ -495,7 +495,7 @@ export default function PresetCreatorModal({
               <button
                 type="button"
                 onClick={handleSave}
-                className="ui-focus flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-[var(--ui-accent)] text-[12.5px] font-semibold text-white transition-colors hover:bg-[var(--ui-accent-strong)]"
+                className="ui-focus flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-[var(--ui-accent)] text-[12.5px] font-semibold text-[var(--ui-accent-ink)] transition-colors hover:bg-[var(--ui-accent-strong)]"
               >
                 <IconDeviceFloppy size={15} stroke={2} /> Save Recipe
               </button>

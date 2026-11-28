@@ -3,6 +3,7 @@ import { IconCircle, IconCircles, IconChartLine, IconLayersIntersect, IconMovie,
 import { TextOverlaySettings } from "../components/CinematicTextOverlay";
 import { FORMAT } from "../lib/brand";
 import { FULL_CROP, normalizeCrop } from "../lib/cropGeometry";
+import { normalizeExposure, normalizeStock } from "./studio/model";
 import { normalizeCreativeEffects } from "./effects/settings";
 
 import { HistoryState } from "../components/HistoryPanel";
@@ -430,6 +431,8 @@ export const hydrateEditorSettings = (
     adjustmentLayers,
     crop: normalizeCrop(partialSettings.crop),
     creativeEffects: normalizeCreativeEffects(partialSettings.creativeEffects),
+    secondExposure: normalizeExposure(partialSettings.secondExposure),
+    filmStock: normalizeStock(partialSettings.filmStock),
     curvePoints: cloneJson(
       partialSettings.curvePoints ?? DEFAULT_SETTINGS.curvePoints
     ),

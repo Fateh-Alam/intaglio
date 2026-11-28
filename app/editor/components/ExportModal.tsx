@@ -135,7 +135,7 @@ export function ExportModal() {
                     }}
                     className={`ui-focus h-9 rounded-[10px] text-[12.5px] font-semibold ring-1 ring-inset transition-colors ${
                       active
-                        ? "bg-[var(--ui-accent)] text-white ring-transparent"
+                        ? "bg-[var(--ui-accent)] text-[var(--ui-accent-ink)] ring-transparent"
                         : "bg-[var(--ui-control)] text-[var(--ui-text-2)] ring-[var(--ui-line)] hover:bg-[var(--ui-control-hover)] hover:text-[var(--ui-text)]"
                     }`}
                   >
@@ -246,7 +246,7 @@ export function ExportModal() {
           <button
             type="button"
             onClick={handleExport}
-            className="ui-focus h-10 flex-1 rounded-[10px] bg-[var(--ui-accent)] px-4 text-[12.5px] font-semibold text-white shadow-[0_1px_0_rgba(255,255,255,0.15)_inset] transition-colors hover:bg-[var(--ui-accent-strong)]"
+            className="ui-focus h-10 flex-1 rounded-[10px] bg-[var(--ui-accent)] px-4 text-[12.5px] font-semibold text-[var(--ui-accent-ink)] shadow-[0_1px_0_rgba(255,255,255,0.15)_inset] transition-colors hover:bg-[var(--ui-accent-strong)]"
           >
             Export Single
           </button>

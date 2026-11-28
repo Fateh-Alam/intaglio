@@ -24,15 +24,19 @@ import { FloatingHistogram } from "./develop/FloatingHistogram";
 import { createDefaultGradeGraph } from "../lib/gradeGraph";
 import { moveGradeNode } from "./render/compileGradeGraph";
 import { LibraryView } from "./library/LibraryView";
+import { StudioPanel, type StudioTool } from "./studio/StudioPanel";
+import { StudioIntro, StudioGuide } from "./studio/StudioIntro";
 import { VideoExportModal } from "./components/VideoExportModal";
 
+const STUDIO_ENABLED = process.env.NEXT_PUBLIC_ETCH_TARGET === "desktop";
+const INTRO_KEY = "etch:seen-studio-intro:1";
 const subscribeDesktop = () => () => {};
 
 
 function EditorLayout() {
   const {
     showMobileWarning, setShowMobileWarning, imageSrc, setImageSrc, openImagePicker, openProjectPicker, openDroppedFile, setSettings,
-    setImageName, setImageInfo, setAssetMetadata, isCommandBarOpen, setIsCommandBarOpen, appCommands, isShortcutHelpOpen, updateSettings,
+    setImageName, setImageInfo, setAssetMetadata, isCommandBarOpen, setIsCommandBarOpen, appCommands, isShortcutHelpOpen, updateSettings, setIsExportModalOpen,
     setIsShortcutHelpOpen, handleUndo, handleRedo, setActivePlateId, setGradeGraph,
   } = useEditorState();
   const shell = useShell();
@@ -45,8 +49,29 @@ function EditorLayout() {
     shell.setRightMode("masks");
     shell.setShowMaskOverlay(true);
   }, () => setGradeGraph(moveGradeNode(createDefaultGradeGraph(), "curve", 1)));
-  const commands = [...appCommands, ...useShellCommands(desktop ? openLibrary : undefined)];
-  useShellShortcuts(Boolean(imageSrc) && !isCommandBarOpen && !isShortcutHelpOpen && !libraryOpen);
+  const [studioTool, setStudioTool] = React.useState<StudioTool>("motion");
+  const [guide, setGuide] = React.useState<StudioTool | null>(null);
+  const [intro, setIntro] = React.useState(false);
+  React.useEffect(() => {
+    if (!STUDIO_ENABLED || window.location.search) return;
+    try { if (!localStorage.getItem(INTRO_KEY)) setIntro(true); } catch { setIntro(true); }
+  }, []);
+  const closeIntro = () => {
+    setIntro(false);
+    try { localStorage.setItem(INTRO_KEY, "1"); } catch { /* Storage can be disabled. */ }
+  };
+  const openStudio = (tool = studioTool) => {
+    if (!imageSrc) { setIntro(true); return; }
+    setStudioTool(tool);
+    shell.setPreview(null);
+    shell.setPanelsHidden(false);
+    shell.setLeftTab("studio");
+    shell.setLeftOpen(true);
+  };
+  const commands = [...appCommands, ...useShellCommands(desktop ? openLibrary : undefined, STUDIO_ENABLED ? {
+    open: () => openStudio(), intro: () => setIntro(true), guide: () => setGuide(studioTool),
+  } : undefined)];
+  useShellShortcuts(Boolean(imageSrc) && !isCommandBarOpen && !isShortcutHelpOpen && !libraryOpen && !intro && !guide);
   const browsingEffects = shell.leftOpen && shell.leftTab === "effects" && !shell.panelsHidden;
   useDesktopBridge({
     commands,
@@ -80,6 +105,29 @@ function EditorLayout() {
 
   return (
     <>
+      {intro && <StudioIntro close={closeIntro} start={(chapter, tool) => {
+        closeIntro();
+        if (chapter === "library" && desktop) { openLibrary(); return; }
+        if (!imageSrc) {
+          if (chapter === "create" && tool === "motion") {
+            setSettings(DEFAULT_SETTINGS);
+            setImageSrc("/studio/stillwater.jpg");
+            setImageName("Stillwater Lift Bridge");
+            setImageInfo({ width: 1600, height: 1200, fileType: "image/jpeg" });
+            setAssetMetadata(DEFAULT_ASSET_METADATA);
+          } else openSample();
+        }
+        shell.setPanelsHidden(false);
+        if (chapter === "create") {
+          setStudioTool(tool);
+          shell.setLeftTab("studio");
+          shell.setLeftOpen(true);
+        } else {
+          shell.setRightMode(chapter === "grade" ? "grade" : chapter === "masks" ? "masks" : "develop");
+          if (chapter === "deliver") setIsExportModalOpen(true);
+        }
+      }} />}
+      {guide && <StudioGuide tool={guide} setTool={setGuide} close={() => setGuide(null)} />}
       {libraryMounted && <LibraryView active={libraryOpen} onClose={() => setLibraryOpen(false)} />}
       {!libraryOpen && (!imageSrc ? (
       <main className="flex min-h-[100dvh] w-screen">
@@ -88,6 +136,7 @@ function EditorLayout() {
           onOpenArchive={openProjectPicker}
           onDropFile={openDroppedFile}
           onTrySample={openSample}
+          onOpenStudio={STUDIO_ENABLED ? () => setIntro(true) : undefined}
           onOpenLibrary={desktop ? openLibrary : undefined}
         />
       </main>
@@ -103,7 +152,7 @@ function EditorLayout() {
       <FloatingHistogram />
       <VideoExportModal />
 
-      {!shell.panelsHidden && <TopBar onOpenLibrary={desktop ? openLibrary : undefined} />}
+      {!shell.panelsHidden && <TopBar onOpenLibrary={desktop ? openLibrary : undefined} onOpenStudio={STUDIO_ENABLED ? () => openStudio() : undefined} />}
 
       <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
         <AnimatePresence initial={false}>
@@ -119,7 +168,7 @@ function EditorLayout() {
                 : "max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:max-w-[320px] max-md:border-r max-md:shadow-2xl"}`}
               aria-label="Editor library"
             >
-              <LeftPanel />
+              <LeftPanel studio={STUDIO_ENABLED ? <StudioPanel tool={studioTool} setTool={setStudioTool} openGuide={setGuide} /> : undefined} />
             </motion.aside>
           )}
         </AnimatePresence>

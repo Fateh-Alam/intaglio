@@ -53,7 +53,7 @@ export default function MobileLimitationModal({ isOpen, onClose }: MobileLimitat
               type="button"
               autoFocus
               onClick={onClose}
-              className="ui-focus mt-6 h-11 w-full rounded-[12px] bg-[var(--ui-accent)] text-[14px] font-semibold text-white transition-colors hover:bg-[var(--ui-accent-strong)]"
+              className="ui-focus mt-6 h-11 w-full rounded-[12px] bg-[var(--ui-accent)] text-[14px] font-semibold text-[var(--ui-accent-ink)] transition-colors hover:bg-[var(--ui-accent-strong)]"
             >
               Continue anyway
             </button>

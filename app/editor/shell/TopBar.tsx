@@ -36,7 +36,7 @@ function MenuAction({ label, shortcut, onSelect, children }: { label: string; sh
 
 const Separator = () => <div className="my-1 h-px bg-white/[0.07]" />;
 
-export function TopBar({ onOpenLibrary }: { onOpenLibrary?: () => void } = {}) {
+export function TopBar({ onOpenLibrary, onOpenStudio }: { onOpenLibrary?: () => void; onOpenStudio?: () => void } = {}) {
   const {
     imageName, history, historyIndex, handleUndo, handleRedo, openImagePicker, openProjectPicker, openRecipePicker, handleSaveProjectSession,
     setIsPresetModalOpen, setIsBatchExportOpen, setIsProofSheetOpen, setIsExportModalOpen,
@@ -52,6 +52,7 @@ export function TopBar({ onOpenLibrary }: { onOpenLibrary?: () => void } = {}) {
           <BrandMark />
         </div>
         {onOpenLibrary && <button type="button" onClick={onOpenLibrary} className="ui-focus rounded-[8px] px-2.5 py-2 text-[12.5px] text-[var(--ui-text-2)] hover:bg-white/[0.06] hover:text-[var(--ui-text)]">Library</button>}
+        {onOpenStudio && <button type="button" onClick={onOpenStudio} className="ui-focus rounded-[8px] px-2.5 py-2 text-[12.5px] text-[var(--ui-text-2)] hover:bg-white/[0.06] hover:text-[var(--ui-text)]">Studio</button>}
         <Popover
           side="bottom"
           align="start"

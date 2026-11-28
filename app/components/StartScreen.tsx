@@ -11,6 +11,7 @@ interface StartScreenProps {
   onOpenArchive: () => void;
   onTrySample: () => void;
   onOpenLibrary?: () => void;
+  onOpenStudio?: () => void;
   /** Called with a file dropped anywhere on the screen. */
   onDropFile?: (file: File) => void;
 }
@@ -24,7 +25,7 @@ const ASSURANCES = [
 const ease = [0.2, 0.8, 0.2, 1] as const;
 
 /** The first screen: one calm place to bring a photo in. */
-export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, onDropFile, onOpenLibrary }: StartScreenProps) {
+export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, onDropFile, onOpenLibrary, onOpenStudio }: StartScreenProps) {
   const [dragging, setDragging] = useState(false);
   const depth = useRef(0);
 
@@ -74,6 +75,7 @@ export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, o
           <span className="text-[13px] font-semibold tracking-[-0.01em]">Etch</span>
         </Link>
         <div className="flex items-center gap-2">
+          {onOpenStudio && <button type="button" onClick={onOpenStudio} className="ui-focus rounded-md border border-[var(--ui-line-strong)] px-3 py-1.5 text-[13px] text-[var(--ui-text)] hover:bg-white/10">Etch walkthrough</button>}
           {onOpenLibrary && <button type="button" onClick={onOpenLibrary} className="ui-focus rounded-md border border-[var(--ui-line-strong)] px-3 py-1.5 text-[13px] text-[var(--ui-text)] hover:bg-white/10">Open Library</button>}
           <Link href="/changelog" className="ui-focus rounded-[8px] px-2.5 py-1.5 text-[12px] text-[var(--ui-text-3)] transition-colors hover:text-[var(--ui-text)]">
           What’s new
@@ -93,7 +95,7 @@ export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, o
           >
             {/* Drop zone */}
             <div className={`flex flex-col items-center rounded-[16px] border border-dashed px-6 pb-8 pt-10 text-center transition-colors duration-300 ${dragging ? "border-[var(--ui-accent)] bg-[var(--ui-accent-soft)]" : "border-white/[0.09] bg-black/20"}`}>
-              <div className={`grid h-14 w-14 place-items-center rounded-[16px] ring-1 ring-inset transition-colors ${dragging ? "bg-[var(--ui-accent)] text-white ring-transparent" : "bg-white/[0.04] text-[var(--ui-text-2)] ring-white/[0.08]"}`}>
+              <div className={`grid h-14 w-14 place-items-center rounded-[16px] ring-1 ring-inset transition-colors ${dragging ? "bg-[var(--ui-accent)] text-[var(--ui-accent-ink)] ring-transparent" : "bg-white/[0.04] text-[var(--ui-text-2)] ring-white/[0.08]"}`}>
                 <IconPhotoPlus size={26} stroke={1.5} />
               </div>
               <h1 className="mt-5 text-[22px] font-semibold tracking-[-0.02em] text-[var(--ui-text)]">
@@ -105,7 +107,7 @@ export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, o
               <button
                 type="button"
                 onClick={onOpenImage}
-                className="ui-focus mt-6 inline-flex h-10 items-center gap-2 rounded-[10px] bg-[var(--ui-accent)] px-5 text-[13px] font-semibold text-white shadow-[0_1px_0_rgba(255,255,255,0.18)_inset,0_8px_24px_-8px_rgba(91,155,255,0.7)] transition-colors hover:bg-[var(--ui-accent-strong)]"
+                className="ui-focus mt-6 inline-flex h-10 items-center gap-2 rounded-[10px] bg-[var(--ui-accent)] px-5 text-[13px] font-semibold text-[var(--ui-accent-ink)] shadow-[0_1px_0_rgba(255,255,255,0.18)_inset,0_8px_24px_-8px_var(--ui-accent-soft)] transition-colors hover:bg-[var(--ui-accent-strong)]"
               >
                 <span>Open Photograph</span>
                 <kbd className="rounded-[5px] bg-black/20 px-1.5 py-0.5 font-sans text-[10.5px] font-medium text-white/80">⌘O</kbd>

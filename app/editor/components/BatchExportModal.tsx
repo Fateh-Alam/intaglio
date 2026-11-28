@@ -271,7 +271,7 @@ export function BatchExportModal(): React.ReactElement | null {
                   type="button"
                   onClick={run}
                   disabled={items.length === 0}
-                  className="ui-focus inline-flex h-9 items-center gap-1.5 rounded-[9px] bg-[var(--ui-accent)] px-4 text-[12px] font-semibold text-white transition-colors hover:bg-[var(--ui-accent-strong)] disabled:pointer-events-none disabled:opacity-40"
+                  className="ui-focus inline-flex h-9 items-center gap-1.5 rounded-[9px] bg-[var(--ui-accent)] px-4 text-[12px] font-semibold text-[var(--ui-accent-ink)] transition-colors hover:bg-[var(--ui-accent-strong)] disabled:pointer-events-none disabled:opacity-40"
                 >
                   <IconDownload size={14} stroke={2} />
                   Export ZIP

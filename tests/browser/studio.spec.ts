@@ -1,0 +1,167 @@
+import { expect, test, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { strFromU8, unzipSync } from "fflate";
+
+async function openTool(page: Page, tool: "Motion" | "Exposure" | "Film") {
+  await page.goto("/editor?sample=1");
+  const studio = page.getByRole("button", { name: "Studio", exact: true });
+  await expect(page.getByRole("button", { name: "Export", exact: true })).toBeVisible();
+  test.skip(!(await studio.isVisible()), "Creative Studio is enabled in the Mac build.");
+  await studio.click();
+  await page.getByRole("radio", { name: tool, exact: true }).click();
+}
+
+async function png(page: Page) {
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await page.getByRole("button", { name: "PNG", exact: true }).click();
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Export Single" }).click();
+  const bytes = await readFile((await (await download).path())!);
+  await page.keyboard.press("Escape");
+  return bytes.toString("base64");
+}
+
+async function compareRegions(page: Page, a: string, b: string) {
+  return page.evaluate(async (sources) => {
+    const [first, second] = await Promise.all(sources.map(async (source) => {
+      const bitmap = await createImageBitmap(await (await fetch("data:image/png;base64," + source)).blob());
+      const canvas = document.createElement("canvas");
+      canvas.width = 160;
+      canvas.height = 160;
+      const context = canvas.getContext("2d")!;
+      context.drawImage(bitmap, 0, 0, 160, 160);
+      bitmap.close();
+      return context.getImageData(0, 0, 160, 160).data;
+    }));
+    let inside = 0;
+    let outside = 0;
+    for (let y = 0; y < 160; y++) {
+      for (let x = 0; x < 160; x++) {
+        const index = (x + y * 160) * 4;
+        const difference = Math.abs(first[index] - second[index]) + Math.abs(first[index + 1] - second[index + 1]) + Math.abs(first[index + 2] - second[index + 2]);
+        if (x > 23 && x < 57 && y > 72 && y < 90) inside += difference;
+        if (x > 90 || y < 40 || y > 120) outside += difference;
+      }
+    }
+    return { inside, outside };
+  }, [a, b]);
+}
+
+test("the spectrum introduction leads into the practice photo and detailed guide", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1380, height: 900 });
+  await page.goto("/editor/");
+  const opener = page.getByText("Etch walkthrough", { exact: true });
+  await expect(page.getByRole("button", { name: /sample photograph/i })).toBeAttached();
+  test.skip(!(await opener.count()), "Creative Studio is enabled in the Mac build.");
+  const intro = page.getByRole("dialog");
+  await expect(intro.getByRole("heading", { name: "Everything starts with light." })).toBeVisible();
+  await expect(intro).toBeVisible();
+  const film = intro.getByRole("slider", { name: "Film transport" });
+  await film.press("Space");
+  await expect(film).toHaveAttribute("aria-valuetext", "Etch");
+  await intro.screenshot({ path: info.outputPath("black-water.png") });
+  const bounds = (await film.boundingBox())!;
+  const centerX = bounds.x + bounds.width * 0.5;
+  const centerY = bounds.y + bounds.height * 0.5;
+  await page.mouse.move(centerX, centerY);
+  await page.mouse.down();
+  await page.mouse.move(centerX - 135, centerY, { steps: 8 });
+  await page.mouse.up();
+  await expect(intro.getByRole("heading", { name: "From folder to photograph" })).toBeVisible();
+  for (const title of ["Read the whole photograph", "Give an edit a boundary", "Shape how color relates", "Give the frame a new behavior", "Make the final frame"]) {
+    await film.press("ArrowRight");
+    await expect(intro.getByRole("heading", { name: title })).toBeVisible();
+  }
+  await film.press("ArrowLeft");
+  await page.mouse.move(centerX, centerY);
+  await page.mouse.down();
+  await page.mouse.move(centerX, centerY - 68, { steps: 7 });
+  await page.mouse.up();
+  await expect(page.getByText("Stillwater Lift Bridge", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Read the tutorial" }).click();
+  await expect(page.getByRole("heading", { name: "Paint the motion" })).toBeVisible();
+  await page.getByRole("button", { name: "Film Stock", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Shape the grain response" })).toBeVisible();
+});
+
+test("Motion Prints changes pixels inside its brush and exports a movie", async ({ page }, info) => {
+  test.setTimeout(200_000);
+  await page.setViewportSize({ width: 1380, height: 900 });
+  await openTool(page, "Motion");
+  await page.getByRole("button", { name: "Paint motion" }).click();
+  const brush = page.getByTestId("mask-brush-surface");
+  await expect(brush).toBeVisible();
+  const area = (await brush.boundingBox())!;
+  await page.mouse.move(area.x + area.width * 0.17, area.y + area.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(area.x + area.width * 0.35, area.y + area.height * 0.5, { steps: 12 });
+  await page.mouse.up();
+
+  const phase = page.getByRole("slider", { name: "Phase" });
+  await page.getByRole("slider", { name: "Strength" }).press("End");
+  const first = await png(page);
+  for (let i = 0; i < 6; i++) await phase.press("Shift+ArrowRight");
+  const second = await png(page);
+  const diff = await compareRegions(page, first, second);
+  expect(diff.inside).toBeGreaterThan(400);
+  expect(diff.outside).toBeLessThan(10);
+
+  await page.getByRole("button", { name: "Preview loop" }).click();
+  await expect(page.getByRole("button", { name: "Stop preview" })).toBeVisible();
+  await page.getByRole("button", { name: "Export MP4", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Export video" });
+  await dialog.getByRole("radio", { name: "3 s" }).click();
+  await dialog.getByRole("radio", { name: "720p" }).click();
+  await dialog.getByRole("radio", { name: "24 fps" }).click();
+  await expect(dialog.getByRole("button", { name: "Export MP4" })).toBeEnabled();
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Export MP4" }).click();
+  await (await download).saveAs(info.outputPath("motion-print.mp4"));
+});
+
+test("second exposure survives save and reopen with its source and controls", async ({ page }) => {
+  test.setTimeout(90_000);
+  await openTool(page, "Exposure");
+  const base = await png(page);
+  await page.getByRole("button", { name: "Use practice overlay" }).click();
+  await expect(page.getByText("Stillwater Lift Bridge.jpg", { exact: true })).toBeVisible();
+  await page.getByLabel("Blend mode").selectOption("screen");
+  await page.getByLabel("Blend area").selectOption("light");
+  await page.getByRole("slider", { name: "Move horizontally" }).press("ArrowRight");
+  const composite = await png(page);
+  expect((await compareRegions(page, base, composite)).outside).toBeGreaterThan(1000);
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  const saving = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: /^Save project/ }).click();
+  const archive = await readFile((await (await saving).path())!);
+  const files = unzipSync(archive);
+  const manifest = JSON.parse(strFromU8(files["manifest.json"]));
+  const linked = manifest.assets.find((asset: { kind: string }) => asset.kind === "exposure");
+  expect(files[linked.path].byteLength).toBe(linked.byteLength);
+  expect(manifest.document.editorSettingsSnapshot.secondExposure).toMatchObject({ assetId: linked.id, blend: "screen", luminance: 0.5 });
+  await page.goto("/editor?reopenStudio=1");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: /^Open Etch .etch project/ }).click();
+  await (await chooser).setFiles({ name: "double.etch", mimeType: "application/zip", buffer: archive });
+  await page.getByRole("button", { name: "Studio", exact: true }).click();
+  await page.getByRole("radio", { name: "Exposure", exact: true }).click();
+  await expect(page.getByText("Stillwater Lift Bridge.jpg", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Blend mode")).toHaveValue("screen");
+  await expect(page.getByLabel("Blend area")).toHaveValue("light");
+  const reopened = await png(page);
+  const diff = await compareRegions(page, composite, reopened);
+  expect(diff.outside + diff.inside).toBeLessThan(10);
+});
+
+test("a named film stock restores its tone response in a fresh editor", async ({ page }) => {
+  await openTool(page, "Film");
+  await page.getByRole("button", { name: "Create a stock" }).click();
+  await page.getByRole("textbox", { name: "Stock name" }).fill("Night Ferry");
+  await page.getByRole("slider", { name: "Shadow grain" }).press("Home");
+  await page.getByRole("button", { name: "Save stock" }).click();
+  await expect(page.getByRole("status")).toContainText("Saved Night Ferry");
+  await openTool(page, "Film");
+  await page.getByLabel("Saved stocks").selectOption("Night Ferry");
+  await expect(page.getByRole("textbox", { name: "Stock name" })).toHaveValue("Night Ferry");
+  await expect(page.getByRole("slider", { name: "Shadow grain" })).toHaveAttribute("aria-valuenow", "0");
+});

@@ -25,6 +25,7 @@ export const createRuntimeAssetStore = (): RuntimeAssetStore => ({
   lutFiles: new Map(),
   fontFiles: new Map(),
   comparisonFiles: new Map(),
+  exposureFiles: new Map(),
 });
 
 export interface DocumentAdapterInput {

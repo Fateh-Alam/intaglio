@@ -81,7 +81,7 @@ export class ExportEngine {
 
     const renderer = this.getRenderer(targetWidth, targetHeight);
     const hardwareLimit = renderer.capabilities.maxTextureSize || 4096;
-    const creative = hasCreativeEffects(settings.creativeEffects);
+    const creative = Boolean(settings.secondExposure) || hasCreativeEffects(settings.creativeEffects);
     // Refraction, mirror effects and sorting can read anywhere in the frame.
     // Rendering those against independent tiles would introduce visible cuts.
     if (creative && (targetWidth > hardwareLimit || targetHeight > hardwareLimit)) {

@@ -270,8 +270,7 @@ body {
 }
 
 /* ───────────────────────── Intaglio UI design system ─────────────────────────
-   Neutral (hue-free) surfaces so the interface never biases color judgment.
-   One accent, used only for focus, selection and the primary action. */
+   The photo surround stays neutral. Accents mark focus, selection, and primary actions. */
 :root {
   --ui-chrome: #0c0c0d;
   --ui-surround: #141415;
@@ -286,6 +285,7 @@ body {
   --ui-text-3: #6b6b72;
   --ui-accent: #5b9bff;
   --ui-accent-strong: #7aafff;
+  --ui-accent-ink: #ffffff;
   --ui-accent-soft: rgba(91, 155, 255, 0.16);
   --ui-warn: #ffb547;
   --ui-danger: #ff5f57;
@@ -295,6 +295,37 @@ body {
   --ui-radius-lg: 14px;
   --ui-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ui-shadow-pop: 0 18px 50px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+
+/* Etch for Mac uses warm accents around a neutral photo surround. */
+html[data-etch-desktop] {
+  --ui-chrome: #151311;
+  --ui-panel: #1d1a17;
+  --ui-raised: #24201c;
+  --ui-control: #2d2722;
+  --ui-control-hover: #3a3029;
+  --ui-line: rgb(242 226 204 / 9%);
+  --ui-line-strong: rgb(242 226 204 / 18%);
+  --ui-text: #f0e7db;
+  --ui-text-2: #c4b6a7;
+  --ui-text-3: #a09487;
+  --ui-accent: #d18e73;
+  --ui-accent-strong: #e8ac8e;
+  --ui-accent-ink: #21140e;
+  --ui-accent-soft: rgb(209 142 115 / 18%);
+  --intaglio-brass: var(--ui-accent);
+  --intaglio-navy: var(--ui-accent);
+  --intaglio-copper: #9e6a52;
+  accent-color: var(--ui-accent);
+}
+
+html[data-etch-desktop] ::selection {
+  background: rgb(209 142 115 / 36%);
+  color: var(--ui-text);
+}
+
+html[data-etch-desktop] .ui-glass {
+  background: rgb(29 26 23 / 97%);
 }
 
 .ui-root {

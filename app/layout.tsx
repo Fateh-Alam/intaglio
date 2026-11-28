@@ -110,7 +110,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={instrumentSerif.variable}>
+    <html lang="en" className={instrumentSerif.variable}
+      data-etch-desktop={process.env.NEXT_PUBLIC_ETCH_TARGET === "desktop" ? "" : undefined}>
       <body
         className={`${geistSans.variable} ${geistMono.variable} ${bebasNeue.variable} ${inter.variable} ${playfairDisplay.variable} antialiased`}
       >

@@ -82,7 +82,10 @@ export class RenderGraph {
   render(renderer: THREE.WebGLRenderer, settings: EditorSettings, inputTexture: THREE.Texture, finalTarget?: THREE.WebGLRenderTarget, runtime: RenderRuntimeResources = {}): void {
     const source = dimensionsFromRenderInput(inputTexture, 1);
     const reference = cropSize(source.width, source.height, settings.crop);
-    this.globalPasses.forEach((pass) => pass.setEffectSize(reference.width, reference.height));
+    this.globalPasses.forEach((pass) => {
+      pass.setEffectSize(reference.width, reference.height);
+      pass.setLiveBrush(Boolean(runtime.liveBrush));
+    });
     if (runtime.gradeGraph) { this.renderSaved(renderer, settings, inputTexture, finalTarget, runtime); return; }
     // Creative Effects use the unquantized display signal. Final display dither
     // would perturb palette thresholds and the inputs to error diffusion.

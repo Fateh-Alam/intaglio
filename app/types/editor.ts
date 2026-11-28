@@ -166,6 +166,8 @@ export interface LutUserData {
 }
 
 export interface EditorSettings {
+  secondExposure?: import("../editor/studio/model").SecondExposure | null;
+  filmStock?: import("../editor/studio/model").FilmStock | null;
   contrast: number;
   brightness: number;
   highlights: number;

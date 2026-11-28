@@ -155,7 +155,7 @@ export default function TutorialModal({
             <button
               type="button"
               onClick={onClose}
-              className="ui-focus h-10 w-full rounded-[10px] bg-[var(--ui-accent)] text-[13px] font-semibold text-white transition-colors hover:bg-[var(--ui-accent-strong)]"
+              className="ui-focus h-10 w-full rounded-[10px] bg-[var(--ui-accent)] text-[13px] font-semibold text-[var(--ui-accent-ink)] transition-colors hover:bg-[var(--ui-accent-strong)]"
             >
               Got it
             </button>

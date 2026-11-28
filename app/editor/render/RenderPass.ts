@@ -103,6 +103,8 @@ export abstract class RenderPass {
   public clearViewOffset() {}
 
   /** Unscaled cropped document dimensions for effects expressed in photo pixels. */
+  public setLiveBrush(live: boolean): void { void live; }
+
   public setEffectSize(width: number, height: number) {
     this.effectSize = { width, height };
   }

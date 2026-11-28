@@ -26,6 +26,7 @@ const ASSET_PREFIX: Record<AssetReference["kind"], string> = {
   font: "assets/fonts/",
   preview: "previews/",
   comparison: "assets/comparisons/",
+  exposure: "assets/exposures/",
 };
 
 function validatePortableJson(value: unknown, path = "document"): void {
@@ -106,6 +107,7 @@ function assetBlob(asset: AssetReference, runtime: RuntimeAssetStore): Blob | nu
   if (asset.kind === "source") return runtime.sourceFile;
   if (asset.kind === "lut") return runtime.lutFiles.get(asset.id) ?? null;
   if (asset.kind === "font") return runtime.fontFiles.get(asset.id) ?? null;
+  if (asset.kind === "exposure") return runtime.exposureFiles?.get(asset.id) ?? null;
   return runtime.comparisonFiles.get(asset.id) ?? null;
 }
 
@@ -339,11 +341,11 @@ export async function openIntaglioContainer(file: Blob): Promise<{ manifest: Int
   }
   const permittedPaths = new Set(["manifest.json", "checksums.sha256", "previews/thumbnail.webp", ...assetPaths]);
   if (paths.some((path) => !permittedPaths.has(path))) throw new IntaglioContainerError("unknown-entry", "The container includes files that are not declared by its manifest.");
-  if (manifest.kind === "recipe" && (manifest.document.source || manifest.assets.some((asset) => asset.kind === "source"))) throw new IntaglioContainerError("recipe-source", "A portable recipe may not contain a photograph.");
+  if (manifest.kind === "recipe" && (manifest.document.source || manifest.assets.some((asset) => (asset.kind === "source" || asset.kind === "exposure")))) throw new IntaglioContainerError("recipe-source", "A portable recipe may not contain a photograph.");
   const sourceAssets = manifest.assets.filter((asset) => asset.kind === "source");
   if (manifest.kind === "project" && (sourceAssets.length !== 1 || !manifest.document.source || manifest.document.source.id !== sourceAssets[0].id)) throw new IntaglioContainerError("project-source", "A project must declare exactly one matching original source asset.");
 
-  const runtime: RuntimeAssetStore = { sourceFile: null, sourceUrl: null, lutFiles: new Map(), fontFiles: new Map(), comparisonFiles: new Map() };
+  const runtime: RuntimeAssetStore = { sourceFile: null, sourceUrl: null, lutFiles: new Map(), fontFiles: new Map(), comparisonFiles: new Map(), exposureFiles: new Map() };
   for (const asset of manifest.assets) {
     const bytes = entries[asset.path];
     if (!bytes || bytes.byteLength !== asset.byteLength) throw new IntaglioContainerError("asset", `Asset ${asset.id} is missing or has the wrong length.`);
@@ -351,6 +353,7 @@ export async function openIntaglioContainer(file: Blob): Promise<{ manifest: Int
     if (asset.kind === "source") { runtime.sourceFile = blob; runtime.sourceUrl = URL.createObjectURL(blob); }
     else if (asset.kind === "lut") runtime.lutFiles.set(asset.id, blob);
     else if (asset.kind === "font") runtime.fontFiles.set(asset.id, blob);
+    else if (asset.kind === "exposure") runtime.exposureFiles!.set(asset.id, blob);
     else runtime.comparisonFiles.set(asset.id, blob);
   }
   return { manifest, runtime };

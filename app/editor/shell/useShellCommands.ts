@@ -6,7 +6,7 @@ import { useSwitchRightMode } from "./useSwitchRightMode";
 import { useCrop } from "../crop/useCrop";
 
 /** View commands for the ⌘K palette; they mirror the shell's keyboard shortcuts. */
-export function useShellCommands(openLibrary?: () => void): AppCommand[] {
+export function useShellCommands(openLibrary?: () => void, studio?: { open: () => void; intro: () => void; guide: () => void }): AppCommand[] {
   const shell = useShell();
   const switchMode = useSwitchRightMode();
   const crop = useCrop();
@@ -17,6 +17,11 @@ export function useShellCommands(openLibrary?: () => void): AppCommand[] {
     shell.setLeftOpen(true);
   };
   return [
+    ...(studio ? [
+      { id: "open-studio", title: "Open Creative Studio", section: "Looks", run: studio.open },
+      { id: "studio-intro", title: "Etch Walkthrough", section: "Help", run: studio.intro },
+      { id: "studio-guide", title: "Creative Studio Tutorials", section: "Help", run: studio.guide },
+    ] : []),
     ...(openLibrary ? [{ id: "open-library", title: "Open Library", section: "File", run: openLibrary }] : []),
     { id: "view-crop", title: crop.draft ? "Apply Crop" : "Crop & Straighten", section: "Develop", shortcut: "R", keywords: ["horizon", "aspect", "frame"], run: () => { if (crop.draft) crop.apply(); else crop.open(); } },
     { id: "view-before", title: "Show Before", section: "View", shortcut: "\\", keywords: ["compare", "original"], run: () => shell.setCompare(shell.compare === "before" ? "off" : "before") },

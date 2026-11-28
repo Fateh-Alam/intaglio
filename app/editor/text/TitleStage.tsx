@@ -90,7 +90,7 @@ export function TitleStage({ text, setText, watermark, width, height, editing }:
                 aria-label={`${layerName(layer)}: ${layer.text.split("\n")[0]}`}
                 aria-pressed={selected}
                 data-testid={`title-handle-${layout.id}`}
-                className={`cursor-move absolute touch-none rounded-[4px] outline-none transition-[box-shadow] ${selected ? "shadow-[0_0_0_1px_var(--ui-accent),0_0_0_4px_rgba(91,155,255,0.18)]" : "hover:shadow-[0_0_0_1px_rgba(255,255,255,0.45)]"}`}
+                className={`cursor-move absolute touch-none rounded-[4px] outline-none transition-[box-shadow] ${selected ? "shadow-[0_0_0_1px_var(--ui-accent),0_0_0_4px_var(--ui-accent-soft)]" : "hover:shadow-[0_0_0_1px_rgba(255,255,255,0.45)]"}`}
                 style={{
                   left: layout.box.x - pad,
                   top: layout.box.y - pad,
@@ -137,7 +137,7 @@ export function TitleStage({ text, setText, watermark, width, height, editing }:
                 }}
               >
                 {selected && (
-                  <span className="pointer-events-none absolute -top-6 left-0 whitespace-nowrap rounded-[5px] bg-[var(--ui-accent)] px-1.5 py-0.5 text-[10.5px] font-medium text-white">
+                  <span className="pointer-events-none absolute -top-6 left-0 whitespace-nowrap rounded-[5px] bg-[var(--ui-accent)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--ui-accent-ink)]">
                     {layerName(layer)}
                   </span>
                 )}

@@ -1,3 +1,5 @@
+import { makeExposureAsset, prepareExposure } from "../studio/exposureAsset";
+import { normalizeExposure } from "../studio/model";
 import { VirtualCopy, ExportFormat, ExportRecipeId, ExportSafetyWarning, createHistoryState, ExportRecipe, EXPORT_RECIPES, PERFORMANCE_MODES, COMPOSITION_GUIDES, isExportFormat, isExportRecipeId, ImageFileInfo } from "../pageTypes";
 import type { EditorSettings, EditorSettingKey, EditorSettingValue, CompositionGuide, HistogramData, ImageBounds, PerformanceMode, SerializableEditorSettings, WatermarkSettings, AssetMetadataSettings, AppCommand, GridOverlayMode } from "../../types/editor";
 
@@ -660,6 +662,16 @@ function useEditorStateController() {
       .catch(() => void showError("Failed to read LUT file"));
   };
 
+  const importSecondExposure = async (file: File) => {
+    const runtime = runtimeAssetsRef.current;
+    const { asset, blob } = await makeExposureAsset(file);
+    if (runtime !== runtimeAssetsRef.current) return;
+    runtime.exposureFiles ??= new Map();
+    runtime.exposureFiles.set(asset.id, blob);
+    setDocumentAssets((assets) => [...assets.filter((entry) => entry.id !== asset.id), asset]);
+    updateSettings({ secondExposure: normalizeExposure({ assetId: asset.id, name: file.name }) }, "Add Second Exposure");
+  };
+
   const handleFontUpload = async (file: File) => {
     if (!/\.(woff2|ttf|otf)$/i.test(file.name)) throw new Error("Etch embeds .woff2, .ttf, or .otf fonts only.");
     const sha256 = await sha256Hex(file);
@@ -679,6 +691,15 @@ function useEditorStateController() {
     assets: AssetReference[],
     runtime: RuntimeAssetStore,
   ): Promise<EditorSettings> => {
+    const exposures = assets.filter((asset) => asset.kind === "exposure");
+    for (const asset of exposures) {
+      const blob = runtime.exposureFiles?.get(asset.id);
+      if (!blob) throw new Error("The second exposure is missing from the project.");
+      await prepareExposure(asset.id, blob);
+    }
+    if (restoredSettings.secondExposure && !exposures.some((asset) => asset.id === restoredSettings.secondExposure?.assetId)) {
+      throw new Error("The project refers to an unavailable second exposure.");
+    }
     let lutTexture: THREE.Data3DTexture | null = restoredSettings.lutTexture;
     const lutAsset = assets.find((asset) => asset.kind === "lut");
     if (lutAsset) {
@@ -900,6 +921,7 @@ function useEditorStateController() {
   const handleSaveRecipe = useCallback(async (recipe: { name: string; description: string; settings: Partial<SerializableEditorSettings> }) => {
     try {
       const recipeSettings = hydrateEditorSettings(recipe.settings);
+      recipeSettings.secondExposure = null;
       // Runtime textures are resolved from embedded asset bytes on import.
       recipeSettings.lutTexture = settings.lutStrength > 0 ? settings.lutTexture : null;
       recipeSettings.lutStrength = settings.lutStrength > 0 ? settings.lutStrength : 0;
@@ -1644,7 +1666,7 @@ function useEditorStateController() {
     imageSrc, setImageSrc,
     imageName, setImageName,
     imageInfo, setImageInfo,
-    documentAssets, setDocumentAssets,
+    documentAssets, setDocumentAssets, importSecondExposure,
     histogram, setHistogram,
     sourceCameraMetadata,
     activeTab, setActiveTab,

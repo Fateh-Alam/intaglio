@@ -303,7 +303,7 @@ export default function LUTCreatorModal({
           <button
             type="button"
             onClick={handleApply}
-            className="ui-focus flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-[var(--ui-accent)] text-[12.5px] font-semibold text-white transition-colors hover:bg-[var(--ui-accent-strong)]"
+            className="ui-focus flex h-10 flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-[var(--ui-accent)] text-[12.5px] font-semibold text-[var(--ui-accent-ink)] transition-colors hover:bg-[var(--ui-accent-strong)]"
           >
             <IconWand size={15} stroke={1.8} /> Apply to Image
           </button>

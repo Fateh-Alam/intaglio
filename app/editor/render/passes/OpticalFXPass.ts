@@ -31,6 +31,7 @@ uniform float uAberration;
 uniform float uFilmBorder;
 uniform float uAnamorphicStreaks;
 uniform float uGrainStrength;
+uniform vec2 uStockGrain;
 
 varying vec2 vUv;
 
@@ -153,7 +154,10 @@ void main() {
     float lumaResponse = grainWeight * shadowWeight;
     
     // Non-linear response curve for grain density
-    float grainAmount = uGrainStrength * lumaResponse;
+    float shapedGrain = luma < 0.5
+      ? mix(uStockGrain.x, 1.0, smoothstep(0.0, 0.5, luma))
+      : mix(1.0, uStockGrain.y, smoothstep(0.5, 1.0, luma));
+    float grainAmount = uGrainStrength * (uStockGrain.x < 0.0 ? lumaResponse : shapedGrain);
     color += (noise - 0.5) * grainAmount;
   }
 
@@ -200,6 +204,7 @@ export class OpticalFXPass extends RenderPass {
         uAberration: { value: 0.0 },
         uFilmBorder: { value: 0.0 },
         uAnamorphicStreaks: { value: 0.0 },
+        uStockGrain: { value: new THREE.Vector2(-1, -1) },
         uGrainStrength: { value: 0.0 }
       }
     });
@@ -235,6 +240,7 @@ export class OpticalFXPass extends RenderPass {
     this.material.uniforms.uFilmBorder.value = filmBorder ? 1.0 : 0.0;
     this.material.uniforms.uAnamorphicStreaks.value = anamorphicStreaks;
     this.material.uniforms.uGrainStrength.value = grain;
+    this.material.uniforms.uStockGrain.value.set(settings.filmStock?.shadowGrain ?? -1, settings.filmStock?.highlightGrain ?? -1);
     
     this.enabled =
       godLightStrength > 0.0 ||

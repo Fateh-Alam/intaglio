@@ -171,7 +171,7 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 
 export function Button({ variant = "secondary", icon, className = "", children, ...rest }: ButtonProps) {
   const styles = {
-    primary: "bg-[var(--ui-accent)] text-white hover:bg-[var(--ui-accent-strong)] shadow-[0_1px_0_rgba(255,255,255,0.15)_inset]",
+    primary: "bg-[var(--ui-accent)] text-[var(--ui-accent-ink)] hover:bg-[var(--ui-accent-strong)] shadow-[0_1px_0_rgba(255,255,255,0.15)_inset]",
     secondary: "bg-[var(--ui-control)] text-[var(--ui-text)] hover:bg-[var(--ui-control-hover)] ring-1 ring-inset ring-[var(--ui-line)]",
     ghost: "text-[var(--ui-text-2)] hover:bg-white/[0.06] hover:text-[var(--ui-text)]",
   }[variant];

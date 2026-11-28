@@ -234,7 +234,7 @@ export function EffectsTab() {
                       title={`Preview ${item.name}`}
                       aria-pressed={held}
                       onClick={() => held ? clearPreview() : showPreview(item, "eye")}
-                      className={`ui-focus grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-[8px] transition-colors ${held ? "bg-[var(--ui-accent)] text-white" : "text-[var(--ui-text-2)] hover:bg-white/[0.08] hover:text-[var(--ui-text)]"}`}
+                      className={`ui-focus grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-[8px] transition-colors ${held ? "bg-[var(--ui-accent)] text-[var(--ui-accent-ink)]" : "text-[var(--ui-text-2)] hover:bg-white/[0.08] hover:text-[var(--ui-text)]"}`}
                     >
                       <IconEye size={15} stroke={1.8} />
                     </button>

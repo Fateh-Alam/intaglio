@@ -11,6 +11,7 @@ import { finishing } from "../creative/finishing";
 import { studio } from "../creative/studio";
 import { ditherRgba, sortRgba } from "../creative/raster";
 import { effectFragment, fullScreenVertex } from "../creative/shader";
+import { StudioMask, studioPlate } from "./StudioMask";
 import { createGlyphCanvas } from "../creative/glyphAtlas";
 
 const shaders: Record<EffectId, string> = { ...print, ...geometric, ...signal, ...materials, ...finishing, ...studio };
@@ -30,6 +31,10 @@ function renderTarget() {
 }
 
 export class CreativeEffectsPass extends RenderPass {
+  private settings!: EditorSettings;
+  private readonly mask = new StudioMask();
+  private readonly maskedTarget = renderTarget();
+  private live = false;
   private layers: readonly CreativeEffect[] = [];
   private readonly targets = [renderTarget(), renderTarget()];
   private readonly rasterTarget = renderTarget();
@@ -45,9 +50,13 @@ export class CreativeEffectsPass extends RenderPass {
 
   setup() {}
 
+  override setLiveBrush(live: boolean) { this.live = live; }
+
   updateUniforms(settings: EditorSettings) {
-    this.enabled = hasCreativeEffects(settings.creativeEffects);
-    this.layers = this.enabled ? settings.creativeEffects.filter((layer) => layer.enabled && layer.opacity > 0) : [];
+    this.settings = settings;
+    this.layers = hasCreativeEffects(settings.creativeEffects) ? settings.creativeEffects.filter((layer) =>
+      layer.enabled && layer.opacity > 0 && (!layer.maskPlateId || studioPlate(settings, layer.maskPlateId))) : [];
+    this.enabled = this.layers.length > 0;
   }
 
   private program(effect: EffectId): THREE.ShaderMaterial {
@@ -143,8 +152,11 @@ export class CreativeEffectsPass extends RenderPass {
         u.tPattern.value = raster;
       }
       this.fsQuad.material = material;
-      renderer.setRenderTarget(target);
+      const mask = layer.maskPlateId ? studioPlate(this.settings, layer.maskPlateId) : undefined;
+      if (mask) this.maskedTarget.setSize(width, height);
+      renderer.setRenderTarget(mask ? this.maskedTarget : target);
       this.fsQuad.render(renderer);
+      if (mask) this.mask.blend(renderer, this.settings, mask, this.maskedTarget, input, target, this.live);
       raster?.dispose();
       if (target) input = target.texture;
     }
@@ -154,6 +166,8 @@ export class CreativeEffectsPass extends RenderPass {
     super.dispose();
     this.targets.forEach((target) => target.dispose());
     this.rasterTarget.dispose();
+    this.maskedTarget.dispose();
+    this.mask.dispose();
     this.copy.dispose();
     this.programs.forEach((program) => program.dispose());
     this.atlases.forEach((atlas) => atlas.dispose());

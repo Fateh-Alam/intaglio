@@ -25,18 +25,22 @@ const LEFT_TABS: ReadonlyArray<{ id: LeftTab; label: string }> = [
   { id: "info", label: "Info" },
 ];
 
-export function LeftPanel() {
+export function LeftPanel({ studio }: { studio?: React.ReactNode } = {}) {
   const shell = useShell();
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-1 px-3 pb-2 pt-1.5">
-        <Segmented appearance="tabs" label="Editor library tabs" className="flex-1 [&>button]:basis-auto [&>button]:px-1"
-          value={shell.leftTab} onChange={(tab) => { shell.setPreview(null); shell.setLeftTab(tab); }} options={LEFT_TABS} />
+        {shell.leftTab === "studio" ? <div className="flex flex-1 items-center justify-between gap-2 pl-1">
+          <span className="text-[13px] font-semibold">Creative Studio</span>
+          <button type="button" className="ui-focus rounded px-2 py-1 text-xs text-[var(--ui-text-2)] hover:bg-white/10" onClick={() => shell.setLeftTab("effects")}>Effects</button>
+        </div> : <Segmented appearance="tabs" label="Editor library tabs" className="flex-1 [&>button]:basis-auto [&>button]:px-1"
+          value={shell.leftTab} onChange={(tab) => { shell.setPreview(null); shell.setLeftTab(tab); }} options={LEFT_TABS} />}
         <IconButton label="Close panel" shortcut="L" size="sm" onClick={() => { shell.setPreview(null); shell.setLeftOpen(false); }}>
           <IconX size={14} />
         </IconButton>
       </div>
       <div className="min-h-0 flex-1">
+        {shell.leftTab === "studio" && studio}
         {shell.leftTab === "looks" && <LooksTab />}
         {shell.leftTab === "effects" && <EffectsTab />}
         {shell.leftTab === "history" && <HistoryTab />}

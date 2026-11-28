@@ -122,7 +122,10 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
 
     let mut help = SubmenuBuilder::new(app, "Help")
         .item(&item(app, COMMAND_BAR, "Search Commands…", Some("CmdOrCtrl+K"))?)
-        .item(&item(app, "show-shortcuts", "Keyboard Shortcuts", None)?);
+        .item(&item(app, "show-shortcuts", "Keyboard Shortcuts", None)?)
+        .separator()
+        .item(&item(app, "studio-intro", "Etch Walkthrough…", None)?)
+        .item(&item(app, "studio-guide", "Creative Studio Tutorials…", None)?);
     if std::env::var_os("ETCH_DEVELOPER").is_some() {
         help = help.separator().item(&item(app, NATIVE_VIEWPORT_TEST, "Developer: Native Viewport Test", None)?);
     }

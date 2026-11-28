@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { dimensionsFromRenderInput, RenderPass } from '../RenderPass';
 import { EditorSettings } from '../../../types/editor';
 import { PRO_RENDER_TARGET_OPTIONS } from '../PingPongTarget';
+import { hexRgb } from '../../effects/settings';
 import { glowAxis } from '../glowLayout';
 
 const brightPassVertexShader = `
@@ -69,6 +70,7 @@ const compositeFragmentShader = `
 uniform sampler2D tDiffuse;
 uniform sampler2D tHalation;
 uniform float uStrength;
+uniform vec3 uHaloTint;
 varying vec2 vUv;
 
 void main() {
@@ -76,7 +78,7 @@ void main() {
   vec4 haloColor = texture2D(tHalation, vUv);
   
   // Halation produces an orange/red glow
-  vec3 haloTint = vec3(1.0, 0.36, 0.08) * haloColor.r;
+  vec3 haloTint = uHaloTint * haloColor.r;
   
   // HDR-safe screen blend mode so super-bright linear values don't invert
   vec3 clampedBase = clamp(baseColor.rgb, 0.0, 1.0);
@@ -127,6 +129,7 @@ export class HalationPass extends RenderPass {
       uniforms: {
         tDiffuse: { value: null },
         tHalation: { value: null },
+        uHaloTint: { value: new THREE.Vector3(1, 0.36, 0.08) },
         uStrength: { value: 0.0 }
       }
     });
@@ -146,6 +149,8 @@ export class HalationPass extends RenderPass {
     
     this.brightMaterial.uniforms.uThreshold.value = settings.halationThreshold ?? 0.7;
     this.compositeMaterial.uniforms.uStrength.value = this.strength;
+    const tint = settings.filmStock ? hexRgb(settings.filmStock.haloColor) : [1, 0.36, 0.08] as const;
+    this.compositeMaterial.uniforms.uHaloTint.value.set(...tint);
   }
 
   override setViewOffset(fullWidth: number, fullHeight: number, _x: number, _y: number, width: number, height: number) {

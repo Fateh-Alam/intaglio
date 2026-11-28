@@ -59,7 +59,7 @@ export default function Changelog() {
       <main className="relative flex-1">
         <div
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-[440px] bg-[radial-gradient(50%_60%_at_30%_0%,rgba(91,155,255,0.10),transparent_70%)]"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[440px] bg-[radial-gradient(50%_60%_at_30%_0%,var(--ui-accent-soft),transparent_70%)]"
         />
         <section className="relative mx-auto max-w-[920px] px-4 pb-24 pt-16 sm:px-6 lg:pt-20">
           <div className="max-w-2xl">

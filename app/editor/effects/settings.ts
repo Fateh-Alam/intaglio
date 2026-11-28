@@ -54,6 +54,7 @@ export interface CreativeEffect {
   dither: DitherMethod;
   palette: DitherPalette;
   customPalette: string[];
+  maskPlateId?: string;
 }
 
 export function createEffect(effect: EffectId, id: string = crypto.randomUUID()): CreativeEffect {
@@ -99,6 +100,7 @@ export function normalizeCreativeEffects(value: unknown): CreativeEffect[] {
       dither: entry.dither && Object.hasOwn(DITHER_METHODS, entry.dither) ? entry.dither : defaults.dither,
       palette: entry.palette && Object.hasOwn(DITHER_PALETTES, entry.palette) ? entry.palette : defaults.palette,
       customPalette: palette.length >= 2 ? palette : defaults.customPalette,
+      ...(typeof entry.maskPlateId === "string" && entry.maskPlateId ? { maskPlateId: entry.maskPlateId.slice(0, 128) } : {}),
     }];
   });
 }
