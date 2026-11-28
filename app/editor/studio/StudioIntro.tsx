@@ -122,7 +122,7 @@ export function StudioIntro({ close, start }: { close: () => void; start: (chapt
           <kbd className="mr-1.5 font-mono text-white/90">Esc</kbd> Leave walkthrough
         </button>
       </div>
-      <section className="pointer-events-none absolute bottom-[145px] left-6 right-6 sm:bottom-[175px] sm:left-10 sm:right-10" aria-describedby="etch-walkthrough-instruction">
+      <section key={mode} className="etch-walkthrough-caption pointer-events-none absolute bottom-[145px] left-6 right-6 sm:bottom-[175px] sm:left-10 sm:right-10" aria-describedby="etch-walkthrough-instruction">
         <h1 id="etch-intro-title" className="type-display max-w-[16em] text-[clamp(3rem,7.35vw,7.7rem)] leading-[.86] drop-shadow-lg">
           {topic?.title ?? "Everything starts with light."}
         </h1>

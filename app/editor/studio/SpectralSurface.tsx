@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import "./StudioMotion.css";
 import type { SpectralMode } from "./onboarding";
 
-const MODES: readonly SpectralMode[] = ["library", "edit", "masks", "grade", "motion", "exposure", "stock", "deliver", "arrival"];
+const MODES: readonly SpectralMode[] = ["library", "edit", "masks", "grade", "motion", "exposure", "stock", "deliver"];
 
 const vertex = `
 attribute vec2 position;
@@ -13,8 +14,8 @@ void main() { gl_Position = vec4(position, 0., 1.); }
 const fragment = `
 precision highp float;
 uniform vec2 resolution, pointer;
-uniform float adjustment, pulse, time;
-uniform float chapters[9];
+uniform float adjustment, pulse, time, shotTime;
+uniform float chapters[8];
 uniform vec3 inputDrops[5];
 
 float heightAt(vec2 q) {
@@ -37,50 +38,70 @@ float ripple(vec2 q) {
     vec3 drop = inputDrops[i];
     if (drop.z < 0.) continue;
     float d = length(q - drop.xy);
-    float front = min(.18, drop.z * .16);
-    float boundary = 1. - smoothstep(.12,.29,d);
-    result += .18 * sin(50. * (d-front)) * exp(-13. * abs(d-front) - .77*drop.z) * boundary;
+    float front = drop.z * .25;
+    result += .32 * sin(64. * (d-front)) * exp(-27. * abs(d-front) - 1.15*drop.z);
   }
   return result;
 }
 
+// Two shallow swells carry the reflection across the water. The bright parts
+// travel sideways while the crests advance toward the foreground.
 float mirroredLight(vec2 p) {
-  float waves = sin(20.*p.y + 2.5*sin(3.2*p.x) + .38*time);
-  float small = sin(49.*p.y - 14.*p.x + .21*time) * .31;
-  float sweep = exp(-1.6 * abs(p.x + .18)) * exp(-7.0 * abs(p.y - .07*sin(3.*p.x)));
-  return .007 + sweep * (.018+.026*pow(max(0., (waves + small)*.64+.34), 7.0));
+  float phase = p.y*36. - time*2.4 + 2.1*sin(p.x*6.1 + time*.58);
+  float crests = pow(.5+.5*cos(phase), 8.);
+  float capillary = pow(.5+.5*cos(p.y*91. - time*4.8 + p.x*8.), 10.);
+  float lane = p.y - .06*sin(p.x*5. - time*.78) - .03;
+  float envelope = exp(-8.*abs(lane) - 2.5*abs(p.x+.10));
+  return .004 + envelope * (.012 + .076*crests + .022*capillary);
 }
 
-vec3 oilRim(vec2 q, vec2 center, float radius, float phase) {
-  vec2 p = q - center;
-  float theta = atan(p.y,p.x);
-  float shape = radius * (1. + .075*sin(theta*3.+phase) + .035*cos(theta*5. + phase*.7));
-  float d = length(p) - shape;
-  vec2 N = p / max(.001,length(p));
-  float band = exp(-101. * abs(d));
-  float lip = exp(-205. * abs(d+.009));
-  float specular = pow(max(0., .56+.44*cos(theta+1.2+phase*.48)), 7.);
+vec3 oilRim(vec2 q, vec2 center, float radius, float phase, float swell) {
+  vec2 p = (q-center) * vec2(1., 1.20);
+  float dist = length(p);
+  float theta = atan(p.y, p.x);
+  float fold = .13*sin(theta*2. + phase - time*.74)
+    + .082*sin(theta*3. - phase + time*1.09)
+    + .034*cos(theta*5. + phase + time*1.62);
+  float d = dist - radius*(1.+fold) + swell*.023;
+  if (abs(d) > radius+.048) return vec3(0.);
+  vec2 normal = p / max(.001,dist);
+
+  float rim = exp(-125.*abs(d));
+  float lip = exp(-252.*abs(d+.008));
+  float halo = exp(-47.*abs(d));
+  float glint = pow(.5+.5*cos(theta + phase + time*1.30), 12.);
+  float catchlight = pow(.5+.5*cos(theta - phase*.65 - time*.68), 28.);
+  float thickness = 365. + 166.*sin(theta*2. - time*1.6 + phase) + 1900.*d;
+  vec3 interference = .5-.5*cos(6.283185*thickness / vec3(656.,546.,456.));
+  vec3 copper = mix(vec3(.92,.64,.41), interference, .22);
   vec3 bent = vec3(
-    mirroredLight(q + N*.033),
-    mirroredLight(q + N*.043),
-    mirroredLight(q + N*.058)
+    mirroredLight(q + normal*.026),
+    mirroredLight(q + normal*.036),
+    mirroredLight(q + normal*.050)
   );
-  vec3 diffraction = (.54 + .17*cos((theta*2. + phase + d*52.) + vec3(.18,1.13,2.15))) * vec3(1.08,.86,.69);
-  return bent * band * 2.1 + band * specular * diffraction * .31
-    + lip * (.023 + .095*specular) * vec3(.91,.77,.63);
+  float interior = smoothstep(-.024,-.002,-d);
+  float highlight = .20 + .80*glint + .50*catchlight + min(.35, abs(swell)*.45);
+  return bent * (rim*1.45 + interior*.55) * vec3(.95,.80,.63)
+    + copper * (rim * .37*highlight + halo * .058*glint)
+    + lip * (.022 + .21*catchlight) * vec3(.93,.82,.67);
 }
 
 vec3 blackWater(vec2 q) {
   float wave = ripple(q);
-  vec2 p = q + vec2(wave*.02, wave*.08);
-  vec3 water = mirroredLight(p) * vec3(.77,.72,.65);
-  water += .012 * exp(-6.4*abs(sin(13.*p.y+3.1*sin(p.x*1.7)-.31*time)))
-    * exp(-1.8*length(p+vec2(.0,.22))) * vec3(.79,.73,.64);
-  float drift = sin(time*.24)*.014;
-  water += oilRim(p, vec2(-.25+drift,.12), .205 + adjustment*.06, .3);
-  water += oilRim(p, vec2(.24-drift,.035), .126, 2.0);
-  water += oilRim(p, vec2(.39,-.12+drift*.6), .056, 3.1);
-  water += water * .4 * abs(wave);
+  float front = length((q - vec2(-.53,.16))*vec2(1.,1.56));
+  float cycle = mod(time+.88, 6.4);
+  float crest = front - cycle*.225;
+  float swell = sin(56.*crest) * exp(-26.*abs(crest)) * exp(-.69*cycle);
+  vec2 p = q + vec2(wave*.095, wave*.125 + swell*.013);
+  vec3 water = mirroredLight(p) * vec3(.83,.76,.66);
+  water += pow(max(0., swell), 2.) * vec3(.17,.13,.089);
+  float t = time;
+  vec2 large = vec2(-.23 + .135*sin(.65*t), .14 + .070*sin(.84*t+.2));
+  vec2 middle = vec2(.23 + .105*sin(.88*t+2.4), .062 + .105*sin(.76*t+1.7));
+  vec2 small = middle + vec2(.17*cos(.92*t-.58), .13*sin(.92*t-.58)-.049);
+  water += oilRim(p, large, .225 + adjustment*.041 + .016*sin(t*1.46), .55, swell);
+  water += oilRim(p, middle, .120 + .012*sin(t*1.25+1.8), 3.1, swell);
+  water += oilRim(p, small, .044 + .005*sin(t*1.76+.7), 4.7, swell);
   return water;
 }
 
@@ -102,51 +123,47 @@ vec3 chapter(vec2 q, float h, float n, int index) {
     vec2 card = floor((q + .5) * vec2(3.3, 2.7));
     float mat = 1. - smoothstep(.43,.45,max(abs(cell.x),abs(cell.y)));
     float frame = 1. - smoothstep(.41,.43,max(abs(cell.x),abs(cell.y+.045)));
-    float scan = exp(-16. * abs(q.y - (adjustment-.5) - .12*pulse));
+    float scan = exp(-16. * abs(q.y - (adjustment-.5) - .13*sin(shotTime*1.45) - .12*pulse));
     vec3 thumbnail = landscape(cell*.96 + card*.13) * (1.12 + .10*card.x);
     return mix(vec3(.028,.032,.049), mix(vec3(.16,.19,.24), thumbnail * (.59 + scan*.63), frame), mat);
   }
   if (index == 1) {
-    float split = (adjustment-.5)*1.55 + .12*pulse;
+    float split = (adjustment-.5)*1.55 + .14*sin(shotTime*1.26) + .12*pulse;
     float wipe = smoothstep(split-.007, split+.007, q.x);
     return mix(pow(photo,vec3(1.21)), photo * vec3(1.33,1.05,.91) + .038, wipe) + vec3(.24)*exp(-180. * abs(q.x-split));
   }
   if (index == 2) {
-    float mask = 1. - smoothstep(.09,.1+adjustment*.34,length(q-pointer));
+    float mask = 1. - smoothstep(.09,.1+adjustment*.34,length(q-pointer-vec2(.08*sin(shotTime*1.28), .04*sin(shotTime*1.78))));
     vec3 lifted = photo * vec3(1.2,1.35,1.49) + .09;
     return mix(photo, lifted, mask) + vec3(.18,.27,.36) * 4.*mask*(1.-mask)*pulse;
   }
   if (index == 3) {
-    float separation = adjustment * (1. + .28*pulse);
+    float separation = adjustment * (1. + .20*sin(shotTime*1.23) + .28*pulse);
     float tone = dot(photo,vec3(.22,.71,.07));
     vec3 graded = photo * mix(vec3(.86,.99,1.24),vec3(1.6,1.12,.79),smoothstep(.04,.4,tone)*separation);
     float trace = exp(-145.*abs(q.y + .32 - .16*pow(clamp((q.x+.7)/1.4,0.,1.),1.+1.5*separation)));
     return mix(photo, graded, adjustment) + trace*vec3(.22,.7,.83);
   }
   if (index == 4) {
-    float movingFilm = h + ripple(q);
+    float movingFilm = h + ripple(q) + .035*sin(q.y*15. - shotTime*3.9);
     return spectrumAt(movingFilm, 170. + max(.015,movingFilm) * (840. + adjustment*1080.));
   }
   if (index == 5) {
-    vec2 sheet = q - pointer * .52 - vec2(.12,.07);
+    vec2 sheet = q - pointer*.52 - vec2(.12+.12*sin(shotTime*1.32), .07+.05*sin(shotTime*1.02));
     float layer = .43 + .32*sin(3.8*sheet.y+1.5*cos(4.2*sheet.x));
     vec3 extra = spectrumAt(layer, 182. + layer*1310.);
     float boundary = 1. - smoothstep(.48,.65,length(sheet*vec2(.81,1.)));
     return mix(base, 1.-(1.-base)*(1.-extra*.84), adjustment*boundary);
   }
   if (index == 6) {
-    float sweep = exp(-7.*abs(q.x-pointer.x-.25*pulse));
+    float sweep = exp(-7.*abs(q.x-pointer.x-.25*pulse-.19*sin(shotTime*1.34)));
     float exposure = dot(base,vec3(.21,.72,.07));
     vec3 shaped = base * mix(vec3(.72,.92,1.1),vec3(1.05,.84,.73), exposure*.8+.17);
     shaped += n * (.03+adjustment*.16) * (.22+.78*(1.-exposure));
     return mix(base, shaped, adjustment) + .045*sweep*adjustment;
   }
-  if (index == 8) {
-    float liquid = h + ripple(q);
-    return spectrumAt(liquid, 125. + liquid*(1000.+950.*adjustment));
-  }
   vec2 frame = abs(q - pointer*.075);
-  float aperture = mix(.23,.49,adjustment);
+  float aperture = mix(.23,.49,adjustment) + .040*sin(shotTime*1.35);
   float edge = max(frame.x*.75 - aperture, frame.y - aperture*.69);
   float inside = 1. - smoothstep(-.004,.004,edge);
   return photo * (.26+1.15*inside) + vec3(.22)*exp(-120.*abs(edge));
@@ -174,10 +191,34 @@ void main() {
 
 export function SpectralSurface({ value, mode, action }: { value: number; mode: SpectralMode; action: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const fallbackRipple = useRef<HTMLDivElement>(null);
+  const rippleAnimation = useRef<Animation>(null);
+  const [contextRevision, setContextRevision] = useState(0);
   const values = useRef({ value, mode });
   const interact = useRef<((x?: number, y?: number) => void) | null>(null);
   useEffect(() => { values.current = { value, mode }; }, [value, mode]);
-  useEffect(() => { if (action) interact.current?.(); }, [action]);
+  const disturb = (x?: number, y?: number, left = .5, top = .46) => {
+    if (canvas.current?.hasAttribute("data-live")) {
+      interact.current?.(x, y);
+      return;
+    }
+    const ring = fallbackRipple.current;
+    if (!ring) return;
+    ring.style.left = `${left * 100}%`;
+    ring.style.top = `${top * 100}%`;
+    rippleAnimation.current?.cancel();
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    rippleAnimation.current = ring.animate(reduced ? [
+      { opacity: .55, transform: "translate(-50%, -50%) scale(.5)" },
+    ] : [
+      { opacity: .7, transform: "translate(-50%, -50%) scale(.06)" },
+      { opacity: .34, transform: "translate(-50%, -50%) scale(.56)" },
+      { opacity: 0, transform: "translate(-50%, -50%) scale(1)" },
+    ], { duration: reduced ? 0 : 1450, fill: "forwards" });
+  };
+  useEffect(() => {
+    if (action) disturb();
+  }, [action]);
 
   useEffect(() => {
     const element = canvas.current;
@@ -211,6 +252,7 @@ export function SpectralSurface({ value, mode, action }: { value: number; mode: 
     const resolution = gl.getUniformLocation(program, "resolution");
     const adjustment = gl.getUniformLocation(program, "adjustment");
     const timeUniform = gl.getUniformLocation(program, "time");
+    const shotTime = gl.getUniformLocation(program, "shotTime");
     const pulseUniform = gl.getUniformLocation(program, "pulse");
     const pointerUniform = gl.getUniformLocation(program, "pointer");
     const chapterUniform = gl.getUniformLocation(program, "chapters[0]");
@@ -219,30 +261,42 @@ export function SpectralSurface({ value, mode, action }: { value: number; mode: 
     const drops: { x: number; y: number; at: number }[] = [];
     const valuesForGPU = new Float32Array(15);
     const weights = new Float32Array(MODES.length);
-    weights[MODES.indexOf(values.current.mode)] = 1;
+    let current = MODES.indexOf(values.current.mode);
+    if (current >= 0) weights[current] = 1;
     const pointer = { x: 0, y: 0, toX: 0, toY: 0 };
     let shown = values.current.value;
     let pulse = 0;
     let nextFrame = 0;
     const start = performance.now();
+    let shotStart = 0;
     let previous = start - 100;
+    let live = false;
     const render = (now: number) => {
       const elapsed = now - previous;
-      if (elapsed >= 1000 / 30) {
+      if (elapsed >= 1000 / 30 - 1) {
         previous = now;
         const blend = reduced.matches ? 1 : 1 - Math.exp(-Math.min(150, elapsed) / 112);
         shown += (values.current.value - shown) * blend;
         pointer.x += (pointer.toX - pointer.x) * blend;
         pointer.y += (pointer.toY - pointer.y) * blend;
-        const current = MODES.indexOf(values.current.mode);
+        const time = Math.max(0, (now - start) / 1000);
+        const next = MODES.indexOf(values.current.mode);
+        if (current !== next) {
+          current = next;
+          shotStart = time;
+        }
         for (let i = 0; i < weights.length; i++) weights[i] += ((i === current ? 1 : 0) - weights[i]) * blend;
-        const scale = Math.min(window.devicePixelRatio || 1, 1.4);
+        // The moving specular highlights are soft. Limit the number of fragments
+        // rather than drawing at full Retina resolution throughout the walkthrough.
+        const longest = Math.max(1, element.clientWidth, element.clientHeight);
+        const scale = Math.min(window.devicePixelRatio || 1, 1.35, 1600 / longest);
         const width = Math.max(1, Math.round(element.clientWidth * scale));
         const height = Math.max(1, Math.round(element.clientHeight * scale));
         if (element.width !== width || element.height !== height) { element.width = width; element.height = height; }
         gl.viewport(0, 0, width, height);
         gl.uniform2f(resolution, width, height);
-        gl.uniform1f(timeUniform, reduced.matches ? 0 : (now - start) / 1000);
+        gl.uniform1f(timeUniform, reduced.matches ? 0 : time);
+        gl.uniform1f(shotTime, reduced.matches ? 0 : time - shotStart);
         gl.uniform1f(adjustment, shown);
         gl.uniform1f(pulseUniform, pulse);
         gl.uniform2f(pointerUniform, pointer.x, pointer.y);
@@ -257,6 +311,10 @@ export function SpectralSurface({ value, mode, action }: { value: number; mode: 
         }
         gl.uniform3fv(inputDrops, valuesForGPU);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
+        if (!live && !gl.isContextLost()) {
+          live = true;
+          element.setAttribute("data-live", "");
+        }
       }
       nextFrame = requestAnimationFrame(render);
     };
@@ -271,23 +329,48 @@ export function SpectralSurface({ value, mode, action }: { value: number; mode: 
       drops.unshift({ x: pointer.toX, y: pointer.toY, at: now });
       drops.length = Math.min(5, drops.length);
     };
+    const onLost = (event: Event) => {
+      event.preventDefault();
+      element.removeAttribute("data-live");
+      cancelAnimationFrame(nextFrame);
+    };
+    const onRestored = () => setContextRevision((value) => value + 1);
+    element.addEventListener("webglcontextlost", onLost);
+    element.addEventListener("webglcontextrestored", onRestored);
     nextFrame = requestAnimationFrame(render);
     return () => {
       interact.current = null;
+      element.removeAttribute("data-live");
+      element.removeEventListener("webglcontextlost", onLost);
+      element.removeEventListener("webglcontextrestored", onRestored);
       cancelAnimationFrame(nextFrame);
       gl.deleteBuffer(buffer);
       shaders.forEach((shader) => gl.deleteShader(shader));
       gl.deleteProgram(program);
-      gl.getExtension("WEBGL_lose_context")?.loseContext();
     };
-  }, []);
+  }, [contextRevision]);
 
-  const move = (event: PointerEvent<HTMLCanvasElement>) => {
+  const move = (event: PointerEvent<HTMLDivElement>) => {
     const bounds = event.currentTarget.getBoundingClientRect();
     const unit = Math.min(bounds.width, bounds.height);
-    if (unit) interact.current?.((event.clientX - bounds.left - bounds.width / 2) / unit, (bounds.top + bounds.height / 2 - event.clientY) / unit);
+    if (!unit) return;
+    const x = event.clientX - bounds.left;
+    const y = event.clientY - bounds.top;
+    disturb((x - bounds.width / 2) / unit, (bounds.height / 2 - y) / unit, x / bounds.width, y / bounds.height);
   };
-  return <canvas ref={canvas} aria-hidden className="absolute inset-0 h-full w-full touch-none"
+
+  return <div aria-hidden className="absolute inset-0 touch-none" data-testid="onboarding-water"
     onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); move(event); }}
-    onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) move(event); }} />;
+    onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) move(event); }}>
+    <canvas ref={canvas} className="etch-water-canvas absolute inset-0 h-full w-full" />
+    <div className="etch-water-fallback absolute inset-0">
+      {[
+        { x: "32%", y: "36%", diameter: "39vmin", duration: "4.4s", delay: "-1.1s" },
+        { x: "64%", y: "44%", diameter: "23vmin", duration: "5.7s", delay: "-3.4s" },
+        { x: "76%", y: "51%", diameter: "9vmin", duration: "3.6s", delay: "-2.6s" },
+      ].map(({ x, y, diameter, duration, delay }) => <div key={x} className="etch-oil-fallback"
+        style={{ "--x": x, "--y": y, "--diameter": diameter, "--duration": duration, "--delay": delay } as CSSProperties} />)}
+      <div ref={fallbackRipple} className="etch-water-ripple" />
+    </div>
+  </div>;
 }

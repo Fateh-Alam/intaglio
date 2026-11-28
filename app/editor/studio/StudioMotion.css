@@ -1,0 +1,79 @@
+/* The CSS surface is visible while the shader starts and if WebGL is unavailable. */
+.etch-water-fallback {
+  overflow: hidden;
+  background: radial-gradient(ellipse at 48% 39%, #17120c 0, #080605 32%, #030302 70%);
+}
+
+.etch-water-canvas { opacity: 0; }
+.etch-water-canvas[data-live] { opacity: 1; }
+.etch-water-canvas[data-live] + .etch-water-fallback { visibility: hidden; }
+
+.etch-water-fallback::before {
+  content: "";
+  position: absolute;
+  inset: -3%;
+  background: repeating-linear-gradient(175deg, transparent 0 22px, #b89a7014 25px, transparent 31px);
+  mask-image: radial-gradient(ellipse at 48% 43%, #000 0, transparent 48%);
+  animation: etch-water-swell 4s linear infinite;
+}
+
+.etch-oil-fallback {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: var(--diameter);
+  aspect-ratio: 1.2;
+  border-radius: 58% 42% 50% 50% / 42% 59% 41% 58%;
+  background: radial-gradient(ellipse at 45% 48%, #090705 54%, transparent 77%);
+  border: 1px solid #ad805b66;
+  box-shadow: inset 1px -2px 8px #b9875945, 0 0 9px #af80522e;
+  animation: etch-oil-drift var(--duration) ease-in-out var(--delay) infinite alternate;
+}
+
+.etch-oil-fallback::after {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border-radius: inherit;
+  border-bottom: 2px solid #d3ab7b99;
+  filter: blur(1px);
+  mask-image: linear-gradient(105deg, transparent 34%, black 80%);
+}
+
+.etch-water-ripple {
+  position: absolute;
+  width: min(54vw, 54vh);
+  aspect-ratio: 1.9;
+  opacity: 0;
+  border: 1px solid #dec09580;
+  border-radius: 50%;
+  box-shadow: 0 0 12px #b5834e61;
+}
+
+.etch-walkthrough-caption {
+  animation: etch-caption-expose .56s cubic-bezier(.19, 1, .22, 1) both;
+}
+
+@keyframes etch-water-swell {
+  to { transform: translateY(32px); }
+}
+
+@keyframes etch-oil-drift {
+  from { transform: translate(-46%, -48%) rotate(-13deg) scale(1, .95); }
+  to {
+    transform: translate(-18%, -72%) rotate(22deg) scale(.9, 1.08);
+    border-radius: 45% 55% 58% 42% / 55% 47% 53% 45%;
+  }
+}
+
+@keyframes etch-caption-expose {
+  from { opacity: .28; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .etch-water-fallback::before,
+  .etch-oil-fallback,
+  .etch-walkthrough-caption { animation: none; }
+  .etch-oil-fallback { transform: translate(-46%, -48%); }
+}

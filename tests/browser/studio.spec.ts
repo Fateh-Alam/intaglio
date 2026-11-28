@@ -47,8 +47,30 @@ async function compareRegions(page: Page, a: string, b: string) {
   }, [a, b]);
 }
 
+async function waterMotion(page: Page, firstFrame: Buffer, secondFrame: Buffer) {
+  return page.evaluate(async (sources) => {
+    const [before, after] = await Promise.all(sources.map(async (source) => {
+      const bitmap = await createImageBitmap(await (await fetch("data:image/png;base64," + source)).blob());
+      const canvas = document.createElement("canvas");
+      canvas.width = 180;
+      canvas.height = 105;
+      const context = canvas.getContext("2d")!;
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+      return context.getImageData(10, 10, 160, 51).data;
+    }));
+    let visiblyChanged = 0;
+    for (let pixel = 0; pixel < before.length; pixel += 4) {
+      if (Math.abs(before[pixel] - after[pixel]) > 12) visiblyChanged++;
+    }
+    return visiblyChanged / (before.length / 4);
+  }, [firstFrame.toString("base64"), secondFrame.toString("base64")]);
+}
+
 test("the spectrum introduction leads into the practice photo and detailed guide", async ({ page }, info) => {
-  await page.setViewportSize({ width: 1380, height: 900 });
+  test.setTimeout(105_000);
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/editor/");
   const opener = page.getByText("Etch walkthrough", { exact: true });
   await expect(page.getByRole("button", { name: /sample photograph/i })).toBeAttached();
@@ -56,6 +78,11 @@ test("the spectrum introduction leads into the practice photo and detailed guide
   const intro = page.getByRole("dialog");
   await expect(intro.getByRole("heading", { name: "Everything starts with light." })).toBeVisible();
   await expect(intro).toBeVisible();
+  const water = intro.getByTestId("onboarding-water");
+  await expect(water.locator("canvas[data-live]")).toBeAttached();
+  const firstFrame = await water.screenshot();
+  await expect.poll(async () => waterMotion(page, firstFrame, await water.screenshot()), { timeout: 25_000 })
+    .toBeGreaterThan(0.022);
   const film = intro.getByRole("slider", { name: "Film transport" });
   await film.press("Space");
   await expect(film).toHaveAttribute("aria-valuetext", "Etch");
@@ -82,6 +109,30 @@ test("the spectrum introduction leads into the practice photo and detailed guide
   await expect(page.getByRole("heading", { name: "Paint the motion" })).toBeVisible();
   await page.getByRole("button", { name: "Film Stock", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Shape the grain response" })).toBeVisible();
+});
+
+test("the moving water keeps its reduced-motion state if WebGL is unavailable", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (type: string, options?: unknown) {
+      return type === "webgl" || type === "webgl2" ? null : Reflect.apply(getContext, this, [type, options]);
+    } as typeof getContext;
+  });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/editor/");
+  test.skip(!(await page.getByText("Etch walkthrough", { exact: true }).count()), "Creative Studio is enabled in the Mac build.");
+  const water = page.getByTestId("onboarding-water");
+  const drop = water.locator(".etch-oil-fallback").first();
+  await expect(drop).toBeVisible();
+  const initial = await drop.evaluate((node) => getComputedStyle(node).transform);
+  await expect.poll(() => drop.evaluate((node) => getComputedStyle(node).transform)).not.toBe(initial);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(drop).toHaveCSS("animation-name", "none");
+  const firstFrame = await water.screenshot();
+  await page.waitForTimeout(300);
+  expect(await waterMotion(page, firstFrame, await water.screenshot())).toBe(0);
 });
 
 test("Motion Prints changes pixels inside its brush and exports a movie", async ({ page }, info) => {
