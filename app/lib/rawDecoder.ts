@@ -72,6 +72,18 @@ const metadataRecord = (metadata: LibRawMetadata): Record<string, string | numbe
   capturedAt: metadata.timestamp instanceof Date && !Number.isNaN(metadata.timestamp.valueOf()) ? metadata.timestamp.toISOString() : null,
 });
 
+let rawPreviewSrgb8: Uint8Array | undefined;
+
+function buildRawPreviewSrgb8(): Uint8Array {
+  const table = new Uint8Array(65536);
+  for (let value = 0; value < table.length; value += 1) {
+    const linear = value / 65535;
+    const srgb = linear <= 0.0031308 ? linear * 12.92 : 1.055 * linear ** (1 / 2.4) - 0.055;
+    table[value] = Math.round(Math.max(0, Math.min(1, srgb)) * 255);
+  }
+  return table;
+}
+
 const makePreview = async (pixels: Uint16Array, width: number, height: number): Promise<Blob> => {
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -79,15 +91,11 @@ const makePreview = async (pixels: Uint16Array, width: number, height: number): 
   const context = canvas.getContext("2d", { alpha: false });
   if (!context) throw new RawDecodeError("memory", "The browser could not allocate a RAW display surface.");
   const image = context.createImageData(width, height);
+  const srgb8 = (rawPreviewSrgb8 ??= buildRawPreviewSrgb8());
   for (let source = 0, target = 0; target < image.data.length; source += 3, target += 4) {
-    const encode = (value: number) => {
-      const linear = value / 65535;
-      const srgb = linear <= 0.0031308 ? linear * 12.92 : 1.055 * linear ** (1 / 2.4) - 0.055;
-      return Math.round(Math.max(0, Math.min(1, srgb)) * 255);
-    };
-    image.data[target] = encode(pixels[source]);
-    image.data[target + 1] = encode(pixels[source + 1]);
-    image.data[target + 2] = encode(pixels[source + 2]);
+    image.data[target] = srgb8[pixels[source]];
+    image.data[target + 1] = srgb8[pixels[source + 1]];
+    image.data[target + 2] = srgb8[pixels[source + 2]];
     image.data[target + 3] = 255;
   }
   context.putImageData(image, 0, 0);
