@@ -29,21 +29,35 @@ export interface VideoExportOptions {
 
 /** Effects whose look moves with their phase control. */
 export function isAnimated(layer: CreativeEffect): boolean {
-  return layer.enabled && Boolean(EFFECT_BY_ID.get(layer.effect as never)?.controls.some((control) => control.key === "phase"));
+  return layer.enabled && layer.opacity > 0 && Boolean(EFFECT_BY_ID.get(layer.effect)?.controls.some((control) => control.key === "phase"));
 }
 
 export function hasAnimatedEffects(settings: Pick<EditorSettings, "creativeEffects">): boolean {
   return (settings.creativeEffects ?? []).some(isAnimated);
 }
 
-/**
- * Settings for one frame. Each animated layer runs exactly one full cycle over
- * the clip, starting from its saved phase, so the last frame flows into the first.
- */
-export function frameSettings(settings: EditorSettings, progress: number): EditorSettings {
+// These shaders use phase as a unit-period angle or a wrapped coordinate.
+// Other effects use an unwrapped value or a noise seed and would jump at a wrap.
+const periodicPhase = new Set<CreativeEffect["effect"]>([
+  "zigzag", "ripple", "crt", "scanline", "beacon", "disco", "kaleidoscope",
+  "warpbloom", "glass-ripple", "jello", "waves", "thin-film", "signal-grid", "inlay",
+]);
+
+/** Shared playback for the live preview and the exported loop. */
+export function frameSettings(settings: EditorSettings, progress: number, closingFrame = false): EditorSettings {
+  const time = progress - Math.floor(progress);
+  const excursion = (1 - Math.cos(time * 2 * Math.PI)) / 2;
   return {
     ...settings,
-    creativeEffects: settings.creativeEffects.map((layer) => (isAnimated(layer) ? { ...layer, phase: (layer.phase + progress) % 1 } : layer)),
+    creativeEffects: settings.creativeEffects.map((layer) => {
+      if (time === 0 || !isAnimated(layer)) return layer;
+      if (periodicPhase.has(layer.effect)) return { ...layer, phase: (layer.phase + time) % 1 };
+      // Stepped shaders can choose a different seed even just below the saved
+      // phase. Land exactly on it in the closing export frame.
+      if (closingFrame) return layer;
+      const end = layer.phase < 0.5 ? 1 : 0;
+      return { ...layer, phase: layer.phase + (end - layer.phase) * excursion };
+    }),
   };
 }
 
@@ -108,7 +122,7 @@ export async function exportEffectVideo(sourceTexture: THREE.Texture, settings: 
       intaglio.render({
         renderer,
         sourceTexture,
-        settings: frameSettings(settings, index / total),
+        settings: frameSettings(settings, index / total, index === total - 1),
         gradeGraph: options.gradeGraph,
         target: null,
         width,

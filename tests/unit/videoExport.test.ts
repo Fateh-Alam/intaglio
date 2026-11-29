@@ -10,16 +10,31 @@ describe("video export", () => {
   it("only treats enabled effects with a phase control as animated", () => {
     expect(hasAnimatedEffects(withEffects(createEffect("ripple")))).toBe(true);
     expect(hasAnimatedEffects(withEffects({ ...createEffect("ripple"), enabled: false }))).toBe(false);
+    expect(hasAnimatedEffects(withEffects({ ...createEffect("ripple"), opacity: 0 }))).toBe(false);
     expect(hasAnimatedEffects(withEffects(createEffect("color-overlay")))).toBe(false);
   });
 
-  it("runs each animated layer through one full cycle so the clip loops", () => {
+  it("keeps one forward cycle for intrinsically periodic effects", () => {
     const settings = withEffects({ ...createEffect("ripple"), phase: 0.25 }, createEffect("color-overlay"));
     expect(frameSettings(settings, 0).creativeEffects[0].phase).toBeCloseTo(0.25);
     expect(frameSettings(settings, 0.5).creativeEffects[0].phase).toBeCloseTo(0.75);
     expect(frameSettings(settings, 0.9).creativeEffects[0].phase).toBeCloseTo(0.15);
     // Still layers keep their phase.
     expect(frameSettings(settings, 0.5).creativeEffects[1].phase).toBe(settings.creativeEffects[1].phase);
+  });
+
+  it("smoothly returns non-periodic effects to the saved frame", () => {
+    const settings = withEffects({ ...createEffect("molten-metal"), phase: 0.2 }, { ...createEffect("film-dust"), phase: 1 });
+    const phase = (time: number, layer = 0) => frameSettings(settings, time).creativeEffects[layer].phase;
+    expect(phase(0)).toBe(0.2);
+    expect(phase(0.5)).toBe(1);
+    expect(phase(0.25)).toBeCloseTo(phase(0.75));
+    expect(phase(71 / 72)).toBeCloseTo(0.2);
+    expect(phase(1)).toBe(0.2);
+    expect(phase(0, 1)).toBe(1);
+    expect(phase(0.5, 1)).toBe(0);
+    expect(phase(1, 1)).toBe(1);
+    expect(frameSettings(settings, 71 / 72, true).creativeEffects.map((effect) => effect.phase)).toEqual([0.2, 1]);
   });
 
   it("sizes video to even dimensions without upscaling", () => {

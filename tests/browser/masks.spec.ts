@@ -49,7 +49,8 @@ test("brush painting is live, undoable, and exports the same local edit without 
 
   const overlay = page.getByRole("switch", { name: "Show overlay" });
   await expect(overlay).toHaveAttribute("aria-checked", "true");
-  await expect(overlay).toHaveCSS("background-color", "rgb(91, 155, 255)");
+  const desktopTheme = await page.locator("html").getAttribute("data-etch-desktop") !== null;
+  await expect(overlay).toHaveCSS("background-color", desktopTheme ? "rgb(209, 142, 115)" : "rgb(91, 155, 255)");
   const surface = page.getByTestId("mask-brush-surface");
   await expect(surface).toBeVisible();
   const bounds = (await surface.boundingBox())!;
@@ -71,7 +72,7 @@ test("brush painting is live, undoable, and exports the same local edit without 
 
   await page.keyboard.press("o");
   await expect(overlay).toHaveAttribute("aria-checked", "false");
-  await expect(overlay).toHaveCSS("background-color", "rgba(255, 255, 255, 0.12)");
+  await expect(overlay).toHaveCSS("background-color", desktopTheme ? "rgba(242, 226, 204, 0.18)" : "rgba(255, 255, 255, 0.12)");
   await expect.poll(async () => colorDifference(await pixel(points.painted), neutral)).toBeLessThanOrEqual(1);
   await page.getByRole("slider", { name: "Exposure", exact: true }).press("End");
   await expect.poll(async () => (await pixel(points.painted))[0] - neutral[0]).toBeGreaterThan(35);

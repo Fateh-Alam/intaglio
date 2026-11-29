@@ -124,7 +124,7 @@ export function VideoExportModal() {
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-[var(--ui-accent-soft)] text-[var(--ui-accent-strong)]"><IconMovie size={20} stroke={1.6} /></span>
               <div className="min-w-0 flex-1">
                 <h2 id="video-export-title" className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--ui-text)]">Export video</h2>
-                <p className="mt-0.5 text-[12px] leading-relaxed text-[var(--ui-text-3)]">Your animated effects as a seamless MP4 loop, rendered on this device.</p>
+                <p className="mt-0.5 text-[12px] leading-relaxed text-[var(--ui-text-3)]">Render an MP4 loop from your animated effects on this device.</p>
               </div>
               <button type="button" aria-label="Close" disabled={busy} onClick={close} className="ui-focus grid h-8 w-8 place-items-center rounded-[8px] text-[var(--ui-text-3)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ui-text)] disabled:opacity-30">
                 <IconX size={16} />
@@ -143,7 +143,7 @@ export function VideoExportModal() {
                 <Switch label="Include titles and watermark" checked={withTitles} onChange={setWithTitles} />
                 {size && (
                   <p className="ui-num text-[11.5px] text-[var(--ui-text-3)]">
-                    {size.width} × {size.height} · {frames} frames · H.264 MP4 · loops seamlessly
+                    {size.width} × {size.height} · {frames} frames · H.264 MP4
                   </p>
                 )}
                 {!support && size && <p role="status" className="text-[12px] text-[var(--ui-text-2)]">Checking H.264 support…</p>}
