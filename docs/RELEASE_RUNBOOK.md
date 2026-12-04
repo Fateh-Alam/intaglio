@@ -1,5 +1,9 @@
 # Intaglio Public-Beta Release Runbook
 
+## RAW-free packaging
+
+Build from a clean checkout. Verify that deployed web assets, the offline service worker, and the macOS bundle contain no `libraw/` files; a previous checkout may have generated them. Drop a RAW file in the web editor and confirm it displays the unsupported-format message.
+
 ## Local automated evidence
 
 Run `pnpm qualify`, then record frozen-install, typecheck, lint, unit/render/archive tests, Next build, Chromium/WebKit browser and offline automation, and OpenNext build separately. A local pass does not prove actual Safari/Chrome, installed-app, or live behavior.
@@ -50,6 +54,6 @@ Updates are signed with Etch's own key, not Apple's. Installed copies trust only
 ### Release checks
 - `codesign -dv src-tauri/target/release/bundle/macos/Etch.app` shows `Signature=adhoc`.
 - On a second Mac: download the `.dmg` from the release page, drag Etch to Applications, follow the first-launch steps, and confirm it opens.
-- Open a photo, edit, **Export** (native Save sheet writes the file), **Save Project** and reopen it by double-clicking it in Finder, open a JPEG with **Open With → Etch**, use **File → Open Recent**, and drop a RAW file on the window.
+- Open a photo, edit, **Export** (native Save sheet writes the file), **Save Project** and reopen it by double-clicking it in Finder, open a JPEG with **Open With → Etch**, use **File → Open Recent**, and verify that the photo picker lists JPEG, PNG, and WebP only.
 - Every menu item works, and ⌘O/⌘S/⌘E/⌘Z fire once (not twice).
 - The render contract matches Safari on the same machine.

@@ -97,15 +97,7 @@
           "jpg",
           "jpeg",
           "png",
-          "webp",
-          "dng",
-          "cr2",
-          "cr3",
-          "nef",
-          "arw",
-          "raf",
-          "orf",
-          "rw2"
+          "webp"
         ],
         "name": "Photograph",
         "description": "Photograph",
@@ -114,8 +106,7 @@
         "contentTypes": [
           "public.jpeg",
           "public.png",
-          "org.webmproject.webp",
-          "public.camera-raw-image"
+          "org.webmproject.webp"
         ]
       }
     ],

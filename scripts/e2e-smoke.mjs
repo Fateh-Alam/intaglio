@@ -28,7 +28,8 @@ const checks = [
   },
   {
     path: "/serwist/sw.js",
-    includes: ["intaglio", "libraw.wasm", "/offline"],
+    includes: ["intaglio", "/offline"],
+    excludes: ["/libraw/"],
   },
   {
     path: "/archive-file.svg",
@@ -46,6 +47,9 @@ for (const check of checks) {
   }
 
   const body = await response.text();
+  for (const forbidden of check.excludes ?? []) {
+    if (body.includes(forbidden)) failures.push(`${check.path}: unexpected "${forbidden}"`);
+  }
   for (const expected of check.includes) {
     if (!body.includes(expected)) {
       failures.push(`${check.path}: missing "${expected}"`);

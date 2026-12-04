@@ -4,7 +4,7 @@ Etch is a deterministic, non-AI, client-only digital darkroom for still photogra
 
 ## Implemented beta boundary
 
-- JPEG, PNG, WebP, and worker-backed supported-camera RAW input. The adapter recognizes `DNG`, `CR2/CR3`, `NEF`, `ARW`, `RAF`, `ORF`, and `RW2`; per-camera fixture qualification is still a release gate.
+- JPEG, PNG, and WebP input. This edition does not open camera RAW files or ship the RAW decoder.
 - JPEG, PNG, and WebP output through pinned browser WASM codecs, including overlap-cropped tiled rendering.
 - One renderer graph (`IntaglioRenderer`) shared by preview, proof sheets, exports, and batch jobs, with measured equal-size PNG parity in local Chromium and WebKit automation.
 - Typed Process Engine, Plate, Mask, and advanced graph contracts.
@@ -58,6 +58,12 @@ The build writes `src-tauri/target/release/bundle/macos/Etch.app` and a `.dmg`, 
 
 ## Privacy
 
-Photographs, RAW files, recipes, projects, LUTs, uploaded fonts, and exports stay in the browser. Cloudflare may record request and error telemetry for the application shell, but editor content is never sent to the Worker.
+Photographs, recipes, projects, LUTs, uploaded fonts, and exports stay in the browser. Cloudflare may record request and error telemetry for the application shell, but editor content is never sent to the Worker.
 
 See [file formats](docs/FILE_FORMATS.md), [render parity](docs/RENDER_PARITY.md), [privacy and offline behavior](docs/PRIVACY_AND_OFFLINE.md), and the [release runbook](docs/RELEASE_RUNBOOK.md).
+
+## License
+
+Etch’s original source code is licensed under the GNU General Public License, version 3 only (`GPL-3.0-only`). See [LICENSE](LICENSE).
+
+Third-party material remains under its own terms. This license does not cover the demo and landing media, brand artwork, logos, app icons, or fonts. See [Third-party components and excluded assets](THIRD_PARTY_NOTICES.md).

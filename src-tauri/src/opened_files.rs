@@ -78,7 +78,7 @@ async fn read_off_main_thread(path: PathBuf) -> std::io::Result<Vec<u8>> {
         .map_err(std::io::Error::other)?
 }
 
-const PHOTO_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "dng", "cr2", "cr3", "nef", "arw", "raf", "orf", "rw2"];
+const PHOTO_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp"];
 
 /// Shows the native Open panel. The chosen file takes the same path as a
 /// Finder double-click, so it lands in Open Recent and the editor opens it.

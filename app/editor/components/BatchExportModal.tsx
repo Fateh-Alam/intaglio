@@ -188,7 +188,7 @@ export function BatchExportModal(): React.ReactElement | null {
               Local batch export
             </h3>
             <p className="mt-1 text-[12px] text-[var(--ui-text-2)]">
-              Applies your current grade locally in parallel; RAW files decode on a background worker.
+              Applies your current grade locally in parallel.
             </p>
           </div>
           <button
@@ -204,7 +204,7 @@ export function BatchExportModal(): React.ReactElement | null {
         <div className="ui-scroll flex-1 space-y-2 overflow-y-auto px-6 py-5">
           {items.length === 0 && (
             <div className="rounded-[12px] border border-dashed border-[var(--ui-line-strong)] bg-white/[0.015] p-10 text-center text-[13px] text-[var(--ui-text-2)]">
-              Add JPEG, PNG, WebP, or a supported-camera RAW file.
+              Add JPEG, PNG, or WebP files.
             </div>
           )}
           {items.map((item) => (

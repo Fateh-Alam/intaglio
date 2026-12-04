@@ -96,7 +96,7 @@ export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, o
                 {dragging ? "Drop to open" : "Bring in a photo"}
               </h1>
               <p className="mt-2 max-w-[340px] text-[13px] leading-relaxed text-[var(--ui-text-2)]">
-                Drop it anywhere on this page, or choose one. JPEG, PNG, WebP and camera RAW.
+                Drop it anywhere on this page, or choose one. JPEG, PNG, or WebP.
               </p>
               <button
                 type="button"
