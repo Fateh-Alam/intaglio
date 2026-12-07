@@ -1,3 +1,4 @@
+import { usesTouchControls } from "../../lib/platform";
 import * as THREE from 'three';
 import { IntaglioRenderer } from './IntaglioRenderer';
 import { EditorSettings } from '../../types/editor';
@@ -84,7 +85,7 @@ export class ExportEngine {
     if (creative && (targetWidth > hardwareLimit || targetHeight > hardwareLimit)) {
       throw new Error(`Creative effects require a full-frame render. Choose an export with a longest edge of ${hardwareLimit}px or less.`);
     }
-    const touch = navigator.maxTouchPoints > 0 && window.matchMedia("(pointer: coarse)").matches;
+    const touch = usesTouchControls();
     if (touch && targetWidth * targetHeight > (creative ? 6_000_000 : 16_000_000)) {
       throw new Error("This output is too large for mobile memory. Choose a smaller scale or Save a 2048 px copy.");
     }
@@ -226,7 +227,7 @@ export class ExportEngine {
     try {
       // Large phone JPEG/PNG outputs can be encoded by the browser without
       // copying the entire RGBA image into a second WASM heap.
-      if (navigator.maxTouchPoints > 0 && canvas.width * canvas.height > 3_000_000 && format !== "image/webp") {
+      if (usesTouchControls() && canvas.width * canvas.height > 3_000_000 && format !== "image/webp") {
         const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, format, quality));
         if (!blob || blob.type !== format) throw new Error("Could not encode this image. Try a smaller scale.");
         return blob;

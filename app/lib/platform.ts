@@ -8,6 +8,12 @@ export function isDesktopApp(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
+/** WebKit can report a coarse primary pointer with zero maxTouchPoints. */
+export function usesTouchControls(): boolean {
+  return window.matchMedia("(pointer: coarse)").matches ||
+    (navigator.maxTouchPoints > 0 && window.matchMedia("(max-width: 767px)").matches);
+}
+
 // Loaded on demand so the web bundle never pulls in the Tauri bridge.
 async function invokeDesktop<T>(command: string, args?: InvokeArgs, options?: InvokeOptions): Promise<T> {
   const { invoke } = await import("@tauri-apps/api/core");
@@ -26,7 +32,7 @@ export async function saveFile(blob: Blob, filename: string): Promise<boolean> {
   }
   // Mobile browsers can lose user activation during rendering/encoding.
   // Offer a real download link and file-share action after preparation.
-  if (navigator.maxTouchPoints > 0 && window.matchMedia("(pointer: coarse)").matches) {
+  if (usesTouchControls()) {
     const result = await new Promise<boolean | null>((resolve) => {
       const event = new CustomEvent("etch:file-ready", {
         cancelable: true, detail: { blob, filename, finish: resolve },

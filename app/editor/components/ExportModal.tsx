@@ -246,7 +246,7 @@ export function ExportModal() {
         </div>
 
         <div className="flex flex-wrap gap-2 border-t border-[var(--ui-line)] bg-[var(--ui-chrome)]/60 px-6 py-4">
-          <button type="button" disabled={busy} className="ui-focus w-full rounded-md px-2 py-1 text-sm [@media(pointer:fine)]:hidden"
+          <button type="button" disabled={busy} className="ui-focus w-full rounded-md px-2 py-1 text-sm sm:hidden [@media(pointer:coarse)]:block"
             onClick={() => void prepare(() => handleExport(2048))}>Save a 2048 px copy</button>
           <button
             type="button"
