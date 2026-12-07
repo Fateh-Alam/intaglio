@@ -103,3 +103,21 @@ test("carousel and batch downloads contain all requested photographs", async ({ 
   expect(Object.keys(files).sort()).toEqual(["batch-manifest.json", "outputs/one.png", "outputs/two.png"]);
   expect(JSON.parse(strFromU8(files["batch-manifest.json"])).items).toHaveLength(2);
 });
+
+test("a full device retains its previous complete checkpoint", async ({ page }) => {
+  await openPhoto(page);
+  const saved = await changeExposure(page);
+  const exposure = page.getByRole("slider", { name: "Exposure", exact: true });
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === "edits") throw new DOMException("Simulated full storage", "QuotaExceededError");
+      return put.apply(this, args);
+    };
+  });
+  await exposure.press("ArrowRight");
+  await expect(page.getByText(/Local save failed/)).toBeVisible();
+  await page.reload();
+  await page.getByRole("button", { name: "Continue editing · " + photoName }).click();
+  await expect(exposure).toHaveAttribute("aria-valuenow", saved!);
+});
