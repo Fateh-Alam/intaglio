@@ -276,7 +276,7 @@ test("a named film stock restores its tone response in a fresh editor", async ({
   await page.getByRole("textbox", { name: "Stock name" }).fill("Night Ferry");
   await page.getByRole("slider", { name: "Shadow grain" }).press("Home");
   await page.getByRole("button", { name: "Save stock" }).click();
-  await expect(page.getByRole("status")).toContainText("Saved Night Ferry");
+  await expect(page.getByRole("status").filter({ hasText: "Saved Night Ferry" })).toBeVisible();
   await openTool(page, "Film");
   await page.getByLabel("Saved stocks").selectOption("Night Ferry");
   await expect(page.getByRole("textbox", { name: "Stock name" })).toHaveValue("Night Ferry");
