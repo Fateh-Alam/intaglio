@@ -10,7 +10,7 @@ const isTypingTarget = (target: EventTarget | null) => {
   return Boolean(element && (element.tagName === "INPUT" || element.tagName === "TEXTAREA" || element.tagName === "SELECT" || element.isContentEditable));
 };
 
-/** Lightroom-compatible view shortcuts. Editing shortcuts (⌘Z, ratings, flags) live in the editor state. */
+/** Lightroom-compatible view shortcuts. Editing shortcuts (⌘Z, ⌘S) live in the editor state. */
 export function useShellShortcuts(enabled: boolean) {
   const shell = useShell();
   const switchMode = useSwitchRightMode();

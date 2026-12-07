@@ -24,11 +24,26 @@ export async function saveFile(blob: Blob, filename: string): Promise<boolean> {
     const bytes = new Uint8Array(await blob.arrayBuffer());
     return invokeDesktop<boolean>("save_file", bytes, { headers: { "x-etch-filename": encodeURIComponent(filename) } });
   }
+  // Mobile browsers can lose user activation during rendering/encoding.
+  // Offer a real download link and file-share action after preparation.
+  if (navigator.maxTouchPoints > 0 && window.matchMedia("(pointer: coarse)").matches) {
+    const result = await new Promise<boolean | null>((resolve) => {
+      const event = new CustomEvent("etch:file-ready", {
+        cancelable: true, detail: { blob, filename, finish: resolve },
+      });
+      if (window.dispatchEvent(event)) resolve(null);
+    });
+    if (result !== null) return result;
+  }
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
   anchor.download = filename;
+  anchor.target = "_blank";
+  anchor.rel = "noopener";
+  document.body.append(anchor);
   anchor.click();
+  anchor.remove();
   // Revoking right away can cancel the download in some browsers.
   setTimeout(() => URL.revokeObjectURL(url), 30_000);
   return true;

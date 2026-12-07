@@ -23,27 +23,21 @@ import { isDesktopApp } from "../lib/platform";
 import { FloatingHistogram } from "./develop/FloatingHistogram";
 import { createDefaultGradeGraph } from "../lib/gradeGraph";
 import { moveGradeNode } from "./render/compileGradeGraph";
-import { LibraryView } from "./library/LibraryView";
 import { StudioPanel, type StudioTool } from "./studio/StudioPanel";
 import { StudioIntro, StudioGuide } from "./studio/StudioIntro";
 import { VideoExportModal } from "./components/VideoExportModal";
 
 const STUDIO_ENABLED = process.env.NEXT_PUBLIC_ETCH_TARGET === "desktop";
 const INTRO_KEY = "etch:seen-studio-intro:1";
-const subscribeDesktop = () => () => {};
 
 
 function EditorLayout() {
   const {
-    showMobileWarning, setShowMobileWarning, imageSrc, setImageSrc, openImagePicker, openProjectPicker, openDroppedFile, setSettings,
+    drafts, resumeDraft, forgetDraft, resuming, showMobileWarning, setShowMobileWarning, imageSrc, setImageSrc, openImagePicker, openProjectPicker, openDroppedFile, setSettings,
     setImageName, setImageInfo, setAssetMetadata, isCommandBarOpen, setIsCommandBarOpen, appCommands, isShortcutHelpOpen, updateSettings, setIsExportModalOpen,
     setIsShortcutHelpOpen, handleUndo, handleRedo, setActivePlateId, setGradeGraph,
   } = useEditorState();
   const shell = useShell();
-  const desktop = React.useSyncExternalStore(subscribeDesktop, isDesktopApp, () => false);
-  const [libraryMounted, setLibraryMounted] = React.useState(false);
-  const [libraryOpen, setLibraryOpen] = React.useState(false);
-  const openLibrary = () => { setLibraryMounted(true); setLibraryOpen(true); };
   useNativeViewportBenchmark(imageSrc, setSettings, (brightness) => updateSettings({ brightness }, "Exposure"), () => {
     setActivePlateId("lift");
     shell.setRightMode("masks");
@@ -68,14 +62,14 @@ function EditorLayout() {
     shell.setLeftTab("studio");
     shell.setLeftOpen(true);
   };
-  const commands = [...appCommands, ...useShellCommands(desktop ? openLibrary : undefined, STUDIO_ENABLED ? {
+  const commands = [...appCommands, ...useShellCommands(STUDIO_ENABLED ? {
     open: () => openStudio(), intro: () => setIntro(true), guide: () => setGuide(studioTool),
   } : undefined)];
-  useShellShortcuts(Boolean(imageSrc) && !isCommandBarOpen && !isShortcutHelpOpen && !libraryOpen && !intro && !guide);
+  useShellShortcuts(Boolean(imageSrc) && !isCommandBarOpen && !isShortcutHelpOpen && !intro && !guide);
   const browsingEffects = shell.leftOpen && shell.leftTab === "effects" && !shell.panelsHidden;
   useDesktopBridge({
     commands,
-    openFile: (file) => { setLibraryOpen(false); void openDroppedFile(file); },
+    openFile: (file) => { void openDroppedFile(file); },
     undo: handleUndo,
     redo: handleRedo,
     openCommandBar: () => setIsCommandBarOpen(true),
@@ -100,14 +94,18 @@ function EditorLayout() {
       setImageSrc(profile === "large" ? "/parity/viewport-bench-24mp.jpg" : "/parity/viewport-bench-24mp-p3.jpg");
       setImageName("Viewport benchmark");
       setImageInfo({ width: 4382, height: 5477, fileType: "image/jpeg" });
-    } else if (query.has("sample")) openSample();
+    } else if (query.has("sample")) {
+      openSample();
+      const url = new URL(window.location.href);
+      url.searchParams.delete("sample");
+      window.history.replaceState(window.history.state, "", url);
+    }
   }, [imageSrc, openSample, setImageInfo, setImageName, setImageSrc]);
 
   return (
     <>
       {intro && <StudioIntro close={closeIntro} start={(chapter, tool) => {
         closeIntro();
-        if (chapter === "library" && desktop) { openLibrary(); return; }
         if (!imageSrc) {
           if (chapter === "create" && tool === "motion") {
             setSettings(DEFAULT_SETTINGS);
@@ -128,16 +126,24 @@ function EditorLayout() {
         }
       }} />}
       {guide && <StudioGuide tool={guide} setTool={setGuide} close={() => setGuide(null)} />}
-      {libraryMounted && <LibraryView active={libraryOpen} onClose={() => setLibraryOpen(false)} />}
-      {!libraryOpen && (!imageSrc ? (
+      {!imageSrc ? (
       <main className="flex min-h-[100dvh] w-screen">
         <StartScreen
+          recovery={drafts.length > 0 && <section className="mt-3 max-h-40 overflow-auto" aria-label="Recoverable edits">
+            {drafts.map(draft => <div key={draft.id} className="flex items-center gap-2 py-1">
+              <button type="button" disabled={resuming} onClick={() => void resumeDraft(draft.id)}
+                className="ui-focus min-w-0 flex-1 truncate rounded-lg bg-white/10 px-3 py-2 text-left text-sm">
+                Continue editing · {draft.name}
+              </button>
+              <button type="button" disabled={resuming} aria-label={"Discard local edit of " + draft.name}
+                onClick={() => void forgetDraft(draft)} className="ui-focus rounded p-2 text-xs">Discard</button>
+            </div>)}
+          </section>}
           onOpenImage={openImagePicker}
           onOpenArchive={openProjectPicker}
           onDropFile={openDroppedFile}
           onTrySample={openSample}
           onOpenStudio={STUDIO_ENABLED ? () => setIntro(true) : undefined}
-          onOpenLibrary={desktop ? openLibrary : undefined}
         />
       </main>
       ) : (
@@ -152,7 +158,7 @@ function EditorLayout() {
       <FloatingHistogram />
       <VideoExportModal />
 
-      {!shell.panelsHidden && <TopBar onOpenLibrary={desktop ? openLibrary : undefined} onOpenStudio={STUDIO_ENABLED ? () => openStudio() : undefined} />}
+      {!shell.panelsHidden && <TopBar onOpenStudio={STUDIO_ENABLED ? () => openStudio() : undefined} />}
 
       <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
         <AnimatePresence initial={false}>
@@ -185,7 +191,7 @@ function EditorLayout() {
         )}
       </div>
     </main>
-      ))}
+      )}
     </>
   );
 }

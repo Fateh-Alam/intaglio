@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { IconFlag, IconFlagOff, IconStarFilled, IconX } from "@tabler/icons-react";
+import { IconX } from "@tabler/icons-react";
 import { useEditorState } from "../hooks/useEditorState";
 import { COLOR_LABELS } from "../pageTypes";
 import type { AssetMetadataSettings } from "../../types/editor";
@@ -19,7 +19,7 @@ function Field({ label, value, onChange, multiline, placeholder }: { label: stri
   );
 }
 
-/** Rating, flags, labels and descriptive metadata. Keyboard: 0–5, P, X, U. */
+/** Descriptive metadata and the photo’s color label. */
 export function InfoTab() {
   const { assetMetadata, setAssetMetadata, imageInfo, imageName } = useEditorState();
   const set = <K extends keyof AssetMetadataSettings>(key: K, value: AssetMetadataSettings[K]) =>
@@ -37,37 +37,6 @@ export function InfoTab() {
       </div>
 
       <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-0.5" role="radiogroup" aria-label="Rating">
-            {[1, 2, 3, 4, 5].map((stars) => (
-              <Tooltip key={stars} content={`${stars} star${stars > 1 ? "s" : ""}`} shortcut={String(stars)}>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={assetMetadata.rating === stars}
-                  onClick={() => set("rating", assetMetadata.rating === stars ? 0 : stars)}
-                  className="ui-focus grid h-7 w-7 place-items-center rounded-[6px] hover:bg-white/[0.06]"
-                >
-                  <IconStarFilled size={15} className={stars <= assetMetadata.rating ? "text-[#ffc94d]" : "text-white/15"} />
-                </button>
-              </Tooltip>
-            ))}
-          </div>
-          <div className="flex items-center gap-0.5">
-            <Tooltip content="Pick" shortcut="P">
-              <button type="button" aria-pressed={assetMetadata.flagStatus === "picked"} onClick={() => set("flagStatus", assetMetadata.flagStatus === "picked" ? "unflagged" : "picked")}
-                className={`ui-focus grid h-7 w-7 place-items-center rounded-[6px] hover:bg-white/[0.06] ${assetMetadata.flagStatus === "picked" ? "text-[var(--ui-text)]" : "text-white/25"}`}>
-                <IconFlag size={15} />
-              </button>
-            </Tooltip>
-            <Tooltip content="Reject" shortcut="X">
-              <button type="button" aria-pressed={assetMetadata.flagStatus === "rejected"} onClick={() => set("flagStatus", assetMetadata.flagStatus === "rejected" ? "unflagged" : "rejected")}
-                className={`ui-focus grid h-7 w-7 place-items-center rounded-[6px] hover:bg-white/[0.06] ${assetMetadata.flagStatus === "rejected" ? "text-[var(--ui-danger)]" : "text-white/25"}`}>
-                <IconFlagOff size={15} />
-              </button>
-            </Tooltip>
-          </div>
-        </div>
         <div className="flex items-center gap-2" role="radiogroup" aria-label="Color label">
           {COLOR_LABELS.map((label) => (
             <Tooltip key={label.id} content={label.label}>

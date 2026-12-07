@@ -10,7 +10,9 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import path from "node:path";
 
 const source = path.join(".next", "server", "app", "serwist");
-const target = path.join(".open-next", "assets", "serwist");
+const nextOnly = process.argv.includes("--next");
+const assets = nextOnly ? "public" : path.join(".open-next", "assets");
+const target = path.join(assets, "serwist");
 const files = ["sw.js", "sw.js.map"];
 
 for (const file of files) {
@@ -21,13 +23,16 @@ for (const file of files) {
   }
 }
 
-mkdirSync(target, { recursive: true });
-for (const file of files) copyFileSync(path.join(source, `${file}.body`), path.join(target, file));
-
-// The worker must always be revalidated and may control the whole site.
-const headersPath = path.join(".open-next", "assets", "_headers");
-const rule = "\n/serwist/sw.js\n  Content-Type: application/javascript\n  Cache-Control: no-cache\n  Service-Worker-Allowed: /\n";
-const headers = existsSync(headersPath) ? readFileSync(headersPath, "utf8") : "";
-if (!headers.includes("/serwist/sw.js")) writeFileSync(headersPath, headers.trimEnd() + "\n" + rule);
-
-console.log("Copied the prerendered service worker to static assets.");
+// The root URL is served by static hosting even if a Cloudflare builder
+// runs the normal Next build rather than our outer deployment script.
+const worker = readFileSync(path.join(source, "sw.js.body"), "utf8");
+if (!worker.includes("/editor") || !worker.includes(".wasm")) {
+  throw new Error("The offline worker is missing the editor or its codecs.");
+}
+writeFileSync(path.join(assets, "etch-sw.js"), worker.replace("sourceMappingURL=sw.js.map", "sourceMappingURL=etch-sw.js.map"));
+copyFileSync(path.join(source, "sw.js.map.body"), path.join(assets, "etch-sw.js.map"));
+if (!nextOnly) {
+  // Existing installations still check the original URL for updates.
+  mkdirSync(target, { recursive: true });
+  for (const file of files) copyFileSync(path.join(source, file + ".body"), path.join(target, file));
+}

@@ -1,5 +1,4 @@
 export const CHAPTERS = [
-  { id: "library", label: "Library" },
   { id: "edit", label: "Edit" },
   { id: "masks", label: "Masks" },
   { id: "grade", label: "Grade" },
@@ -16,16 +15,6 @@ export const WALKTHROUGH: Record<Chapter, {
   open: string;
   topics: string[];
 }> = {
-  library: {
-    title: "From folder to photograph",
-    prompt: "Sweep across the contact sheet to bring different frames into light.",
-    open: "Open Library",
-    topics: [
-      "Reference a folder of RAW or finished photos on this Mac. Keep the files where they are.",
-      "Cull with the arrows, P and X, then rate with 0–5. Space opens the large preview and E opens the original.",
-      "Use folder and rating filters to find the next set. Batch export writes selected photos to a destination folder.",
-    ],
-  },
   edit: {
     title: "Read the whole photograph",
     prompt: "Drag across the photograph to move the before-and-after line.",

@@ -50,3 +50,22 @@ pub(super) fn save_unique(
     }
     Err("The export folder has too many files with this name.".into())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn folder_exports_preserve_originals_and_reject_invalid_names() {
+        let dir = std::env::temp_dir().join(format!("etch-export-test-{}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let save = |name: &str, bytes: &[u8]| save_unique(&dir, name, bytes, &["jpg", "png", "webp"]);
+        assert_eq!(save("frame.jpg", b"first").unwrap(), "frame.jpg");
+        assert_eq!(save("frame.jpg", b"next").unwrap(), "frame-2.jpg");
+        assert_eq!(fs::read(dir.join("frame.jpg")).unwrap(), b"first");
+        assert_eq!(fs::read(dir.join("frame-2.jpg")).unwrap(), b"next");
+        assert!(save("../frame.jpg", b"no").is_err());
+        assert!(save("loop.mp4", b"no").is_err());
+        fs::remove_dir_all(dir).unwrap();
+    }
+}

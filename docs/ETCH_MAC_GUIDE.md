@@ -6,12 +6,9 @@ Etch opens into black water in a macOS full-screen Space. Drag left across the w
 
 Each chapter responds to a different gesture within the light. Space lets you interact from the keyboard. Use Up or Down to adjust the scene and 1, 2, or 3 to switch experiments in Create. Open the notes beside the frame marks for the complete feature list. Pull the marks up or press Enter to open the current workspace. Escape leaves the walkthrough. Replay it under **Help → Etch Walkthrough**.
 
-## Library and RAW
+## Open and export photos
 
-1. Open **Library**, choose **Import folder**, and select the folder that contains your shoot. Etch catalogs those folders locally and uses embedded previews where available. Reimport the folder when files move or its contents change.
-2. Use the arrow keys to move through a shoot. Press **P** to pick or **X** to reject and advance. Press **U** to clear a flag and **0–5** to set a rating. Press **Space** for a large preview and **G** to go back to the grid.
-3. Change the folder or rating filter to narrow the view. Use Command-click for individual selections or Shift-click for a range. Press **E** to open the focused original. Opening a supported RAW develops the original for editing.
-4. Use **Batch export** to write the selected photos to a folder. The current editor’s adjustments and export settings apply to that batch. Check the filter and selection count before committing a large export.
+Open a photo from Finder or the File menu. Batch Export accepts multiple files and can save a ZIP or write individual images to a folder on Mac.
 
 ## Develop, compare and crop
 

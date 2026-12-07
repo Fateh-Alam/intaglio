@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } fr
 import "./StudioMotion.css";
 import type { SpectralMode } from "./onboarding";
 
-const MODES: readonly SpectralMode[] = ["library", "edit", "masks", "grade", "motion", "exposure", "stock", "deliver"];
+const MODES: readonly (SpectralMode | null)[] = [null, "edit", "masks", "grade", "motion", "exposure", "stock", "deliver"];
 
 const vertex = `
 attribute vec2 position;

@@ -10,6 +10,7 @@ import {
 } from "next/font/google";
 import { BRAND } from "./lib/brand";
 import { ColophonNote } from "./components/ColophonNote";
+import MobileFileSave from "./components/MobileFileSave";
 import SerwistUpdatePrompt from "./components/SerwistUpdatePrompt";
 import "./globals.css";
 
@@ -116,13 +117,14 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} ${bebasNeue.variable} ${inter.variable} ${playfairDisplay.variable} antialiased`}
       >
         <SerwistProvider
-          swUrl="/serwist/sw.js"
+          swUrl="/etch-sw.js"
           // The desktop app ships its files locally, so it needs no service worker.
           register={process.env.NODE_ENV === "production" && process.env.NEXT_PUBLIC_ETCH_TARGET !== "desktop"}
           cacheOnNavigation
           reloadOnOnline={false}
         >
           <SerwistUpdatePrompt />
+          <MobileFileSave />
           <ColophonNote />
           {children}
         </SerwistProvider>

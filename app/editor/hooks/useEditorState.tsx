@@ -47,7 +47,9 @@ import {
 
 
 import { HistoryState } from "../../components/HistoryPanel";
-import { isDesktopApp, pickDesktopFile, saveFile, showError } from "../../lib/platform";
+import { askConfirm, isDesktopApp, pickDesktopFile, saveFile, showError } from "../../lib/platform";
+
+import { discardDraft, listDrafts, readDraft, saveDraft, type DraftKey, type DraftSummary } from "../../lib/editDrafts";
 
 const MAX_HISTORY_ENTRIES = 500;
 
@@ -311,15 +313,6 @@ function useEditorStateController() {
       });
     }
 
-    if (assetMetadata.flagStatus === "rejected") {
-      warnings.push({
-        title: "Rejected Image",
-        detail:
-          "This asset is marked rejected. Clear the flag before final delivery if needed.",
-        tone: "info",
-      });
-    }
-
     if (!activeExportRecipe) {
       warnings.push({
         title: "Custom Delivery",
@@ -343,7 +336,6 @@ function useEditorStateController() {
     activeExportRecipeId,
     assetMetadata.copyright,
     assetMetadata.creator,
-    assetMetadata.flagStatus,
     exportFormat,
     exportQuality,
     exportScale,
@@ -723,7 +715,7 @@ function useEditorStateController() {
       const bytes = runtime.fontFiles.get(asset.id);
       if (!bytes) throw new Error(`Embedded font ${asset.originalName ?? asset.id} is missing.`);
       const family = `Intaglio-${asset.sha256.slice(0, 12)}`;
-      if (!document.fonts.check(`12px "${family}"`)) {
+      if (!Array.from(document.fonts).some(face => face.family === family)) {
         const face = new FontFace(family, await bytes.arrayBuffer());
         await face.load();
         document.fonts.add(face);
@@ -858,16 +850,20 @@ function useEditorStateController() {
     setExportScale(recipe.scale);
   }, []);
 
-  const handleSaveProjectSession = useCallback(async () => {
-    if (!imageSrc || !imageInfo) return;
-    try {
-      let portableSource = sourceFile;
+  const captureProject = useCallback(async (runtime = runtimeAssetsRef.current) => {
+      if (!imageSrc || !imageInfo) throw new Error("Open a photograph first.");
+      // A keyboard or pointer edit may still be inside the undo coalescing window.
+      const pending = pendingHistoryRef.current;
+      const timeline = pending?.settings === settings
+        ? appendHistoryEntry({ entries: history, index: historyIndex }, settings, pending.label)
+        : { entries: history, index: historyIndex };
+      let portableSource = sourceFile ?? runtime.sourceFile;
       if (!portableSource) {
         const response = await fetch(imageSrc);
         if (!response.ok) throw new Error("The original photograph is no longer available.");
         portableSource = await response.blob();
       }
-      runtimeAssetsRef.current.sourceFile = portableSource;
+      runtime.sourceFile = portableSource;
       const document = await createIntaglioDocument({
         title: assetMetadata.title || toFileStem(imageName),
         sourceFile: portableSource,
@@ -885,13 +881,13 @@ function useEditorStateController() {
         graph: gradeGraph,
         rawDevelop,
         cameraMetadata: sourceCameraMetadata,
-        history: history.map((entry) => ({
+        history: timeline.entries.map((entry) => ({
           id: entry.id,
           timestamp: entry.timestamp,
           action: entry.action,
           settings: serializeEditorSettings(entry.settings),
         })),
-        historyIndex,
+        historyIndex: timeline.index,
         virtualCopies: settingsSnapshots.map((copy) => ({
           id: copy.id,
           name: copy.name,
@@ -900,12 +896,7 @@ function useEditorStateController() {
         })),
         activeVirtualCopyId,
       });
-      const archive = await createIntaglioContainer("project", document, runtimeAssetsRef.current);
-      await triggerContainerDownload(archive, `${toFileStem(imageName)}_${createTimestampSlug()}.${ARCHIVE_FILE_EXTENSION}`);
-    } catch (error) {
-      console.error("Failed to save Etch Project:", error);
-      void showError(error instanceof Error ? error.message : "Could not create a portable Etch project.");
-    }
+      return { snapshot: { document, textOverlay, watermark }, runtime };
   }, [
     activeExportRecipeId,
     exportFormat,
@@ -928,6 +919,16 @@ function useEditorStateController() {
     textOverlay,
     watermark,
   ]);
+
+  const handleSaveProjectSession = useCallback(async () => {
+    try {
+      const { snapshot, runtime } = await captureProject();
+      const archive = await createIntaglioContainer("project", snapshot.document, runtime);
+      await triggerContainerDownload(archive, toFileStem(imageName) + "_" + createTimestampSlug() + "." + ARCHIVE_FILE_EXTENSION);
+    } catch (error) {
+      void showError(error instanceof Error ? error.message : "Could not save the project.");
+    }
+  }, [captureProject, imageName]);
 
   const handleSaveRecipe = useCallback(async (recipe: { name: string; description: string; settings: Partial<SerializableEditorSettings> }) => {
     try {
@@ -1074,6 +1075,59 @@ function useEditorStateController() {
       : { entries: [createHistoryState(restoredSettings, "Restore Etch Project")], index: 0 });
     setRawProgress(null);
   }, [hydratePortableAssets]);
+
+  const [drafts, setDrafts] = useState<DraftSummary[]>([]);
+  const [draftStatus, setDraftStatus] = useState("");
+  const [resuming, setResuming] = useState(false);
+  const draftKeys = useRef(new WeakMap<RuntimeAssetStore, DraftKey>());
+  const writes = useRef(Promise.resolve());
+  const pendingEdits = useRef(new WeakMap<RuntimeAssetStore, number>());
+
+  useEffect(() => {
+    if (!imageSrc) void listDrafts().then(setDrafts).catch(() => setDraftStatus("Device storage unavailable"));
+  }, [imageSrc]);
+
+  useEffect(() => {
+    if (!imageSrc || !imageInfo) return;
+    const runtime = runtimeAssetsRef.current;
+    const tick = (pendingEdits.current.get(runtime) ?? 0) + 1;
+    pendingEdits.current.set(runtime, tick);
+    setDraftStatus("Saving edit…");
+    // Coalesce work behind a running checkpoint. Never publish stale assets
+    // under another photo, or a partial checkpoint after a quota failure.
+    writes.current = writes.current.then(async () => {
+      if (pendingEdits.current.get(runtime) !== tick) return;
+      const { snapshot } = await captureProject(runtime);
+      const key = draftKeys.current.get(runtime) ?? { id: crypto.randomUUID(), revision: 0 };
+      const next = await saveDraft(key, snapshot, runtime);
+      draftKeys.current.set(runtime, next);
+      if (runtimeAssetsRef.current === runtime && pendingEdits.current.get(runtime) === tick) {
+        setDraftStatus("Saved on this device");
+      }
+    }).catch(() => {
+      if (runtimeAssetsRef.current === runtime) setDraftStatus("Local save failed — use Save project");
+    });
+  }, [captureProject, imageSrc, imageInfo]);
+
+  const resumeDraft = async (id: string) => {
+    if (resuming) return;
+    setResuming(true);
+    try {
+      const { draft, runtime } = await readDraft(id);
+      draftKeys.current.set(runtime, { id, revision: draft.revision });
+      await restoreProjectSession(draft.document, runtime);
+      setTextOverlay(draft.textOverlay);
+      setWatermark(draft.watermark);
+    } catch (error) {
+      void showError(error instanceof Error ? error.message : "Could not resume this edit.");
+    } finally { setResuming(false); }
+  };
+
+  const forgetDraft = async (key: DraftSummary) => {
+    if (!await askConfirm("Discard the local edit of " + key.name + "? Your original and saved project files are kept.")) return;
+    try { await discardDraft(key); setDrafts(await listDrafts()); }
+    catch (error) { void showError(error instanceof Error ? error.message : "Could not discard the edit."); }
+  };
 
   const openProjectFile = useCallback(async (file: File) => {
     try {
@@ -1253,28 +1307,21 @@ function useEditorStateController() {
     });
   };
 
-  const handleExport = async () => {
+  const handleExport = async (maxEdge?: number) => {
     if (!imageSrc) return;
-
     try {
-      // 1. Load source image texture
       const texture = await loadRenderSource(imageSrc, rawSource);
-
-      // 2. Instantiate ExportEngine and render full-resolution Blob
-      const exportEngine = new ExportEngine();
-      const format = exportFormat as 'image/jpeg' | 'image/png' | 'image/webp';
-      const blob = await exportEngine.exportImage(texture, settings, {
-        gradeGraph,
-        format,
-        quality: exportQuality / 100,
-        scale: exportScale,
-        overlays: { text: textOverlay, watermark },
-      });
-
-      // Clean up export engine resources
-      exportEngine.dispose();
-      texture.dispose();
-
+      const engine = new ExportEngine();
+      const format = exportFormat;
+      let blob: Blob;
+      try {
+        const sourceSize = dimensionsFromRenderInput(texture);
+        const size = cropSize(sourceSize.width, sourceSize.height, settings.crop);
+        const scale = maxEdge ? Math.min(1, maxEdge / Math.max(size.width, size.height)) : exportScale;
+        blob = await engine.exportImage(texture, settings, {
+          gradeGraph, format, quality: exportQuality / 100, scale, overlays: { text: textOverlay, watermark },
+        });
+      } finally { engine.dispose(); texture.dispose(); }
       // 3. Download in the browser, or the native Save sheet on desktop
       const ext = format.split("/")[1] || "jpeg";
       const recipeSlug = activeExportRecipeId ?? "custom";
@@ -1295,43 +1342,40 @@ function useEditorStateController() {
       const format = exportFormat as 'image/jpeg' | 'image/png' | 'image/webp';
       const baseOpts = { format, quality: exportQuality / 100, scale: exportScale, overlays: { text: textOverlay, watermark } };
 
-      const downloadBlob = (blob: Blob, suffix: string) => {
-        const ext = format.split("/")[1] || "jpeg";
-        void saveFile(blob, `${toFileStem(imageName)}_${suffix}_${createTimestampSlug()}.${ext}`)
-          .catch((error) => void showError(error instanceof Error ? `Carousel export failed: ${error.message}` : "Carousel export failed."));
-      };
+      let beforeBlob: Blob;
+      let afterBlob: Blob;
+      try {
+        // 1. Before Slide (Original)
+        const { DEFAULT_SETTINGS } = await import('../pageTypes');
+        beforeBlob = await exportEngine.exportImage(texture, {
+          ...DEFAULT_SETTINGS, crop: settings.crop, rotate: settings.rotate, zoom: settings.zoom,
+          keystoneH: settings.keystoneH, keystoneV: settings.keystoneV,
+          lensDistortion: settings.lensDistortion, anamorphicDistortion: settings.anamorphicDistortion,
+        }, { ...baseOpts, overlays: undefined });
 
-      // 1. Before Slide (Original)
-      const { DEFAULT_SETTINGS } = await import('../pageTypes');
-      const beforeBlob = await exportEngine.exportImage(texture, {
-        ...DEFAULT_SETTINGS, crop: settings.crop, rotate: settings.rotate, zoom: settings.zoom,
-        keystoneH: settings.keystoneH, keystoneV: settings.keystoneV,
-        lensDistortion: settings.lensDistortion, anamorphicDistortion: settings.anamorphicDistortion,
-      }, { ...baseOpts, overlays: undefined });
+        // 2. Final Edit Slide
+        afterBlob = await exportEngine.exportImage(texture, settings, { ...baseOpts, gradeGraph });
 
-      // 2. Final Edit Slide
-      const afterBlob = await exportEngine.exportImage(texture, settings, { ...baseOpts, gradeGraph });
+      } finally {
+        exportEngine.dispose();
+        texture.dispose();
+      }
 
-      exportEngine.dispose();
-      texture.dispose();
-
-      // 3. Stitch them together using Canvas 2D
-      const beforeImg = new window.Image();
+      const beforeImg = new Image();
+      const afterImg = new Image();
       beforeImg.src = URL.createObjectURL(beforeBlob);
-      await new Promise(r => { beforeImg.onload = r; });
-      
-      const afterImg = new window.Image();
       afterImg.src = URL.createObjectURL(afterBlob);
-      await new Promise(r => { afterImg.onload = r; });
-
-      const canvas = document.createElement('canvas');
-      const padding = 60;
-      const textHeight = 160;
-      // Side by side layout
-      canvas.width = beforeImg.width * 2 + padding * 3;
-      canvas.height = beforeImg.height + padding * 2 + textHeight;
-      const ctx = canvas.getContext('2d');
-      if (ctx) {
+      const canvas = document.createElement("canvas");
+      let sheet: Blob;
+      try {
+        await Promise.all([beforeImg.decode(), afterImg.decode()]);
+        const padding = 60;
+        const textHeight = 160;
+        // Side by side layout
+        canvas.width = beforeImg.width * 2 + padding * 3;
+        canvas.height = beforeImg.height + padding * 2 + textHeight;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error("Cannot allocate the contact sheet. Choose a smaller scale.");
         // Fill background
         ctx.fillStyle = '#0f0f11';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -1353,18 +1397,27 @@ function useEditorStateController() {
         const specs = `Recipe: ${recipeName}  |  Contrast: ${(settings.contrast || 0).toFixed(2)}  |  Bloom: ${(settings.bloom || 0).toFixed(2)}  |  Halation: ${(settings.halation || 0).toFixed(2)}`;
         ctx.fillText(specs, canvas.width / 2, canvas.height - 40);
 
-        // Export the stitched image
-        canvas.toBlob((stitchedBlob) => {
-          if (stitchedBlob) downloadBlob(stitchedBlob, "contact-sheet");
-          URL.revokeObjectURL(beforeImg.src);
-          URL.revokeObjectURL(afterImg.src);
-        }, format, exportQuality / 100);
+        sheet = await new Promise<Blob>((resolve, reject) => canvas.toBlob(
+          blob => blob?.type === format ? resolve(blob) : reject(new Error("Cannot encode the contact sheet. Choose a smaller scale.")),
+          format, exportQuality / 100
+        ));
+      } finally {
+        canvas.width = canvas.height = 1;
+        URL.revokeObjectURL(beforeImg.src);
+        URL.revokeObjectURL(afterImg.src);
+      }
+      const { createFileZip } = await import("../../lib/batchExport");
+      const ext = format === "image/jpeg" ? "jpg" : format.split("/")[1];
+      const zip = await createFileZip(new Map([
+        ["01-before." + ext, beforeBlob], ["02-after." + ext, afterBlob], ["03-contact-sheet." + ext, sheet],
+      ]));
+      if (await saveFile(zip, toFileStem(imageName) + "_carousel_" + createTimestampSlug() + ".zip")) {
+        setIsExportModalOpen(false);
       }
     } catch (error) {
       console.error("Failed to export carousel:", error);
       void showError(error instanceof Error ? `Carousel export failed: ${error.message}` : "Carousel export failed.");
     }
-    setIsExportModalOpen(false);
   };
 
   const appCommands: AppCommand[] = [
@@ -1399,71 +1452,6 @@ function useEditorStateController() {
       disabled: !imageSrc,
       keywords: ["version", "copy", "look"],
       run: () => handleCreateVirtualCopy(),
-    },
-    {
-      id: "rate-five",
-      title: "Set Rating: 5 Stars",
-      section: "Culling",
-      shortcut: "5",
-      disabled: !imageSrc,
-      keywords: ["stars", "rating", "pick"],
-      run: () =>
-        setAssetMetadata((prev) => ({
-          ...prev,
-          rating: 5,
-        })),
-    },
-    {
-      id: "clear-rating",
-      title: "Clear Rating",
-      section: "Culling",
-      shortcut: "0",
-      disabled: !imageSrc,
-      keywords: ["stars", "rating"],
-      run: () =>
-        setAssetMetadata((prev) => ({
-          ...prev,
-          rating: 0,
-        })),
-    },
-    {
-      id: "mark-picked",
-      title: "Mark Pick",
-      section: "Culling",
-      shortcut: "P",
-      disabled: !imageSrc,
-      keywords: ["flag", "pick", "select"],
-      run: () =>
-        setAssetMetadata((prev) => ({
-          ...prev,
-          flagStatus: "picked",
-        })),
-    },
-    {
-      id: "mark-rejected",
-      title: "Mark Reject",
-      section: "Culling",
-      shortcut: "X",
-      disabled: !imageSrc,
-      keywords: ["flag", "reject"],
-      run: () =>
-        setAssetMetadata((prev) => ({
-          ...prev,
-          flagStatus: "rejected",
-        })),
-    },
-    {
-      id: "clear-flag",
-      title: "Clear Flag",
-      section: "Culling",
-      shortcut: "U",
-      disabled: !imageSrc,
-      keywords: ["flag", "unflag"],
-      run: () =>
-        setAssetMetadata((prev) => ({
-          ...prev,
-          flagStatus: "unflagged",
-        })),
     },
     {
       id: "export-image",
@@ -1611,47 +1599,6 @@ function useEditorStateController() {
         return;
       }
 
-      if (isTyping || isCommandBarOpen || isShortcutHelpOpen || !imageSrc) {
-        return;
-      }
-
-      if (/^[0-5]$/.test(event.key)) {
-        event.preventDefault();
-        setAssetMetadata((prev) => ({
-          ...prev,
-          rating: Number(event.key),
-        }));
-        return;
-      }
-
-      if (key === "p") {
-        event.preventDefault();
-        setAssetMetadata((prev) => ({
-          ...prev,
-          flagStatus: "picked",
-        }));
-        return;
-      }
-
-      if (key === "x") {
-        event.preventDefault();
-        setAssetMetadata((prev) => ({
-          ...prev,
-          flagStatus: "rejected",
-        }));
-        return;
-      }
-
-      if (key === "u") {
-        event.preventDefault();
-        setAssetMetadata((prev) => ({
-          ...prev,
-          flagStatus: "unflagged",
-        }));
-        return;
-      }
-
-      // View shortcuts (compare, panels, clipping) live in the editor shell.
     };
 
     window.addEventListener("keydown", handleGlobalShortcuts);
@@ -1670,6 +1617,7 @@ function useEditorStateController() {
 
   const editorState = {
     settings, setSettings,
+    drafts, draftStatus, resumeDraft, forgetDraft, resuming,
     textOverlay, setTextOverlay,
     assetMetadata, setAssetMetadata,
     watermark, setWatermark,

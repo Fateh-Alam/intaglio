@@ -1,4 +1,4 @@
-import { strToU8, Zip, ZipDeflate, ZipPassThrough } from "fflate";
+import { Zip, ZipPassThrough } from "fflate";
 import { sha256Hex } from "./crypto";
 import type { ContainerAppId } from "../types/document";
 
@@ -40,6 +40,13 @@ export function allocateBatchFilename(sourceName: string, extension: string, use
 }
 
 export async function createBatchZip(outputs: ReadonlyMap<string, Blob>, manifest: BatchManifest): Promise<Blob> {
+  const entries = new Map(Array.from(outputs, ([name, blob]) => [`outputs/${name}`, blob]));
+  entries.set("batch-manifest.json", new Blob([JSON.stringify(manifest, null, 2)]));
+  return createFileZip(entries);
+}
+
+/** Stream already-compressed image files without allocating another full RGBA buffer. */
+export async function createFileZip(files: ReadonlyMap<string, Blob>): Promise<Blob> {
   const chunks: BlobPart[] = [];
   let resolveDone!: () => void;
   let rejectDone!: (error: Error) => void;
@@ -50,8 +57,8 @@ export async function createBatchZip(outputs: ReadonlyMap<string, Blob>, manifes
     if (final) resolveDone();
   });
   try {
-    for (const [name, blob] of outputs) {
-      const entry = new ZipPassThrough(`outputs/${name}`);
+    for (const [name, blob] of files) {
+      const entry = new ZipPassThrough(name);
       zip.add(entry);
       const reader = blob.stream().getReader();
       try {
@@ -64,9 +71,6 @@ export async function createBatchZip(outputs: ReadonlyMap<string, Blob>, manifes
         reader.releaseLock();
       }
     }
-    const manifestEntry = new ZipDeflate("batch-manifest.json", { level: 6 });
-    zip.add(manifestEntry);
-    manifestEntry.push(strToU8(JSON.stringify(manifest, null, 2)), true);
     zip.end();
     await done;
     return new Blob(chunks, { type: "application/zip" });

@@ -36,9 +36,9 @@ function MenuAction({ label, shortcut, onSelect, children }: { label: string; sh
 
 const Separator = () => <div className="my-1 h-px bg-white/[0.07]" />;
 
-export function TopBar({ onOpenLibrary, onOpenStudio }: { onOpenLibrary?: () => void; onOpenStudio?: () => void } = {}) {
+export function TopBar({ onOpenStudio }: { onOpenStudio?: () => void } = {}) {
   const {
-    imageName, history, historyIndex, handleUndo, handleRedo, openImagePicker, openProjectPicker, openRecipePicker, handleSaveProjectSession,
+    draftStatus, imageName, history, historyIndex, handleUndo, handleRedo, openImagePicker, openProjectPicker, openRecipePicker, handleSaveProjectSession,
     setIsPresetModalOpen, setIsBatchExportOpen, setIsProofSheetOpen, setIsExportModalOpen,
     handleCopySettings, handlePasteSettings, clipboard, setIsCommandBarOpen,
   } = useEditorState();
@@ -51,8 +51,8 @@ export function TopBar({ onOpenLibrary, onOpenStudio }: { onOpenLibrary?: () => 
         <div className="hidden items-center gap-2 px-1.5 text-[var(--ui-text)] min-[360px]:flex">
           <BrandMark />
         </div>
-        {onOpenLibrary && <button type="button" onClick={onOpenLibrary} className="ui-focus rounded-[8px] px-2.5 py-2 text-[12.5px] text-[var(--ui-text-2)] hover:bg-white/[0.06] hover:text-[var(--ui-text)]">Library</button>}
         {onOpenStudio && <button type="button" onClick={onOpenStudio} className="ui-focus rounded-[8px] px-2.5 py-2 text-[12.5px] text-[var(--ui-text-2)] hover:bg-white/[0.06] hover:text-[var(--ui-text)]">Studio</button>}
+        <span role="status" title={draftStatus} className={draftStatus.startsWith("Local save failed") ? "text-xs text-amber-300" : "sr-only lg:not-sr-only lg:text-xs lg:text-[var(--ui-text-3)]"}>{draftStatus}</span>
         <Popover
           side="bottom"
           align="start"

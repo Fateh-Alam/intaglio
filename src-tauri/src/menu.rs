@@ -59,7 +59,6 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .build()?;
 
     let file = SubmenuBuilder::new(app, "File")
-        .item(&item(app, "open-library", "Open Library", None)?)
         .item(&item(app, "open-image", "Open Photograph…", Some("CmdOrCtrl+O"))?)
         .item(&item(app, "load-project-session", "Open Project…", Some("CmdOrCtrl+Shift+O"))?)
         .item(&SubmenuBuilder::with_id(app, crate::recent::SUBMENU_ID, "Open Recent").build()?)
@@ -91,13 +90,6 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
 
     let photo = SubmenuBuilder::new(app, "Photo")
         .item(&item(app, "view-crop", "Crop & Straighten", None)?)
-        .separator()
-        .item(&item(app, "rate-five", "Rate 5 Stars", None)?)
-        .item(&item(app, "clear-rating", "Clear Rating", None)?)
-        .separator()
-        .item(&item(app, "mark-picked", "Pick", None)?)
-        .item(&item(app, "mark-rejected", "Reject", None)?)
-        .item(&item(app, "clear-flag", "Clear Flag", None)?)
         .build()?;
 
     let view = SubmenuBuilder::new(app, "View")

@@ -22,6 +22,16 @@ export function ExportModal() {
     handleCarouselExport,
   } = useEditorState();
 
+  const [busy, setBusy] = React.useState(false);
+  const lock = React.useRef(false);
+  async function prepare(action: () => Promise<void>) {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    try { await action(); }
+    finally { lock.current = false; setBusy(false); }
+  }
+
   useEffect(() => {
     if (!isExportModalOpen) return;
     const onKey = (event: KeyboardEvent) => {
@@ -49,7 +59,7 @@ export function ExportModal() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="export-modal-title"
-        className="ui-root relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-[18px] bg-[var(--ui-panel)] ring-1 ring-inset ring-[var(--ui-line-strong)] shadow-[var(--ui-shadow-pop)]"
+        className="ui-root relative flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-[18px] bg-[var(--ui-panel)] ring-1 ring-inset ring-[var(--ui-line-strong)] shadow-[var(--ui-shadow-pop)]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 border-b border-[var(--ui-line)] px-6 py-5">
@@ -236,6 +246,8 @@ export function ExportModal() {
         </div>
 
         <div className="flex flex-wrap gap-2 border-t border-[var(--ui-line)] bg-[var(--ui-chrome)]/60 px-6 py-4">
+          <button type="button" disabled={busy} className="ui-focus w-full rounded-md px-2 py-1 text-sm [@media(pointer:fine)]:hidden"
+            onClick={() => void prepare(() => handleExport(2048))}>Save a 2048 px copy</button>
           <button
             type="button"
             onClick={() => setIsExportModalOpen(false)}
@@ -245,17 +257,19 @@ export function ExportModal() {
           </button>
           <button
             type="button"
-            onClick={handleExport}
+            disabled={busy}
+            onClick={() => void prepare(() => handleExport())}
             className="ui-focus h-10 flex-1 rounded-[10px] bg-[var(--ui-accent)] px-4 text-[12.5px] font-semibold text-[var(--ui-accent-ink)] shadow-[0_1px_0_rgba(255,255,255,0.15)_inset] transition-colors hover:bg-[var(--ui-accent-strong)]"
           >
-            Export Single
+            {busy ? "Preparing…" : "Export Single"}
           </button>
           <button
             type="button"
-            onClick={handleCarouselExport}
+            disabled={busy}
+            onClick={() => void prepare(handleCarouselExport)}
             className="ui-focus h-10 flex-[1.6] rounded-[10px] bg-white px-4 text-[12.5px] font-semibold text-[#0c0c0d] transition-colors hover:bg-[#ececee]"
           >
-            Export Carousel (3 Slides)
+            Export Carousel (3-slide ZIP)
           </button>
         </div>
       </div>

@@ -17,7 +17,7 @@ export interface ExportOptions {
   scale?: number;   // multiplier relative to original image size
   width?: number;   // explicit target width
   height?: number;  // explicit target height
-  /** Test/qualification hook; production defaults to the GPU texture limit. */
+  /** Optional smaller tile size for render qualification. */
   maxTileSize?: number;
   signal?: AbortSignal;
   overlays?: { text: TextOverlaySettings; watermark: WatermarkSettings };
@@ -43,8 +43,6 @@ export class ExportEngine {
     if (!this.canvas) {
       this.canvas = document.createElement('canvas');
     }
-    this.canvas.width = width;
-    this.canvas.height = height;
 
     if (!this.renderer) {
       this.renderer = new THREE.WebGLRenderer({
@@ -55,9 +53,8 @@ export class ExportEngine {
         powerPreference: 'high-performance'
       });
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    } else {
-      this.renderer.setSize(width, height, false);
     }
+    if (this.canvas.width !== width || this.canvas.height !== height) this.renderer.setSize(width, height, false);
 
     return this.renderer;
   }
@@ -79,7 +76,7 @@ export class ExportEngine {
     const targetWidth = options.width || cropped.width;
     const targetHeight = options.height || cropped.height;
 
-    const renderer = this.getRenderer(targetWidth, targetHeight);
+    const renderer = this.getRenderer(1, 1);
     const hardwareLimit = renderer.capabilities.maxTextureSize || 4096;
     const creative = Boolean(settings.secondExposure) || hasCreativeEffects(settings.creativeEffects);
     // Refraction, mirror effects and sorting can read anywhere in the frame.
@@ -87,13 +84,37 @@ export class ExportEngine {
     if (creative && (targetWidth > hardwareLimit || targetHeight > hardwareLimit)) {
       throw new Error(`Creative effects require a full-frame render. Choose an export with a longest edge of ${hardwareLimit}px or less.`);
     }
-    const maxTextureSize = creative ? hardwareLimit : Math.min(hardwareLimit, options.maxTileSize ?? Number.POSITIVE_INFINITY);
+    const touch = navigator.maxTouchPoints > 0 && window.matchMedia("(pointer: coarse)").matches;
+    if (touch && targetWidth * targetHeight > (creative ? 6_000_000 : 16_000_000)) {
+      throw new Error("This output is too large for mobile memory. Choose a smaller scale or Save a 2048 px copy.");
+    }
+    const maxTextureSize = creative ? hardwareLimit : Math.min(hardwareLimit, options.maxTileSize ?? (touch ? 1024 : 2048));
 
     // Check if tiling is needed
     if (targetWidth > maxTextureSize || targetHeight > maxTextureSize) {
       return this.exportTiled(sourceTexture, settings, options, targetWidth, targetHeight, maxTextureSize);
     }
 
+    const renderCanvas = this.renderRegion(sourceTexture, settings, options, targetWidth, targetHeight);
+    const exportCanvas = document.createElement('canvas');
+    exportCanvas.width = targetWidth;
+    exportCanvas.height = targetHeight;
+    const exportContext = exportCanvas.getContext('2d', { willReadFrequently: true });
+    if (!exportContext) throw new Error('Output staging canvas initialization failed');
+    exportContext.drawImage(renderCanvas, 0, 0);
+    if (options.overlays) {
+      await ensureOverlayFonts(options.overlays);
+      throwIfCancelled(options.signal);
+      renderOverlays(exportContext, targetWidth, targetHeight, options.overlays);
+    }
+
+    const quality = options.quality ?? 0.92;
+    throwIfCancelled(options.signal);
+    return this.encode(exportCanvas, options.format, quality);
+  }
+
+  private renderRegion(sourceTexture: THREE.Texture, settings: EditorSettings, options: ExportOptions, targetWidth: number, targetHeight: number) {
+    const renderer = this.getRenderer(targetWidth, targetHeight);
     const intaglioRenderer = new IntaglioRenderer();
     try {
       // The graph already encodes sRGB. Draw directly to the canvas to avoid
@@ -120,23 +141,8 @@ export class ExportEngine {
     }
     throwIfCancelled(options.signal);
 
-    if (!this.canvas) throw new Error('Export canvas initialization failed');
-    const renderCanvas = this.canvas;
-    const exportCanvas = document.createElement('canvas');
-    exportCanvas.width = targetWidth;
-    exportCanvas.height = targetHeight;
-    const exportContext = exportCanvas.getContext('2d', { willReadFrequently: true });
-    if (!exportContext) throw new Error('Output staging canvas initialization failed');
-    exportContext.drawImage(renderCanvas, 0, 0, targetWidth, targetHeight);
-    if (options.overlays) {
-      await ensureOverlayFonts(options.overlays);
-      throwIfCancelled(options.signal);
-      renderOverlays(exportContext, targetWidth, targetHeight, options.overlays);
-    }
-
-    const quality = options.quality ?? 0.92;
-    throwIfCancelled(options.signal);
-    return encodeCanvasWasm(exportCanvas, options.format, quality);
+    if (renderer.getContext().isContextLost()) throw new Error("Graphics memory ran out. Choose a smaller export scale.");
+    return renderer.domElement;
   }
 
   /**
@@ -153,7 +159,8 @@ export class ExportEngine {
     const stitchCanvas = document.createElement('canvas');
     stitchCanvas.width = totalWidth;
     stitchCanvas.height = totalHeight;
-    const stitchCtx = stitchCanvas.getContext('2d')!;
+    const stitchCtx = stitchCanvas.getContext('2d', { willReadFrequently: true });
+    if (!stitchCtx) throw new Error('Cannot allocate this image. Choose a smaller scale.');
 
     const baseline = Math.min(128, Math.max(32, Math.ceil(Math.max(totalWidth, totalHeight) * 0.002)));
     const source = dimensionsFromRenderInput(sourceTexture);
@@ -198,8 +205,7 @@ export class ExportEngine {
           }
         };
 
-        const tileBlob = await this.exportImage(sourceTexture, settings, tileOptions);
-        const tileImg = await loadImageFromBlob(tileBlob);
+        const tileImg = this.renderRegion(sourceTexture, settings, tileOptions, tileW, tileH);
         throwIfCancelled(options.signal);
         stitchCtx.drawImage(tileImg, leftOverlap, topOverlap, coreW, coreH, coreX, coreY, coreW, coreH);
       }
@@ -213,12 +219,26 @@ export class ExportEngine {
 
     const quality = options.quality ?? 0.92;
     throwIfCancelled(options.signal);
-    return encodeCanvasWasm(stitchCanvas, options.format, quality);
+    return this.encode(stitchCanvas, options.format, quality);
+  }
+
+  private async encode(canvas: HTMLCanvasElement, format: ExportOptions["format"], quality: number) {
+    try {
+      // Large phone JPEG/PNG outputs can be encoded by the browser without
+      // copying the entire RGBA image into a second WASM heap.
+      if (navigator.maxTouchPoints > 0 && canvas.width * canvas.height > 3_000_000 && format !== "image/webp") {
+        const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, format, quality));
+        if (!blob || blob.type !== format) throw new Error("Could not encode this image. Try a smaller scale.");
+        return blob;
+      }
+      return await encodeCanvasWasm(canvas, format, quality);
+    } finally { canvas.width = canvas.height = 1; }
   }
 
   public dispose() {
     if (this.renderer) {
       this.renderer.dispose();
+      this.renderer.forceContextLoss();
       this.renderer = null;
     }
     this.canvas = null;
@@ -227,17 +247,4 @@ export class ExportEngine {
 
 function throwIfCancelled(signal?: AbortSignal): void {
   if (signal?.aborted) throw new DOMException("Render cancelled", "AbortError");
-}
-
-function loadImageFromBlob(blob: Blob): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    const url = URL.createObjectURL(blob);
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      resolve(img);
-    };
-    img.onerror = reject;
-    img.src = url;
-  });
 }

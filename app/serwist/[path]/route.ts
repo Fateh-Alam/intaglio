@@ -1,23 +1,8 @@
-import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
-import path from "node:path";
+import { randomUUID } from "node:crypto";
 import { createSerwistRoute } from "@serwist/turbopack";
 
-const publicFiles = [
-  "demo.jpg",
-  "logo.svg",
-  "android-chrome-192x192.png",
-  "android-chrome-512x512.png",
-  "apple-touch-icon.png",
-  "libraw/index.js",
-  "libraw/worker.js",
-  "libraw/libraw.js",
-  "libraw/libraw.wasm",
-];
-
-const revision = createHash("sha256");
-for (const filename of publicFiles) revision.update(readFileSync(path.join(process.cwd(), "public", filename)));
-const shellRevision = revision.digest("hex").slice(0, 16);
+// HTML references build-specific chunks, even when the public photos stay the same.
+const shellRevision = randomUUID();
 
 export const { dynamic, dynamicParams, revalidate, generateStaticParams, GET } = createSerwistRoute({
   swSrc: "app/sw.ts",
@@ -26,11 +11,12 @@ export const { dynamic, dynamicParams, revalidate, generateStaticParams, GET } =
   maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
   globDirectory: process.cwd(),
   globPatterns: [
-    ".next/static/**/*.{js,css,woff2}",
+    ".next/static/**/*.{js,css,woff2,wasm}",
     "public/**/*.{ico,apng,png,avif,jpg,jpeg,svg,webp,json,webmanifest,woff2,wasm,js}",
   ],
   globIgnores: [
     "**/test-results/**",
+    "public/etch-sw.js",
     "**/*.{etch,etchlook,int,intaglio,cube,dng,cr2,cr3,nef,arw,raf,orf,rw2,zip,woff,ttf,otf}",
   ],
 });

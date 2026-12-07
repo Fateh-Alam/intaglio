@@ -58,3 +58,6 @@ next-env.d.ts
 # desktop (Tauri)
 /src-tauri/target
 /crates/etch-core/target
+
+/public/etch-sw.js
+/public/etch-sw.js.map

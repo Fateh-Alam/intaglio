@@ -6,7 +6,7 @@
 #[cfg(target_os = "macos")]
 mod export_files;
 #[cfg(target_os = "macos")]
-mod library;
+mod batch_export;
 mod menu;
 #[cfg(target_os = "macos")]
 mod native_viewport;
@@ -158,7 +158,7 @@ pub fn run() {
         .menu(menu::build)
         .setup(|app| {
             #[cfg(target_os = "macos")]
-            tauri::Manager::manage(app, library::Library::default());
+            tauri::Manager::manage(app, batch_export::BatchExport::default());
             recent::refresh_menu(app.handle());
             updates::schedule(app.handle());
             Ok(())
@@ -183,21 +183,11 @@ pub fn run() {
             opened_files::read_opened_file,
             opened_files::pick_file,
             #[cfg(target_os = "macos")]
-            library::library_catalog,
+            batch_export::batch_export_begin,
             #[cfg(target_os = "macos")]
-            library::library_import,
+            batch_export::batch_export_write,
             #[cfg(target_os = "macos")]
-            library::library_mark,
-            #[cfg(target_os = "macos")]
-            library::library_read,
-            #[cfg(target_os = "macos")]
-            library::library_preview,
-            #[cfg(target_os = "macos")]
-            library::library_export_begin,
-            #[cfg(target_os = "macos")]
-            library::library_export_write,
-            #[cfg(target_os = "macos")]
-            library::library_export_end,
+            batch_export::batch_export_end,
             #[cfg(target_os = "macos")]
             native_viewport::viewport_open,
             #[cfg(target_os = "macos")]

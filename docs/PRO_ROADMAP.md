@@ -240,6 +240,8 @@ Local verification: typecheck, lint, production build and 67 automated tests pas
 
 ---
 
+> Launch scope update: The Mac photo catalog, culling, and ratings have been retired. Their proposals below are historical. Batch export remains part of the editor.
+
 ## 8. Track W — Workflow and library
 
 - [ ] **Catalog:** SQLite (WASM on web via OPFS; native in `etch-core` on desktop, WAL mode with FTS5 keyword search) with folders, collections, smart collections, ratings, flags, color labels, keywords, and EXIF/IPTC fields.

@@ -63,12 +63,23 @@ const positionForWatermark = (watermark: WatermarkSettings): { x: number; y: num
   }
 };
 
+// Blobs are immutable. Slider edits can reuse the fingerprint of the same original.
+const sourceHashes = new WeakMap<Blob, Promise<string>>();
+function sourceHash(source: Blob) {
+  let value = sourceHashes.get(source);
+  if (!value) {
+    value = sha256Hex(source).catch((error) => { sourceHashes.delete(source); throw error; });
+    sourceHashes.set(source, value);
+  }
+  return value;
+}
+
 export async function createIntaglioDocument(input: DocumentAdapterInput): Promise<IntaglioDocumentV2> {
   const now = new Date().toISOString();
   let source: SourceAsset | null = null;
   const assets = [...(input.assets ?? [])];
   if (input.sourceFile && input.imageInfo) {
-    const sha256 = await sha256Hex(input.sourceFile);
+    const sha256 = await sourceHash(input.sourceFile);
     const extension = input.sourceName.split(".").pop()?.toLowerCase() || "bin";
     source = {
       id: `source-${sha256.slice(0, 16)}`,

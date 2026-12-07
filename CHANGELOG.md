@@ -1,5 +1,12 @@
 # Etch Changelog
 
+## 1.0.0-rc.9 launch candidate
+
+- Continue a local edit after closing Etch on web or Mac. The recovery copy includes the original photo, edits, and embedded assets.
+- The web editor caches its editing tools and export codecs for offline use after an online visit. Touch devices offer a download or system share action after a file is ready.
+- Export a three-slide carousel in one ZIP. Batch export accepts photos directly and can save to a ZIP or a folder on Mac.
+- Removed the Mac photo Library, culling, and star ratings. Existing photo folders and project files are preserved.
+
 ## 1.0.0-rc.2 for macOS
 
 - Added the local photo library with folder import, cached camera previews, keyboard culling, ratings, and selected batch export.

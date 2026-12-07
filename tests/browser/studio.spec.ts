@@ -89,16 +89,16 @@ test("the spectrum introduction leads into the practice photo and detailed guide
   await intro.screenshot({ path: info.outputPath("black-water.png") });
   await water.hover();
   await page.mouse.wheel(-75, 0);
-  await expect(film).toHaveAttribute("aria-valuetext", "Library");
-  await intro.getByText("Library notes", { exact: true }).click();
-  await expect(intro.getByText(/Reference a folder of RAW/)).toBeVisible();
+  await expect(film).toHaveAttribute("aria-valuetext", "Edit");
+  await intro.getByText("Edit notes", { exact: true }).click();
+  await expect(intro.getByText(/Open JPEG, PNG, WebP/)).toBeVisible();
   await film.press("Home");
   await expect(film).toHaveAttribute("aria-valuetext", "Etch");
   await page.mouse.move(560, 290);
   await page.mouse.down();
   await page.mouse.move(440, 292, { steps: 7 });
   await page.mouse.up();
-  await expect(film).toHaveAttribute("aria-valuetext", "Library");
+  await expect(film).toHaveAttribute("aria-valuetext", "Edit");
   await film.press("Home");
   await expect(film).toHaveAttribute("aria-valuetext", "Etch");
   const bounds = (await film.boundingBox())!;
@@ -108,8 +108,8 @@ test("the spectrum introduction leads into the practice photo and detailed guide
   await page.mouse.down();
   await page.mouse.move(centerX - 135, centerY, { steps: 8 });
   await page.mouse.up();
-  await expect(intro.getByRole("heading", { name: "From folder to photograph" })).toBeVisible();
-  for (const title of ["Read the whole photograph", "Give an edit a boundary", "Shape how color relates", "Give the frame a new behavior", "Make the final frame"]) {
+  await expect(intro.getByRole("heading", { name: "Read the whole photograph" })).toBeVisible();
+  for (const title of ["Give an edit a boundary", "Shape how color relates", "Give the frame a new behavior", "Make the final frame"]) {
     await film.press("ArrowRight");
     await expect(intro.getByRole("heading", { name: title })).toBeVisible();
   }

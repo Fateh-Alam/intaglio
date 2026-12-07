@@ -11,7 +11,8 @@ import { sha256Hex } from "../../lib/crypto";
 import { FORMAT } from "../../lib/brand";
 import { serializeEditorSettings } from "../pageTypes";
 import { createLinearSourceTexture, loadImageTexture, type LinearSourceBuffer } from "../render/sourceTexture";
-import { saveFile, showError } from "../../lib/platform";
+import { beginExport, saveExport, endExport } from "../../lib/batchFolder";
+import { isDesktopApp, saveFile, showError } from "../../lib/platform";
 
 type ItemStatus = "queued" | "developing" | "rendering" | "complete" | "failed" | "cancelled";
 interface QueueItem { id: string; file: File; status: ItemStatus; progress: number; detail: string; outputName?: string }
@@ -55,115 +56,130 @@ export function BatchExportModal(): React.ReactElement | null {
     event.target.value = "";
   };
 
-  const run = async () => {
+  const run = async (folder: boolean) => {
     if (isRunning || items.length === 0) return;
     setIsRunning(true);
     const controller = new AbortController();
     abortRef.current = controller;
-    const outputs = new Map<string, Blob>();
-    const manifestItems: BatchManifestItem[] = [];
-    const usedNames = new Set<string>();
-    const recipeHash = await sha256Hex(JSON.stringify(serializeEditorSettings(settings)));
-    const extension = exportFormat.split("/")[1].replace("jpeg", "jpg");
-    const pending = items.filter((item) => item.status !== "complete");
-    let cursor = 0;
-    let rawTail = Promise.resolve();
-
-    const withRawSlot = async <T,>(operation: () => Promise<T>): Promise<T> => {
-      const previous = rawTail;
-      let release!: () => void;
-      rawTail = new Promise<void>((resolve) => { release = resolve; });
-      await previous;
-      try { return await operation(); }
-      finally { release(); }
-    };
-
-    const processItem = async (item: QueueItem) => {
-      const sourceHash = await sha256Hex(item.file);
-      let rawSource: LinearSourceBuffer | null = null;
-      let dimensions: { width: number; height: number } | null = null;
-      let objectUrl: string | null = null;
-      let texture: THREE.Texture | null = null;
-      try {
-        if (controller.signal.aborted) throw new DOMException("Cancelled", "AbortError");
-        if (isRawFile(item.file)) {
-          updateItem(item.id, { status: "developing", progress: 0.1, detail: "Developing RAW" });
-          const developed = await withRawSlot(() =>
-            decodeRawFile(item.file, undefined, controller.signal, (progress, stage) =>
-              updateItem(item.id, { progress: progress * 0.45, detail: stage })
-            )
-          );
-          rawSource = { width: developed.width, height: developed.height, pixels: developed.pixels16 };
-          dimensions = { width: developed.width, height: developed.height };
-        }
-        updateItem(item.id, { status: "rendering", progress: 0.55, detail: "Rendering grade" });
-        if (rawSource) {
-          texture = createLinearSourceTexture(rawSource);
-        } else {
-          const loaded = await loadTexture(item.file);
-          texture = loaded.texture;
-          objectUrl = loaded.url;
-        }
-        const image = texture.image as { width?: number; height?: number };
-        dimensions ??= { width: image.width ?? 0, height: image.height ?? 0 };
-        const engine = new ExportEngine();
-        let output: Blob;
-        try {
-          output = await engine.exportImage(texture, settings, {
-            gradeGraph,
-            format: exportFormat,
-            quality: exportQuality / 100,
-            scale: exportScale,
-            overlays: { text: textOverlay, watermark },
-            signal: controller.signal,
-          });
-        } finally {
-          engine.dispose();
-        }
-        if (controller.signal.aborted) throw new DOMException("Cancelled", "AbortError");
-        const outputName = allocateBatchFilename(item.file.name, extension, usedNames);
-        outputs.set(outputName, output);
-        const outputHash = await sha256Hex(output);
-        manifestItems.push({ sourceName: item.file.name, sourceHash, recipeHash, outputName, outputHash, dimensions, warnings: [], failure: null });
-        updateItem(item.id, { status: "complete", progress: 1, detail: "Complete", outputName });
-      } catch (error) {
-        const cancelled = controller.signal.aborted || (error instanceof DOMException && error.name === "AbortError");
-        const message = cancelled ? "Cancelled" : error instanceof Error ? error.message : "Batch item failed";
-        manifestItems.push({ sourceName: item.file.name, sourceHash, recipeHash, outputName: null, outputHash: null, dimensions, warnings: [], failure: message });
-        updateItem(item.id, { status: cancelled ? "cancelled" : "failed", detail: message });
-      } finally {
-        texture?.dispose();
-        if (objectUrl) URL.revokeObjectURL(objectUrl);
+    let destination: number | null = null;
+    try {
+      if (folder) {
+        destination = await beginExport();
+        if (destination === null) return;
       }
-    };
+      const outputs = new Map<string, Blob>();
+      const manifestItems: BatchManifestItem[] = [];
+      const usedNames = new Set<string>();
+      const recipeHash = await sha256Hex(JSON.stringify(serializeEditorSettings(settings)));
+      const extension = exportFormat.split("/")[1].replace("jpeg", "jpg");
+      const pending = items.filter((item) => item.status !== "complete");
+      let cursor = 0;
+      let rawTail = Promise.resolve();
 
-    const worker = async () => {
-      while (!controller.signal.aborted) {
-        const index = cursor++;
-        const item = pending[index];
-        if (!item) return;
-        await processItem(item);
-      }
-    };
-    await Promise.all([worker(), worker()]);
-    if (controller.signal.aborted) {
-      for (const item of pending.slice(cursor)) {
+      const withRawSlot = async <T,>(operation: () => Promise<T>): Promise<T> => {
+        const previous = rawTail;
+        let release!: () => void;
+        rawTail = new Promise<void>((resolve) => { release = resolve; });
+        await previous;
+        try { return await operation(); }
+        finally { release(); }
+      };
+
+      const processItem = async (item: QueueItem) => {
         const sourceHash = await sha256Hex(item.file);
-        manifestItems.push({ sourceName: item.file.name, sourceHash, recipeHash, outputName: null, outputHash: null, dimensions: null, warnings: [], failure: "Cancelled" });
-        updateItem(item.id, { status: "cancelled", detail: "Cancelled" });
+        let rawSource: LinearSourceBuffer | null = null;
+        let dimensions: { width: number; height: number } | null = null;
+        let objectUrl: string | null = null;
+        let texture: THREE.Texture | null = null;
+        try {
+          if (controller.signal.aborted) throw new DOMException("Cancelled", "AbortError");
+          if (isRawFile(item.file)) {
+            updateItem(item.id, { status: "developing", progress: 0.1, detail: "Developing RAW" });
+            const developed = await withRawSlot(() =>
+              decodeRawFile(item.file, undefined, controller.signal, (progress, stage) =>
+                updateItem(item.id, { progress: progress * 0.45, detail: stage })
+              )
+            );
+            rawSource = { width: developed.width, height: developed.height, pixels: developed.pixels16 };
+            dimensions = { width: developed.width, height: developed.height };
+          }
+          updateItem(item.id, { status: "rendering", progress: 0.55, detail: "Rendering grade" });
+          if (rawSource) {
+            texture = createLinearSourceTexture(rawSource);
+          } else {
+            const loaded = await loadTexture(item.file);
+            texture = loaded.texture;
+            objectUrl = loaded.url;
+          }
+          const image = texture.image as { width?: number; height?: number };
+          dimensions ??= { width: image.width ?? 0, height: image.height ?? 0 };
+          const engine = new ExportEngine();
+          let output: Blob;
+          try {
+            output = await engine.exportImage(texture, settings, {
+              gradeGraph,
+              format: exportFormat,
+              quality: exportQuality / 100,
+              scale: exportScale,
+              overlays: { text: textOverlay, watermark },
+              signal: controller.signal,
+            });
+          } finally {
+            engine.dispose();
+          }
+          if (controller.signal.aborted) throw new DOMException("Cancelled", "AbortError");
+          let outputName = allocateBatchFilename(item.file.name, extension, usedNames);
+          if (destination !== null) outputName = await saveExport(destination, outputName, await output.arrayBuffer());
+          else outputs.set(outputName, output);
+          const outputHash = await sha256Hex(output);
+          manifestItems.push({ sourceName: item.file.name, sourceHash, recipeHash, outputName, outputHash, dimensions, warnings: [], failure: null });
+          updateItem(item.id, { status: "complete", progress: 1, detail: "Complete", outputName });
+        } catch (error) {
+          const cancelled = controller.signal.aborted || (error instanceof DOMException && error.name === "AbortError");
+          const message = cancelled ? "Cancelled" : error instanceof Error ? error.message : "Batch item failed";
+          manifestItems.push({ sourceName: item.file.name, sourceHash, recipeHash, outputName: null, outputHash: null, dimensions, warnings: [], failure: message });
+          updateItem(item.id, { status: cancelled ? "cancelled" : "failed", detail: message });
+        } finally {
+          texture?.dispose();
+          if (objectUrl) URL.revokeObjectURL(objectUrl);
+        }
+      };
+
+      const worker = async () => {
+        while (!controller.signal.aborted) {
+          const index = cursor++;
+          const item = pending[index];
+          if (!item) return;
+          await processItem(item);
+        }
+      };
+      await Promise.all([worker(), worker()]);
+      if (controller.signal.aborted) {
+        for (const item of pending.slice(cursor)) {
+          const sourceHash = await sha256Hex(item.file);
+          manifestItems.push({ sourceName: item.file.name, sourceHash, recipeHash, outputName: null, outputHash: null, dimensions: null, warnings: [], failure: "Cancelled" });
+          updateItem(item.id, { status: "cancelled", detail: "Cancelled" });
+        }
       }
-    }
-    const manifest: BatchManifest = { formatVersion: "2.0.0", appId: FORMAT.appId, createdAt: new Date().toISOString(), items: manifestItems };
-    if (outputs.size > 0) {
-      const archive = await createBatchZip(outputs, manifest);
-      try {
-        await saveFile(archive, `etch-batch-${new Date().toISOString().replace(/[:.]/g, "-")}.zip`);
-      } catch (error) {
-        void showError(error instanceof Error ? `Could not save the batch: ${error.message}` : "Could not save the batch.");
+      const manifest: BatchManifest = { formatVersion: "2.0.0", appId: FORMAT.appId, createdAt: new Date().toISOString(), items: manifestItems };
+      if (outputs.size > 0) {
+        const archive = await createBatchZip(outputs, manifest);
+        try {
+          const saved = await saveFile(archive, `etch-batch-${new Date().toISOString().replace(/[:.]/g, "-")}.zip`);
+          if (!saved) {
+            setItems(current => current.map(item => pending.some(input => input.id === item.id) && item.outputName && outputs.has(item.outputName)
+              ? { ...item, status: "queued", detail: "Save cancelled. Ready to export again.", progress: 0 } : item));
+          }
+        } catch (error) {
+          void showError(error instanceof Error ? `Could not save the batch: ${error.message}` : "Could not save the batch.");
+        }
       }
+    } catch (error) {
+      await showError(error instanceof Error ? error.message : "Batch export failed.");
+    } finally {
+      try { if (destination !== null) await endExport(destination); }
+      finally { abortRef.current = null; setIsRunning(false); }
     }
-    abortRef.current = null;
-    setIsRunning(false);
   };
 
   return (
@@ -267,9 +283,12 @@ export function BatchExportModal(): React.ReactElement | null {
                   <IconRefresh size={14} stroke={1.8} />
                   Retry failed
                 </button>
+                {isDesktopApp() && <button type="button" disabled={!items.length}
+                  className="ui-focus rounded-[9px] bg-[var(--ui-control)] px-4 text-[12.5px]"
+                  onClick={() => void run(true)}>Export to folder</button>}
                 <button
                   type="button"
-                  onClick={run}
+                  onClick={() => void run(false)}
                   disabled={items.length === 0}
                   className="ui-focus inline-flex h-9 items-center gap-1.5 rounded-[9px] bg-[var(--ui-accent)] px-4 text-[12px] font-semibold text-[var(--ui-accent-ink)] transition-colors hover:bg-[var(--ui-accent-strong)] disabled:pointer-events-none disabled:opacity-40"
                 >
