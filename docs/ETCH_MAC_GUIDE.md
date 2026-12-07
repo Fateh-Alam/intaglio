@@ -10,6 +10,8 @@ Each chapter responds to a different gesture within the light. Space lets you in
 
 Open a photo from Finder or the File menu. Batch Export accepts multiple files and can save a ZIP or write individual images to a folder on Mac.
 
+When the editor says **Saved on this device**, you can quit Etch. On the next launch choose **Continue editing** beside the photo’s name. **Discard** removes that recovery copy. Use **File → Save project** for a portable `.etch` file you can back up or open on another device.
+
 ## Develop, compare and crop
 
 1. Begin with temperature and tint until neutral surfaces read as intended. Adjust Exposure to place the overall image, then use Highlights, Shadows, Whites, and Blacks to shape the extremes separately.
