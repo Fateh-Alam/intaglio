@@ -5,9 +5,11 @@ export const BRAND = {
   tagline: "Light, held in silver.",
   shortDescription:
     "A fast, private digital darkroom in your browser. Non-destructive editing, masks, a true 1:1 loupe, node grading, and portable projects.",
-  domain: "https://etch.fatehalam.com",
+  domain: "https://silvergrain.fatehalam.com",
   author: "Silvergrain",
 } as const;
+
+export const LEGACY_WEB_ORIGIN = "https://etch.fatehalam.com";
 
 export const FORMAT = {
   recipeExtension: "etchlook",

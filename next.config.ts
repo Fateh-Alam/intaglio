@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { withSerwist } from "@serwist/turbopack";
+import { BRAND, LEGACY_WEB_ORIGIN } from "./app/lib/brand";
 
 // `ETCH_TARGET=desktop` builds a static export (`out/`) for the Tauri shell in
 // `src-tauri/`. The web build is unchanged and still deploys to Cloudflare.
@@ -19,7 +20,26 @@ const nextConfig: NextConfig = {
         trailingSlash: true,
         images: { unoptimized: true },
       }
-    : {}),
+    : {
+        async redirects() {
+          const host = (origin: string) => ({ type: "host" as const, value: "^" + new URL(origin).hostname.replaceAll(".", "\\.") + "$" });
+          const oldHost = [host(LEGACY_WEB_ORIGIN)];
+          const plainHttp = [host(BRAND.domain), { type: "header" as const, key: "x-forwarded-proto", value: "^http$" }];
+          // OpenNext needs a literal root when there is no path segment to substitute.
+          return [
+            ...[oldHost, plainHttp].map(has => ({ source: "/", destination: BRAND.domain + "/", has, permanent: true })),
+            {
+              // Assets and the recovery editor must stay on the old browser origin.
+              source: "/:path((?!_next/|serwist/|.*\\.).+)",
+              has: oldHost,
+              missing: [{ type: "query", key: "recover", value: "^1$" }],
+              destination: BRAND.domain + "/:path",
+              permanent: true,
+            },
+            { source: "/:path(.+)", destination: BRAND.domain + "/:path", has: plainHttp, permanent: true },
+          ];
+        },
+      }),
 };
 
 export default withSerwist(nextConfig);

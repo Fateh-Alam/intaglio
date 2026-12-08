@@ -1,15 +1,19 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "main": ".open-next/worker.js",
-  "name": "nyvarra-studio",
+  "name": "silvergrain",
   "compatibility_date": "2026-07-08",
   "compatibility_flags": [
     "nodejs_compat"
   ],
   "routes": [
     {
-      "pattern": "etch.fatehalam.com",
+      "pattern": "silvergrain.fatehalam.com",
       "custom_domain": true
+    },
+    {
+      "pattern": "etch.fatehalam.com/*",
+      "zone_name": "fatehalam.com"
     }
   ],
   "assets": {
@@ -19,7 +23,7 @@
   "services": [
     {
       "binding": "WORKER_SELF_REFERENCE",
-      "service": "nyvarra-studio"
+      "service": "silvergrain"
     }
   ],
   "r2_buckets": [
@@ -28,6 +32,9 @@
       "bucket_name": "nyvarra-studio-opennext-cache"
     }
   ],
+  "vars": {
+    "NEXT_INC_CACHE_R2_PREFIX": "silvergrain"
+  },
   "images": {
     "binding": "IMAGES"
   },

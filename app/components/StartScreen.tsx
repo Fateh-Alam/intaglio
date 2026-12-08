@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { IconArchive, IconArrowRight, IconDeviceDesktop, IconHistory, IconLock, IconPhotoPlus } from "@tabler/icons-react";
 import { BrandMark } from "../editor/shell/TopBar";
+import { BRAND, LEGACY_WEB_ORIGIN } from "../lib/brand";
 
 interface StartScreenProps {
   onOpenImage: () => void;
@@ -24,10 +25,16 @@ const ASSURANCES = [
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 
+// The origin can only change on a full navigation. Read it after hydration.
+const subscribeToOrigin = () => () => {};
+const getOrigin = () => window.location.origin;
+const getServerOrigin = () => "";
+
 /** The first screen: one calm place to bring a photo in. */
 export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, onDropFile, recovery, onOpenStudio }: StartScreenProps) {
   const [dragging, setDragging] = useState(false);
   const depth = useRef(0);
+  const origin = useSyncExternalStore(subscribeToOrigin, getOrigin, getServerOrigin);
 
   // The whole window is a drop target, so a photo dropped anywhere opens.
   useEffect(() => {
@@ -155,6 +162,19 @@ export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, o
               </li>
             ))}
           </ul>
+          {origin === BRAND.domain && (
+            <p className="mt-4 text-center text-xs text-[var(--ui-text-3)]">
+              <a href={LEGACY_WEB_ORIGIN + "/editor?recover=1"} className="ui-focus rounded-sm underline underline-offset-4 hover:text-[var(--ui-text)]">
+                Find edits saved on the old Etch site
+              </a>
+            </p>
+          )}
+          {origin === LEGACY_WEB_ORIGIN && (
+            <p className="mx-auto mt-4 max-w-sm text-center text-xs leading-relaxed text-[var(--ui-text-2)]">
+              Open a saved edit here, choose File → Save project, then open the .etch file in{" "}
+              <a href={BRAND.domain + "/editor"} className="ui-focus rounded-sm underline underline-offset-4 hover:text-[var(--ui-text)]">Silvergrain</a>.
+            </p>
+          )}
         </motion.div>
       </main>
 
