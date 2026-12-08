@@ -1,0 +1,31 @@
+import { expect, test } from "@playwright/test";
+
+test("the landing film develops on the live engine and the library renders real tiles", async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Silvergrain");
+  await expect(page.getByRole("link", { name: "Open the darkroom" }).first()).toBeVisible();
+
+  // Scroll into the Light chapter: the photograph is now rendered by the engine.
+  const film = page.locator(".sg-film");
+  await page.evaluate(() => {
+    const element = document.querySelector<HTMLElement>(".sg-film")!;
+    document.documentElement.style.scrollBehavior = "auto";
+    window.scrollTo(0, element.offsetTop + (2.5 / 12) * (element.offsetHeight - window.innerHeight));
+  });
+  await expect(film.getByRole("heading", { name: "Shape the light itself." })).toBeVisible();
+  const photo = film.locator(".sg-film-photo");
+  await expect(photo).toHaveAttribute("data-visible");
+  const frame = await photo.screenshot();
+  expect(frame.length, "the live engine painted the photograph").toBeGreaterThan(20_000);
+
+  // The library renders tiles on this device as they scroll into view.
+  await page.locator("#film-stocks").scrollIntoViewIfNeeded();
+  await expect.poll(async () => Number(await page.locator(".sg-library-counter strong").textContent()), { timeout: 30_000 }).toBeGreaterThan(3);
+  await expect(page.locator("#film-stocks .sg-tile img").first()).toBeVisible();
+
+  expect(errors).toEqual([]);
+});
