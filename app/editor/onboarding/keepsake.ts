@@ -65,3 +65,22 @@ export function clearPhraseFromLocation(): void {
   url.hash = params.toString();
   window.history.replaceState(window.history.state, "", url);
 }
+
+const PENDING = "silvergrain:first-light:pending";
+
+/**
+ * Holds a linked phrase for this tab only, so a reload (such as the offline
+ * worker taking control on a first visit) cannot lose it after the URL is
+ * cleaned. Never sent anywhere; gone when the tab closes or the keepsake opens.
+ */
+export function rememberPhrase(phrase: string): void {
+  try { sessionStorage.setItem(PENDING, phrase); } catch { /* Storage can be disabled. */ }
+}
+
+export function pendingPhrase(): string | null {
+  try { return sessionStorage.getItem(PENDING); } catch { return null; }
+}
+
+export function forgetPhrase(): void {
+  try { sessionStorage.removeItem(PENDING); } catch { /* Storage can be disabled. */ }
+}

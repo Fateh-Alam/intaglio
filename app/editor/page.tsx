@@ -27,7 +27,7 @@ import { moveGradeNode } from "./render/compileGradeGraph";
 import { StudioPanel, type StudioTool } from "./studio/StudioPanel";
 import { StudioGuide } from "./studio/StudioGuide";
 import { FirstLight, type IntroExit } from "./onboarding/FirstLight";
-import { clearPhraseFromLocation, phraseFromLocation } from "./onboarding/keepsake";
+import { clearPhraseFromLocation, forgetPhrase, pendingPhrase, phraseFromLocation, rememberPhrase } from "./onboarding/keepsake";
 import { VideoExportModal } from "./components/VideoExportModal";
 
 const STUDIO_ENABLED = process.env.NEXT_PUBLIC_ETCH_TARGET === "desktop";
@@ -54,9 +54,10 @@ function EditorLayout() {
   const clearDevelopFocus = React.useCallback(() => setDevelopFocus(undefined), []);
   React.useEffect(() => {
     const openLinkedIntro = () => {
-      const phrase = phraseFromLocation();
+      const linked = phraseFromLocation();
+      if (linked !== null) { rememberPhrase(linked); clearPhraseFromLocation(); }
+      const phrase = linked ?? pendingPhrase();
       if (phrase === null) return false;
-      clearPhraseFromLocation();
       setIntroPhrase(phrase);
       setIntro(true);
       return true;
@@ -70,6 +71,7 @@ function EditorLayout() {
   const closeIntro = () => {
     setIntro(false);
     setIntroPhrase(null);
+    forgetPhrase();
     try { localStorage.setItem(INTRO_KEY, "1"); } catch { /* Storage can be disabled. */ }
   };
   const openStudio = (tool = studioTool) => {

@@ -11,7 +11,7 @@ import { SilvergrainMark } from "../../components/brand/SilvergrainMark";
 import { BRAND } from "../../lib/brand";
 import { buildChapters, type IntroChapter, type IntroDestination, type Pointer, type Readout } from "./chapters";
 import { GrainField, type Rect } from "./grainField";
-import { loadSeal, openSeal, type Keepsake } from "./keepsake";
+import { forgetPhrase, loadSeal, openSeal, type Keepsake } from "./keepsake";
 import "./firstLight.css";
 
 const PHOTO = "/demo.jpg";
@@ -352,6 +352,7 @@ export function FirstLight({ exit, studio, linkPhrase }: { exit: (choice: IntroE
     if (!seal) return false;
     const opened = await openSeal(seal, phrase);
     if (!opened) return false;
+    forgetPhrase();
     keepsakeRef.current = opened;
     setKeepsake(opened);
     setPhraseOpen(false);
