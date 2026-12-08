@@ -19,7 +19,7 @@ export function useShellCommands(studio?: { open: () => void; intro: () => void;
   return [
     ...(studio ? [
       { id: "open-studio", title: "Open Creative Studio", section: "Looks", run: studio.open },
-      { id: "studio-intro", title: "Etch Walkthrough", section: "Help", run: studio.intro },
+      { id: "studio-intro", title: "Silvergrain Walkthrough", section: "Help", run: studio.intro },
       { id: "studio-guide", title: "Creative Studio Tutorials", section: "Help", run: studio.guide },
     ] : []),
     { id: "view-crop", title: crop.draft ? "Apply Crop" : "Crop & Straighten", section: "Develop", shortcut: "R", keywords: ["horizon", "aspect", "frame"], run: () => { if (crop.draft) crop.apply(); else crop.open(); } },

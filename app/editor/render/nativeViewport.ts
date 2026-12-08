@@ -178,7 +178,7 @@ export function useNativeViewport(props: ViewportProps) {
 
     const reportFailure = (error: unknown) => {
       if (stopped || source.signal.aborted) return;
-      console.warn("Etch Metal viewport", error);
+      console.warn("Silvergrain Metal viewport", error);
       setLoaded({ url: imageUrl, raw: rawSource, dimensions: null });
       stopped = true;
       update.current = null;

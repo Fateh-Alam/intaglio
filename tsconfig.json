@@ -31,5 +31,6 @@
     "**/*.mts",
     "tests/**/*.ts"
   ],
-  "exclude": ["node_modules", ".next", ".open-next", "coverage"]
+  "exclude": ["node_modules", ".next", ".open-next", "coverage",
+    "scripts/brand-assets.ts"]
 }

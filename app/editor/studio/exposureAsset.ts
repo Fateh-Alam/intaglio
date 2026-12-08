@@ -39,7 +39,7 @@ export async function makeExposureAsset(file: File): Promise<{ asset: AssetRefer
     canvas.width = Math.max(1, Math.round(bitmap.width * scale));
     canvas.height = Math.max(1, Math.round(bitmap.height * scale));
     const context = canvas.getContext("2d");
-    if (!context) throw new Error("Etch could not prepare the second exposure.");
+    if (!context) throw new Error("Silvergrain could not prepare the second exposure.");
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("Could not encode the exposure.")), "image/png"));
   } finally {

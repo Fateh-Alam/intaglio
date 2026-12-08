@@ -25,9 +25,9 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-inter);
-  --font-serif: var(--font-inter); /* Fallback serif alias to Inter so existing classes don't break */
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-brand-sans);
+  --font-serif: var(--font-brand-serif);
+  --font-mono: var(--font-brand-mono);
 }
 
 * {
@@ -44,7 +44,7 @@ body {
   min-height: 100vh;
   background: var(--intaglio-charcoal);
   color: var(--intaglio-paper);
-  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+  font-family: var(--font-brand-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
   letter-spacing: 0;
 }
 
@@ -54,11 +54,11 @@ body {
 }
 
 .font-intaglio-serif {
-  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-brand-sans), -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 .font-intaglio-sans {
-  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: var(--font-brand-sans), -apple-system, BlinkMacSystemFont, sans-serif;
 }
 
 .intaglio-page {
@@ -144,7 +144,7 @@ body {
   background: rgba(255, 255, 255, 0.05);
   color: rgba(255, 255, 255, 0.9);
   padding: 0.25rem 0.75rem;
-  font-family: var(--font-inter), -apple-system, sans-serif;
+  font-family: var(--font-brand-sans), -apple-system, sans-serif;
   font-size: 12px;
   font-weight: 500;
   border-radius: 6px;
@@ -297,7 +297,7 @@ body {
   --ui-shadow-pop: 0 18px 50px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.07);
 }
 
-/* Etch for Mac uses warm accents around a neutral photo surround. */
+/* Silvergrain for Mac uses warm accents around a neutral photo surround. */
 html[data-etch-desktop] {
   --ui-chrome: #151311;
   --ui-panel: #1d1a17;
@@ -331,7 +331,7 @@ html[data-etch-desktop] .ui-glass {
 .ui-root {
   background: var(--ui-chrome);
   color: var(--ui-text);
-  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: var(--font-brand-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-feature-settings: "cv11", "ss01", "ss03";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -376,7 +376,7 @@ html[data-etch-desktop] .ui-glass {
 
 /* Landing-page headlines only. */
 .type-display {
-  font-family: var(--font-instrument), "Iowan Old Style", Georgia, serif;
+  font-family: var(--font-brand-serif), "Iowan Old Style", Georgia, serif;
   font-weight: 400;
   letter-spacing: -0.015em;
 }
@@ -391,4 +391,17 @@ html[data-etch-metal] .ui-root {
 html[data-etch-metal] .etch-photo-surface {
   background: transparent !important;
   transition: none;
+}
+
+/* Silvergrain brand. Silver halide, gelatin paper, graphite, selenium toner. */
+:root {
+  --brand-silver: #d6d8dc;
+  --brand-gelatin: #efe8dc;
+  --brand-graphite: #0b0b0c;
+  --brand-selenium: #c08a6b;
+}
+.brand-wordmark {
+  font-family: var(--font-brand-serif), "Iowan Old Style", Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.015em;
 }

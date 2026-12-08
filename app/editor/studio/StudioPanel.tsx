@@ -159,7 +159,7 @@ export function StudioPanel({ tool, setTool, openGuide }: {
       localStorage.setItem(STORAGE, JSON.stringify(next));
       setStocks(next);
       setStatus(`Saved ${name}.`);
-    } catch { setStatus("Etch could not save this stock to local storage."); }
+    } catch { setStatus("Silvergrain could not save this stock to local storage."); }
   };
 
   return (

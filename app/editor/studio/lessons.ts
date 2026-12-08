@@ -18,7 +18,7 @@ export const LESSONS: Record<StudioTool, {
       { title: "Choose a frame", steps: [
         "Open a photograph with recognizable still structures and a continuous surface that could move. Rain reflections, water in a glass, smoke, and mirrored glass are good places to start.",
         "Finish the crop before painting. Leave room between the moving area and high-contrast edges that must stay anchored, such as a person's shoes at the edge of a puddle.",
-        "In the top toolbar, select Studio, then Motion. Choose Paint motion. Etch creates a Ripple layer and its own brush mask in one edit.",
+        "In the top toolbar, select Studio, then Motion. Choose Paint motion. Silvergrain creates a Ripple layer and its own brush mask in one edit.",
       ] },
       { title: "Paint the motion", steps: [
         "In Masks, paint through the interior of the reflection. The colored overlay shows coverage. A blank mask leaves the picture still.",
@@ -34,7 +34,7 @@ export const LESSONS: Record<StudioTool, {
       ] },
       { title: "Export and check", steps: [
         "Choose Export MP4. Try 5 s, 720p, and 24 fps for a quick proof. A shorter duration moves through the same full cycle faster.",
-        "Include titles and watermark if they belong in the delivery. Keep the crop and aspect as previewed. On Mac, select a destination folder and Etch names the movie for you.",
+        "Include titles and watermark if they belong in the delivery. Keep the crop and aspect as previewed. On Mac, select a destination folder and Silvergrain names the movie for you.",
         "Open the saved MP4 and replay across the seam. Confirm the reflections move and the rest of the frame reads as still. Video compression can change small pixel values throughout the frame.",
         "Save an .etch project to keep the editable mask and effect. The MP4 is a finished movie. If Export MP4 is disabled, check that Ripple is enabled and the local H.264 encoder is available.",
       ] },
@@ -50,7 +50,7 @@ export const LESSONS: Record<StudioTool, {
       { title: "Choose complementary images", steps: [
         "Open your base photograph first. A clean portrait silhouette, a building against an even sky, or a simple landscape gives the second exposure a readable shape.",
         "Choose Studio → Exposure → Add second photo. The second file can be JPEG, PNG, or WebP. The base photo can be RAW.",
-        "Etch prepares an sRGB second image with a longest edge up to 4,096 pixels and embeds that prepared image inside the saved project.",
+        "Silvergrain prepares an sRGB second image with a longest edge up to 4,096 pixels and embeds that prepared image inside the saved project.",
       ] },
       { title: "Align the two exposures", steps: [
         "Set Opacity around 50 percent while aligning the images. Both layers should remain visible as you work.",
@@ -81,7 +81,7 @@ export const LESSONS: Record<StudioTool, {
       { title: "Pick a useful test frame", steps: [
         "Open a photo that contains deep shadow, midtone texture, and a visible highlight with a dark border. A lamp after dusk or backlit portrait makes all three easier to judge.",
         "Set basic exposure and white balance first. A custom response will be easier to compare once neutral tones look right.",
-        "Choose Studio → Film → Create a stock and give it a name. Etch starts with a moderate grain and halation amount so you can see the controls change the picture.",
+        "Choose Studio → Film → Create a stock and give it a name. Silvergrain starts with a moderate grain and halation amount so you can see the controls change the picture.",
       ] },
       { title: "Shape the grain response", steps: [
         "Use 100 percent zoom. Grain is anchored to the source image and can become hard to see in the fitted preview.",

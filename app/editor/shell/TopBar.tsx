@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { SilvergrainMark } from "../../components/brand/SilvergrainMark";
 import {
   IconArrowBackUp, IconArrowForwardUp, IconChartHistogram, IconChevronDown, IconCommand, IconDownload,
   IconLayoutSidebarLeftCollapse, IconLayoutSidebarLeftExpand,
@@ -12,14 +13,7 @@ import { MenuItem, Popover } from "../../ui/Popover";
 import { useShell } from "./useShell";
 
 export function BrandMark({ size = 22 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
-      <circle cx="12" cy="12" r="10.25" fill="none" stroke="currentColor" strokeOpacity="0.35" strokeWidth="1.5" />
-      <circle cx="12" cy="12" r="6.25" fill="none" stroke="currentColor" strokeOpacity="0.7" strokeWidth="1.5" />
-      <circle cx="12" cy="12" r="2.4" fill="currentColor" />
-      <path d="M12 1.75V22.25" stroke="currentColor" strokeOpacity="0.9" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
+  return <SilvergrainMark size={size} />;
 }
 
 function MenuAction({ label, shortcut, onSelect, children }: { label: string; shortcut?: string; onSelect?: () => void; children?: React.ReactNode }) {

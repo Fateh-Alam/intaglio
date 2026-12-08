@@ -287,7 +287,7 @@ export default function PresetCreatorModal({
             </div>
             <div>
               <h2 id="recipe-creator-title" className="text-[17px] font-semibold tracking-[-0.015em] text-[var(--ui-text)]">
-                Create Etch Look Recipe
+                Create Silvergrain Look Recipe
               </h2>
               <p className="mt-0.5 text-[12px] text-[var(--ui-accent-strong)]">
                 {step === 1
@@ -314,7 +314,7 @@ export default function PresetCreatorModal({
             <div className="flex items-start gap-2.5 rounded-[12px] bg-white/[0.03] p-3.5 ring-1 ring-inset ring-[var(--ui-line)]">
               <IconInfoCircle size={16} stroke={1.8} className="mt-0.5 shrink-0 text-[var(--ui-accent-strong)]" />
               <p className="text-[12.5px] leading-relaxed text-[var(--ui-text-2)]">
-                A <strong className="font-semibold text-[var(--ui-text)]">.{FORMAT.recipeExtension}</strong> file is an Etch Look Recipe that stores your chosen settings to reuse on other photos. Save a <strong className="font-semibold text-[var(--ui-text)]">.{FORMAT.archiveExtension}</strong> project to preserve the full session.
+                A <strong className="font-semibold text-[var(--ui-text)]">.{FORMAT.recipeExtension}</strong> file is an Silvergrain Look Recipe that stores your chosen settings to reuse on other photos. Save a <strong className="font-semibold text-[var(--ui-text)]">.{FORMAT.archiveExtension}</strong> project to preserve the full session.
               </p>
             </div>
 
@@ -480,7 +480,7 @@ export default function PresetCreatorModal({
                 <code className="rounded bg-white/10 px-1.5 py-0.5 text-[11px] text-[var(--ui-text)]">
                   .{FORMAT.recipeExtension}
                 </code>{" "}
-                file. Drag it onto Etch or choose Load .{FORMAT.recipeExtension} in the File menu to apply it to any photo.
+                file. Drag it onto Silvergrain or choose Load .{FORMAT.recipeExtension} in the File menu to apply it to any photo.
               </p>
             </div>
 

@@ -8,6 +8,12 @@ import { ColophonFooterMark } from "../components/ColophonNote";
 
 const entries = [
   {
+    date: "2026-12-08",
+    title: "Meet Silvergrain",
+    icon: IconCamera,
+    body: `Etch is now Silvergrain, named for the silver grains that hold a photograph on film. A new first-run introduction runs on the real render engine, every control was swept through it for correctness, and Contrast, Whites and Vignette respond more predictably at their extremes. Your .${FORMAT.archiveExtension} projects and .${FORMAT.recipeExtension} recipes open exactly as before.`,
+  },
+  {
     date: "2026-11-24",
     title: "Meet Etch",
     icon: IconCamera,
@@ -70,7 +76,7 @@ export default function Changelog() {
               Notes from the darkroom.
             </h1>
             <p className="mt-5 text-[16px] leading-[1.65] text-white/55">
-              A concise record of changes that affect how Etch feels, reads, and preserves work. Everything stays local-first.
+              A concise record of changes that affect how Silvergrain feels, reads, and preserves work. Everything stays local-first.
             </p>
           </div>
 

@@ -20,7 +20,7 @@ test("manifest exposes current portable project handler and install icons", asyn
   const response = await request.get("/manifest.webmanifest");
   expect(response.ok()).toBeTruthy();
   const manifest = await response.json();
-  expect(manifest.name).toContain("Etch");
+  expect(manifest.name).toContain("Silvergrain");
   expect(manifest.file_handlers[0].accept["application/x-etch-project"]).toEqual([".etch"]);
   expect(manifest.file_handlers[0].accept["application/x-intaglio-archive"]).toEqual([".intaglio"]);
   expect(manifest.icons.some((icon: { sizes: string }) => icon.sizes === "192x192")).toBe(true);

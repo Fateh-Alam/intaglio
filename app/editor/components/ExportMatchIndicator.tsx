@@ -23,7 +23,7 @@ export function ExportMatchIndicator() {
   return (
     <div className="flex items-center gap-2 rounded-[10px] bg-[var(--ui-success)]/10 px-3 py-2 text-[12px] text-[var(--ui-success)] ring-1 ring-inset ring-[var(--ui-success)]/20">
       <IconCheck size={15} stroke={2} className="shrink-0" />
-      <span>Etch will export image exactly as edited.</span>
+      <span>Silvergrain will export image exactly as edited.</span>
     </div>
   );
 }

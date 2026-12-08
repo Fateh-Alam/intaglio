@@ -21,14 +21,17 @@ import { EditorModals } from "./shell/EditorModals";
 import { useNativeViewportBenchmark } from "./render/nativeViewportBenchmark";
 import { isDesktopApp } from "../lib/platform";
 import { FloatingHistogram } from "./develop/FloatingHistogram";
+import type { DevelopSectionFocus } from "./develop/DevelopPanel";
 import { createDefaultGradeGraph } from "../lib/gradeGraph";
 import { moveGradeNode } from "./render/compileGradeGraph";
 import { StudioPanel, type StudioTool } from "./studio/StudioPanel";
-import { StudioIntro, StudioGuide } from "./studio/StudioIntro";
+import { StudioGuide } from "./studio/StudioGuide";
+import { FirstLight, type IntroExit } from "./onboarding/FirstLight";
+import { clearPhraseFromLocation, phraseFromLocation } from "./onboarding/keepsake";
 import { VideoExportModal } from "./components/VideoExportModal";
 
 const STUDIO_ENABLED = process.env.NEXT_PUBLIC_ETCH_TARGET === "desktop";
-const INTRO_KEY = "etch:seen-studio-intro:1";
+const INTRO_KEY = "silvergrain:first-light:1";
 
 
 function EditorLayout() {
@@ -46,12 +49,27 @@ function EditorLayout() {
   const [studioTool, setStudioTool] = React.useState<StudioTool>("motion");
   const [guide, setGuide] = React.useState<StudioTool | null>(null);
   const [intro, setIntro] = React.useState(false);
+  const [introPhrase, setIntroPhrase] = React.useState<string | null>(null);
+  const [developFocus, setDevelopFocus] = React.useState<DevelopSectionFocus>();
+  const clearDevelopFocus = React.useCallback(() => setDevelopFocus(undefined), []);
   React.useEffect(() => {
-    if (!STUDIO_ENABLED || window.location.search) return;
-    try { if (!localStorage.getItem(INTRO_KEY)) setIntro(true); } catch { setIntro(true); }
+    const openLinkedIntro = () => {
+      const phrase = phraseFromLocation();
+      if (phrase === null) return false;
+      clearPhraseFromLocation();
+      setIntroPhrase(phrase);
+      setIntro(true);
+      return true;
+    };
+    if (!openLinkedIntro() && !window.location.search) {
+      try { if (!localStorage.getItem(INTRO_KEY)) setIntro(true); } catch { setIntro(true); }
+    }
+    window.addEventListener("hashchange", openLinkedIntro);
+    return () => window.removeEventListener("hashchange", openLinkedIntro);
   }, []);
   const closeIntro = () => {
     setIntro(false);
+    setIntroPhrase(null);
     try { localStorage.setItem(INTRO_KEY, "1"); } catch { /* Storage can be disabled. */ }
   };
   const openStudio = (tool = studioTool) => {
@@ -104,25 +122,28 @@ function EditorLayout() {
 
   return (
     <>
-      {intro && <StudioIntro close={closeIntro} start={(chapter, tool) => {
+      {intro && <FirstLight studio={STUDIO_ENABLED} linkPhrase={introPhrase} exit={(choice: IntroExit) => {
         closeIntro();
-        if (!imageSrc) {
-          if (chapter === "create" && tool === "motion") {
-            setSettings(DEFAULT_SETTINGS);
-            setImageSrc("/studio/stillwater.jpg");
-            setImageName("Stillwater Lift Bridge");
-            setImageInfo({ width: 1600, height: 1200, fileType: "image/jpeg" });
-            setAssetMetadata(DEFAULT_ASSET_METADATA);
-          } else openSample();
-        }
+        if (choice.kind === "close") return;
+        if (choice.kind === "open") { openImagePicker(); return; }
+        if (!imageSrc) openSample();
         shell.setPanelsHidden(false);
-        if (chapter === "create") {
-          setStudioTool(tool);
-          shell.setLeftTab("studio");
-          shell.setLeftOpen(true);
-        } else {
-          shell.setRightMode(chapter === "grade" ? "grade" : chapter === "masks" ? "masks" : "develop");
-          if (chapter === "deliver") setIsExportModalOpen(true);
+        switch (choice.destination) {
+          case "studio": shell.setLeftTab("studio"); shell.setLeftOpen(true); break;
+          case "looks": shell.setLeftTab("looks"); shell.setLeftOpen(true); break;
+          case "effects": shell.setLeftTab("effects"); shell.setLeftOpen(true); break;
+          case "masks": shell.setRightMode("masks"); break;
+          case "grade": shell.setRightMode("grade"); break;
+          case "export": setIsExportModalOpen(true); break;
+          case "develop":
+          case "color":
+          case "optics":
+          case "geometry":
+            setDevelopFocus(({ develop: "basic", color: "mixer", optics: "effects", geometry: "geometry" } as const)[choice.destination]);
+            shell.setLeftOpen(false);
+            shell.setRightMode("develop");
+            break;
+          default: shell.setRightMode("develop");
         }
       }} />}
       {guide && <StudioGuide tool={guide} setTool={setGuide} close={() => setGuide(null)} />}
@@ -143,7 +164,7 @@ function EditorLayout() {
           onOpenArchive={openProjectPicker}
           onDropFile={openDroppedFile}
           onTrySample={openSample}
-          onOpenStudio={STUDIO_ENABLED ? () => setIntro(true) : undefined}
+          onOpenStudio={() => setIntro(true)}
         />
       </main>
       ) : (
@@ -186,7 +207,7 @@ function EditorLayout() {
             className={`shrink-0 border-t border-[var(--ui-line)] bg-[var(--ui-panel)] md:h-auto md:w-[328px] md:border-l md:border-t-0 ${browsingEffects ? "max-md:invisible max-md:h-[51dvh]" : "max-md:h-[46dvh]"}`}
             aria-label="Edit controls"
           >
-            <RightPanel />
+            <RightPanel focusSection={developFocus} onSectionFocused={clearDevelopFocus} />
           </aside>
         )}
       </div>

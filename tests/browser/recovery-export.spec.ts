@@ -29,7 +29,12 @@ test("an edited original survives a full browser process restart and exports aga
   test.setTimeout(100_000);
   const dir = await mkdtemp(path.join(os.tmpdir(), "etch-recovery-"));
   const engine = browserName === "webkit" ? webkit : chromium;
-  const start = () => engine.launchPersistentContext(dir, { baseURL, viewport: { width: 1300, height: 850 } });
+  const start = async () => {
+    const persistent = await engine.launchPersistentContext(dir, { baseURL, viewport: { width: 1300, height: 850 } });
+    // This profile is new to the editor; it is testing recovery, not the first-run introduction.
+    await persistent.addInitScript(() => localStorage.setItem("silvergrain:first-light:1", "1"));
+    return persistent;
+  };
   let context = await start();
   try {
     const first = await context.newPage();

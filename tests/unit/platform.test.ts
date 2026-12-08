@@ -35,8 +35,8 @@ describe("platform bridge in the desktop app", () => {
     await showError("Export failed.");
     expect(await askConfirm("Reload now?", { confirmLabel: "Reload" })).toBe(true);
     expect(invoke.mock.calls).toEqual([
-      ["show_message", { title: "Etch", message: "Export failed.", kind: "error" }, undefined],
-      ["ask_confirm", { title: "Etch", message: "Reload now?", confirmLabel: "Reload" }, undefined],
+      ["show_message", { title: "Silvergrain", message: "Export failed.", kind: "error" }, undefined],
+      ["ask_confirm", { title: "Silvergrain", message: "Reload now?", confirmLabel: "Reload" }, undefined],
     ]);
   });
 });

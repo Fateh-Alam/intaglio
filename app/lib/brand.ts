@@ -1,11 +1,12 @@
 export const BRAND = {
-  name: "Etch",
-  productName: "Etch",
-  descriptor: "A precision-machined digital darkroom.",
+  name: "Silvergrain",
+  productName: "Silvergrain",
+  descriptor: "The precision darkroom.",
+  tagline: "Light, held in silver.",
   shortDescription:
     "A fast, private digital darkroom in your browser. Non-destructive editing, masks, a true 1:1 loupe, node grading, and portable projects.",
   domain: "https://etch.fatehalam.com",
-  author: "Etch",
+  author: "Silvergrain",
 } as const;
 
 export const FORMAT = {
@@ -14,7 +15,7 @@ export const FORMAT = {
   archiveExtension: "etch",
   legacyArchiveExtensions: ["intaglio"] as readonly string[],
   recipeName: "Look Recipe",
-  archiveName: "Etch Project",
+  archiveName: "Silvergrain Project",
   appId: "etch-darkroom",
   legacyAppIds: ["intaglio-darkroom"] as readonly string[],
   version: "2.0.0",

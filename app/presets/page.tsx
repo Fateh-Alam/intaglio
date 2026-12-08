@@ -40,7 +40,7 @@ const PresetCard: React.FC<PresetCardProps> = ({
   onToggleFavorite,
   isFavorite,
 }) => {
-  const isEtchSignature = preset.tags.includes("Etch Signatures");
+  const isEtchSignature = preset.tags.includes("Silvergrain Signatures");
 
   return (
     <article
@@ -83,7 +83,7 @@ const PresetCard: React.FC<PresetCardProps> = ({
           <span
             key={tag}
             className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-              tag === "Etch Signatures"
+              tag === "Silvergrain Signatures"
                 ? "bg-[var(--ui-accent-soft)] text-[var(--ui-accent-strong)]"
                 : "bg-white/[0.05] text-white/55"
             }`}
@@ -128,7 +128,7 @@ const readPresetFile = async (file: File): Promise<IntaglioRecipe> => {
   return {
     id: manifest.document.id,
     name: manifest.document.title,
-    description: "Imported portable Etch Look Recipe.",
+    description: "Imported portable Silvergrain Look Recipe.",
     tags: ["Imported"],
     settings: { raw: Object.fromEntries(Object.entries(manifest.document.editorSettingsSnapshot)) },
     intensityDefault: 1,
@@ -271,7 +271,7 @@ export default function PresetsPage() {
         <div className="relative mx-auto max-w-[1200px] px-4 pb-24 pt-16 sm:px-6 lg:pt-20">
           <div className="max-w-[660px]">
             <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-[#7aafff]">
-              Etch Collections
+              Silvergrain Collections
             </p>
             <h1 className="type-display mt-4 text-[48px] leading-[1.02] text-white sm:text-[64px]">
               Look recipes.
@@ -362,7 +362,7 @@ export default function PresetsPage() {
               <div className="rounded-[20px] bg-white/[0.025] p-12 text-center ring-1 ring-inset ring-white/[0.06]">
                 <p className="text-[14px] font-medium text-white/80">No recipes found</p>
                 <p className="mx-auto mt-2 max-w-md text-[13px] leading-relaxed text-white/45">
-                  Clear the search or switch tags to browse the full Etch Look Recipe library.
+                  Clear the search or switch tags to browse the full Silvergrain Look Recipe library.
                 </p>
               </div>
             )}

@@ -12,7 +12,7 @@ export default function SerwistUpdatePrompt() {
     let acceptingUpdate = false;
     const onWaiting = (event: { isUpdate?: boolean }) => {
       if (!event.isUpdate) return;
-      void askConfirm("A complete Etch update is ready. Reload now?", { confirmLabel: "Reload" }).then((accepted) => {
+      void askConfirm("A complete Silvergrain update is ready. Reload now?", { confirmLabel: "Reload" }).then((accepted) => {
         acceptingUpdate = accepted;
         if (accepted) serwist.messageSkipWaiting();
       });

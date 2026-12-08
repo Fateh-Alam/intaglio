@@ -90,7 +90,7 @@ test("title cards export exactly where they preview, move by dragging, and survi
 
   await page.goto("/editor");
   const open = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: /^Open Etch \.etch/ }).click();
+  await page.getByRole("button", { name: /^Open Silvergrain \.etch/ }).click();
   await (await open).setFiles({ name: "titles.etch", mimeType: "application/zip", buffer: archive });
   await expect(page.getByRole("slider", { name: "Exposure", exact: true })).toBeVisible();
   await page.getByRole("radio", { name: /Text/ }).click();

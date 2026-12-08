@@ -19,6 +19,11 @@ import { DetailSection, EffectsSection, FilmResponseSection, GeometrySection } f
 const SECTIONS = ["look", "basic", "curve", "mixer", "grading", "detail", "geometry", "effects", "film"] as const;
 type SectionId = (typeof SECTIONS)[number];
 type StoredSectionId = SectionId | "creative";
+export type DevelopSectionFocus = "basic" | "mixer" | "geometry" | "effects";
+export interface DevelopFocusProps {
+  focusSection?: DevelopSectionFocus;
+  onSectionFocused?: () => void;
+}
 
 const OPEN_KEY = "intaglio.develop.open";
 const DEFAULT_OPEN: SectionId[] = ["look", "basic"];
@@ -27,7 +32,7 @@ const DEFAULT_OPEN: SectionId[] = ["look", "basic"];
  * The Develop sections in Lightroom's order. Used for the whole photo and,
  * inside the Masks panel, for the selected local adjustment.
  */
-export function DevelopSections() {
+export function DevelopSections({ focusSection, onSectionFocused }: DevelopFocusProps = {}) {
   const shell = useShell();
   const dev = useDevelop();
   const [open, setOpen] = useState<Set<SectionId>>(() => new Set(
@@ -35,6 +40,18 @@ export function DevelopSections() {
       Array.isArray(value) && value.every((id) => id === "creative" || (SECTIONS as readonly unknown[]).includes(id)))
       .filter((id): id is SectionId => id !== "creative"),
   ));
+  const sectionTarget = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!focusSection) return;
+    setOpen(current => current.has(focusSection) ? current : new Set([...current, focusSection]));
+    const frame = requestAnimationFrame(() => {
+      const header = sectionTarget.current?.querySelector<HTMLButtonElement>("button[aria-expanded]");
+      header?.focus({ preventScroll: true });
+      header?.scrollIntoView({ block: "start" });
+      onSectionFocused?.();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusSection, onSectionFocused]);
 
   const toggle = (id: SectionId) => (solo: boolean) => {
     setOpen((current) => {
@@ -60,20 +77,20 @@ export function DevelopSections() {
           </Button>
         </div>
       )}
-      <BasicSection {...props("basic")} />
+      <div ref={focusSection === "basic" ? sectionTarget : undefined}><BasicSection {...props("basic")} /></div>
       <ToneCurveSection {...props("curve")} />
-      <ColorMixerSection {...props("mixer")} />
+      <div ref={focusSection === "mixer" ? sectionTarget : undefined}><ColorMixerSection {...props("mixer")} /></div>
       <ColorGradingSection {...props("grading")} />
       {!dev.local && <DetailSection {...props("detail")} />}
-      {!dev.local && <GeometrySection {...props("geometry")} />}
-      {!dev.local && <EffectsSection {...props("effects")} />}
+      {!dev.local && <div ref={focusSection === "geometry" ? sectionTarget : undefined}><GeometrySection {...props("geometry")} /></div>}
+      {!dev.local && <div ref={focusSection === "effects" ? sectionTarget : undefined}><EffectsSection {...props("effects")} /></div>}
       <FilmResponseSection {...props("film")} />
     </>
   );
 }
 
 /** The right-hand Develop panel for the whole photo. */
-export function DevelopPanel() {
+export function DevelopPanel(focus: DevelopFocusProps = {}) {
   const { histogram, sourceCameraMetadata, imageInfo } = useEditorState();
   const shell = useShell();
   const showDockedHistogram = shell.histogramVisible && !shell.histogramDetached;
@@ -91,7 +108,7 @@ export function DevelopPanel() {
         />
       )}
       <div className={`ui-scroll min-h-0 flex-1 overflow-y-auto ${showDockedHistogram ? "border-t border-[var(--ui-line)]" : ""}`}>
-        <DevelopSections />
+        <DevelopSections {...focus} />
         <p className="px-4 py-5 text-center text-[11px] leading-relaxed text-[var(--ui-text-3)]">
           Double-click any slider to reset it. Hold <kbd className="font-sans">⌥</kbd> while dragging for fine control. <kbd className="font-sans">⌥</kbd>-click a section to open only that one.
         </p>

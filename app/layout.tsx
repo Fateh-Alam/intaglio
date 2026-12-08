@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import { SerwistProvider } from "@serwist/turbopack/react";
 import {
-  Geist,
-  Geist_Mono,
   Bebas_Neue,
-  Inter,
+  Geist_Mono,
+  IBM_Plex_Mono,
   Instrument_Serif,
+  Inter,
+  Newsreader,
   Playfair_Display,
 } from "next/font/google";
 import { BRAND } from "./lib/brand";
@@ -14,13 +16,24 @@ import MobileFileSave from "./components/MobileFileSave";
 import SerwistUpdatePrompt from "./components/SerwistUpdatePrompt";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+// Silvergrain brand type: Newsreader for display, Schibsted Grotesk for
+// interface text, IBM Plex Mono for numbers and readouts.
+const brandSerif = Newsreader({
+  weight: ["300", "400", "500"],
+  style: ["normal", "italic"],
+  variable: "--font-brand-serif",
   subsets: ["latin"],
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const brandSans = localFont({
+  src: "./fonts/SchibstedGrotesk.woff2",
+  weight: "400 900",
+  variable: "--font-brand-sans",
+});
+
+const brandMono = IBM_Plex_Mono({
+  weight: ["400", "500"],
+  variable: "--font-brand-mono",
   subsets: ["latin"],
 });
 
@@ -31,16 +44,22 @@ const bebasNeue = Bebas_Neue({
   subsets: ["latin"],
 });
 
-const inter = Inter({
-  variable: "--font-inter",
+// Caption typefaces offered for titles on photos (saved title documents
+// reference them by name). They are not part of the Silvergrain brand.
+const captionSerif = Instrument_Serif({
+  weight: "400",
+  style: ["normal", "italic"],
+  variable: "--font-caption-serif",
   subsets: ["latin"],
 });
 
-// Display serif for landing-page headlines only.
-const instrumentSerif = Instrument_Serif({
-  weight: "400",
-  style: ["normal", "italic"],
-  variable: "--font-instrument",
+const captionMono = Geist_Mono({
+  variable: "--font-caption-mono",
+  subsets: ["latin"],
+});
+
+const inter = Inter({
+  variable: "--font-inter",
   subsets: ["latin"],
 });
 
@@ -53,7 +72,7 @@ const playfairDisplay = Playfair_Display({
 
 export const metadata: Metadata = {
   metadataBase: new URL(BRAND.domain),
-  title: "Etch — A Precision-Machined Digital Darkroom",
+  title: "Silvergrain — The Precision Darkroom",
   description: BRAND.shortDescription,
   keywords: [
     "digital darkroom",
@@ -70,7 +89,7 @@ export const metadata: Metadata = {
   creator: BRAND.author,
   publisher: BRAND.author,
   openGraph: {
-    title: "Etch — A Precision-Machined Digital Darkroom",
+    title: "Silvergrain — The Precision Darkroom",
     description: BRAND.shortDescription,
     url: BRAND.domain,
     siteName: BRAND.name,
@@ -81,13 +100,13 @@ export const metadata: Metadata = {
         width: 1200,
         height: 630,
         type: "image/png",
-        alt: "Etch — A Precision-Machined Digital Darkroom",
+        alt: "Silvergrain — The Precision Darkroom",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Etch — A Precision-Machined Digital Darkroom",
+    title: "Silvergrain — The Precision Darkroom",
     description: BRAND.shortDescription,
     images: ["/og-image.png"],
   },
@@ -96,7 +115,7 @@ export const metadata: Metadata = {
     follow: true,
   },
   other: {
-    colophon: "Edition of one · /humans.txt",
+    colophon: "/humans.txt",
   },
 };
 
@@ -111,10 +130,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={instrumentSerif.variable}
+    <html lang="en" className={`${brandSerif.variable} ${brandSans.variable} ${brandMono.variable}`}
       data-etch-desktop={process.env.NEXT_PUBLIC_ETCH_TARGET === "desktop" ? "" : undefined}>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} ${bebasNeue.variable} ${inter.variable} ${playfairDisplay.variable} antialiased`}
+        className={`${bebasNeue.variable} ${inter.variable} ${playfairDisplay.variable} ${captionSerif.variable} ${captionMono.variable} antialiased`}
       >
         <SerwistProvider
           swUrl="/etch-sw.js"

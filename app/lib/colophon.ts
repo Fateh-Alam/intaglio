@@ -1,27 +1,16 @@
+import { BRAND } from "./brand";
+
 export const COLOPHON_EVENT = "etch:colophon";
-export const COLOPHON_PASSPHRASE = "vincibles";
 
 export const COLOPHON = {
-  eyebrow: "Colophon · Edition of One",
-  heading: "Built for one person.",
-  paragraphs: [
-    "Look past the sliders, the film stocks, the loupe, and the fine print. This entire website — start to finish — was really built for an audience of one.",
-    "No name in the margins, and none in the source. If you’re reading this, Twin, you already know it’s yours.",
-  ],
-  closing: "For my best friend.",
-  signature: "— Vincibles",
-  stamp: "Proof 01 / 02 · Unsigned",
+  heading: BRAND.name,
+  description: BRAND.shortDescription,
+  typography: "Newsreader, Schibsted Grotesk and IBM Plex Mono",
 } as const;
 
-const COLOPHON_TRIGGERS = new Set([
-  "vincibles",
-  "vincible",
-  "twin",
-]);
-
 export function isColophonQuery(raw: string): boolean {
-  const normalized = raw.trim().toLowerCase().replace(/^["']|["']$/g, "");
-  return COLOPHON_TRIGGERS.has(normalized);
+  const query = raw.trim().toLowerCase();
+  return query === "colophon" || query === `about ${BRAND.name.toLowerCase()}`;
 }
 
 export function openColophon(): void {

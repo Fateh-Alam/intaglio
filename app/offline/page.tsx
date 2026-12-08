@@ -9,7 +9,7 @@ export default function OfflinePage(): React.ReactElement {
           <BrandMark size={24} />
         </div>
         <p className="mt-5 text-[11.5px] font-medium uppercase tracking-[0.14em] text-[#7aafff]">
-          Etch is offline
+          Silvergrain is offline
         </p>
         <h1 className="type-display mt-3 text-[42px] leading-[1.04] text-white">
           The darkroom remains local.

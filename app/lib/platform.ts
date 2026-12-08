@@ -65,7 +65,7 @@ export async function saveVideoFile(blob: Blob, filename: string): Promise<strin
 }
 
 /** Tells the user something went wrong. A native alert sheet on desktop. */
-export async function showError(message: string, title = "Etch"): Promise<void> {
+export async function showError(message: string, title = "Silvergrain"): Promise<void> {
   if (isDesktopApp()) {
     await invokeDesktop<void>("show_message", { title, message, kind: "error" });
     return;
@@ -76,7 +76,7 @@ export async function showError(message: string, title = "Etch"): Promise<void> 
 /** Asks the user to confirm an action. A native sheet on desktop. */
 export async function askConfirm(message: string, options: { title?: string; confirmLabel?: string } = {}): Promise<boolean> {
   if (isDesktopApp()) {
-    return invokeDesktop<boolean>("ask_confirm", { title: options.title ?? "Etch", message, confirmLabel: options.confirmLabel ?? "OK" });
+    return invokeDesktop<boolean>("ask_confirm", { title: options.title ?? "Silvergrain", message, confirmLabel: options.confirmLabel ?? "OK" });
   }
   return window.confirm(message);
 }
@@ -100,7 +100,7 @@ async function takeOpenedFiles(): Promise<File[]> {
 }
 
 /**
- * Desktop only: calls `handler` with files macOS opened with Etch (Finder
+ * Desktop only: calls `handler` with files macOS opened with Silvergrain (Finder
  * double-click, Open With, Dock drop), including any that arrived before the
  * editor loaded.
  */

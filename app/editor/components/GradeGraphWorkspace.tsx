@@ -129,7 +129,7 @@ export function GradeGraphWorkspace({
           minZoom={0.2}
           maxZoom={2}
           colorMode="dark"
-          aria-label="Etch node graph"
+          aria-label="Silvergrain node graph"
         >
           <Background color="#ffffff" gap={28} size={0.5} />
           <MiniMap pannable zoomable nodeColor="#5b9bff" />

@@ -4,7 +4,7 @@ import React from "react";
 import { ProGradingPanel } from "../components/ProGradingPanel";
 import { TitlesPanel } from "../text/TitlesPanel";
 import { IconAdjustmentsHorizontal, IconBrush, IconTimeline, IconTypography, IconX } from "@tabler/icons-react";
-import { DevelopPanel } from "../develop/DevelopPanel";
+import { DevelopPanel, type DevelopFocusProps } from "../develop/DevelopPanel";
 import { MasksPanel } from "../masks/MasksPanel";
 import { Segmented, IconButton } from "../../ui/Controls";
 import { useShell, type LeftTab, type RightMode } from "./useShell";
@@ -59,7 +59,7 @@ const RIGHT_MODES: ReadonlyArray<{ id: RightMode; label: React.ReactNode; hint: 
 ];
 
 /** Tool tabs, then that tool's controls. Grade is an opt-in mode beside Edit, Masks and Text. */
-export function RightPanel() {
+export function RightPanel(focus: DevelopFocusProps = {}) {
   const shell = useShell();
   const changeMode = useSwitchRightMode();
   const crop = useCrop();
@@ -70,7 +70,7 @@ export function RightPanel() {
         <Segmented appearance="tabs" label="Editor tools" className="w-full" value={shell.rightMode} onChange={changeMode} options={RIGHT_MODES} />
       </div>
       <div className="min-h-0 flex-1">
-        {shell.rightMode === "develop" && <DevelopPanel />}
+        {shell.rightMode === "develop" && <DevelopPanel {...focus} />}
         {shell.rightMode === "masks" && <MasksPanel />}
         {shell.rightMode === "text" && <TitlesPanel />}
         {shell.rightMode === "grade" && <ProGradingPanel />}

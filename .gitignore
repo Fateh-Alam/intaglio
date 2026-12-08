@@ -61,3 +61,6 @@ next-env.d.ts
 
 /public/etch-sw.js
 /public/etch-sw.js.map
+
+# Plaintext for a sealed keepsake never leaves this machine; only the sealed file ships.
+/.keepsake/

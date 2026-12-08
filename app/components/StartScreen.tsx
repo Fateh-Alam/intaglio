@@ -72,10 +72,10 @@ export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, o
       <header className="relative z-10 flex h-14 items-center justify-between px-5">
         <Link href="/" className="ui-focus flex items-center gap-2.5 rounded-[8px] px-1 text-[var(--ui-text)]">
           <BrandMark size={20} />
-          <span className="text-[13px] font-semibold tracking-[-0.01em]">Etch</span>
+          <span className="text-[13px] font-semibold tracking-[-0.01em]">Silvergrain</span>
         </Link>
         <div className="flex items-center gap-2">
-          {onOpenStudio && <button type="button" onClick={onOpenStudio} className="ui-focus rounded-md border border-[var(--ui-line-strong)] px-3 py-1.5 text-[13px] text-[var(--ui-text)] hover:bg-white/10">Etch walkthrough</button>}
+          {onOpenStudio && <button type="button" onClick={onOpenStudio} className="ui-focus rounded-md border border-[var(--ui-line-strong)] px-3 py-1.5 text-[13px] text-[var(--ui-text)] hover:bg-white/10">Take the tour</button>}
           <Link href="/changelog" className="ui-focus rounded-[8px] px-2.5 py-1.5 text-[12px] text-[var(--ui-text-3)] transition-colors hover:text-[var(--ui-text)]">
           What’s new
           </Link>
@@ -131,7 +131,7 @@ export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, o
               </button>
               <button
                 type="button"
-                aria-label="Open Etch .etch project"
+                aria-label="Open Silvergrain .etch project"
                 onClick={onOpenArchive}
                 className="ui-focus group flex items-center gap-3 rounded-[14px] bg-white/[0.025] p-2.5 text-left ring-1 ring-inset ring-white/[0.05] transition-colors hover:bg-white/[0.05]"
               >

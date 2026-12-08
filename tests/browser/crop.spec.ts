@@ -155,7 +155,7 @@ test("crop and straighten remain identical on save, reopen and export with a bru
 
   await page.reload();
   const open = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: /^Open Etch \.etch/ }).click();
+  await page.getByRole("button", { name: /^Open Silvergrain \.etch/ }).click();
   await (await open).setFiles({ name: "crop-fixture.etch", mimeType: "application/zip", buffer: archive });
   await expect(cropTool).toBeVisible();
   await expect.poll(async () => {

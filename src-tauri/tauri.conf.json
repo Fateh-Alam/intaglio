@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Etch",
+        "title": "Silvergrain",
         "url": "editor/",
         "width": 1440,
         "height": 900,
@@ -52,8 +52,8 @@
         "ext": [
           "etch"
         ],
-        "name": "Etch Project",
-        "description": "Etch project",
+        "name": "Silvergrain Project",
+        "description": "Silvergrain project",
         "role": "Editor",
         "rank": "Owner",
         "mimeType": "application/x-etch-project",
@@ -69,8 +69,8 @@
         "ext": [
           "etchlook"
         ],
-        "name": "Etch Look",
-        "description": "Etch look recipe",
+        "name": "Silvergrain Look",
+        "description": "Silvergrain look recipe",
         "role": "Editor",
         "rank": "Owner",
         "mimeType": "application/x-etch-recipe",

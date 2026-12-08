@@ -676,7 +676,7 @@ function useEditorStateController() {
   };
 
   const handleFontUpload = async (file: File) => {
-    if (!/\.(woff2|ttf|otf)$/i.test(file.name)) throw new Error("Etch embeds .woff2, .ttf, or .otf fonts only.");
+    if (!/\.(woff2|ttf|otf)$/i.test(file.name)) throw new Error("Silvergrain embeds .woff2, .ttf, or .otf fonts only.");
     const sha256 = await sha256Hex(file);
     const extension = file.name.split(".").pop()?.toLowerCase() ?? "woff2";
     const family = `Intaglio-${sha256.slice(0, 12)}`;
@@ -766,7 +766,7 @@ function useEditorStateController() {
     [settings]
   );
 
-  // Apply a portable Etch V2 recipe (.etchlook or legacy .int) to the open photo. Generic JSON is unsupported.
+  // Apply a portable Silvergrain V2 recipe (.etchlook or legacy .int) to the open photo. Generic JSON is unsupported.
   const applyRecipeFile = useCallback(async (file: File) => {
     try {
       if (!isRecipeFilename(file.name)) throw new Error(`Only portable .${FORMAT.recipeExtension} or legacy .int V2 recipes are supported.`);
@@ -787,7 +787,7 @@ function useEditorStateController() {
       for (const [id, blob] of runtime.fontFiles) runtimeAssetsRef.current.fontFiles.set(id, blob);
       addToHistory(mergedSettings, `Load Recipe: ${manifest.document.title}`);
     } catch (error) {
-      console.error("Failed to load Etch recipe:", error);
+      console.error("Failed to load Silvergrain recipe:", error);
       void showError(error instanceof Error ? error.message : `Invalid or unsupported .${FORMAT.recipeExtension} recipe.`);
     }
   }, [settings, addToHistory, hydratePortableAssets]);
@@ -958,8 +958,8 @@ function useEditorStateController() {
       const archive = await createIntaglioContainer("recipe", document, runtimeAssetsRef.current);
       await triggerContainerDownload(archive, `${toFileStem(recipe.name || "recipe")}.${FORMAT.recipeExtension}`);
     } catch (error) {
-      console.error("Failed to save Etch recipe:", error);
-      void showError(error instanceof Error ? error.message : "Could not create a portable Etch recipe.");
+      console.error("Failed to save Silvergrain recipe:", error);
+      void showError(error instanceof Error ? error.message : "Could not create a portable Silvergrain recipe.");
     }
   }, [activeExportRecipeId, assetMetadata, documentAssets, exportFormat, exportQuality, exportScale, gradeGraph, rawDevelop, settings.lutStrength, settings.lutTexture, textOverlay, watermark]);
 
@@ -1072,7 +1072,7 @@ function useEditorStateController() {
     setDiffVirtualCopyId(null);
     setHistoryState(restoredHistory.length > 0
       ? { entries: restoredHistory, index: Math.min(document.historyIndex, restoredHistory.length - 1) }
-      : { entries: [createHistoryState(restoredSettings, "Restore Etch Project")], index: 0 });
+      : { entries: [createHistoryState(restoredSettings, "Restore Silvergrain Project")], index: 0 });
     setRawProgress(null);
   }, [hydratePortableAssets]);
 
@@ -1136,8 +1136,8 @@ function useEditorStateController() {
       if (manifest.kind !== "project") throw new Error(`Choose an .${FORMAT.archiveExtension} project, not a recipe file.`);
       await restoreProjectSession(manifest.document, runtime);
     } catch (error) {
-      console.error("Failed to restore Etch Project:", error);
-      void showError("Invalid or unsupported Etch project file.");
+      console.error("Failed to restore Silvergrain Project:", error);
+      void showError("Invalid or unsupported Silvergrain project file.");
     }
   }, [restoreProjectSession]);
 
@@ -1431,14 +1431,14 @@ function useEditorStateController() {
     },
     {
       id: "load-project-session",
-      title: "Open Etch Project",
+      title: "Open Silvergrain Project",
       section: "Project",
       keywords: ["restore", "session", "archive", "etch", "intaglio"],
       run: openProjectPicker,
     },
     {
       id: "save-project-session",
-      title: "Save Etch Project",
+      title: "Save Silvergrain Project",
       section: "Project",
       shortcut: "Ctrl+S",
       disabled: !imageSrc,

@@ -4,9 +4,9 @@ import { IntaglioRecipe } from "../types/recipe";
 export const PRESETS: IntaglioRecipe[] = [
   {
     id: "intaglio-poster",
-    name: "Etch Poster",
+    name: "Silvergrain Poster",
     description: "The 4:5 cinematic layout. Film emulation, borders, and halation, designed to pair with a Title Overlay.",
-    tags: ["Etch Signatures", "Poster", "Cinematic"],
+    tags: ["Silvergrain Signatures", "Poster", "Cinematic"],
     intensityDefault: 1.0,
     settings: {
       film: {
@@ -38,7 +38,7 @@ export const PRESETS: IntaglioRecipe[] = [
     id: "kodak-portra-400",
     name: "Portrait 400",
     description: "The gold standard of portrait film. Warm, glowing highlights, soft contrast roll-off, and protected skin tones.",
-    tags: ["Vintage", "Warm", "Etch Signatures", "Portrait"],
+    tags: ["Vintage", "Warm", "Silvergrain Signatures", "Portrait"],
     intensityDefault: 1.0,
     settings: {
       film: {
@@ -74,7 +74,7 @@ export const PRESETS: IntaglioRecipe[] = [
     id: "cinematic-teal-orange",
     name: "Blockbuster",
     description: "Modern cinematic grade. Deep color separation pushing shadows to teal and highlights to warm amber.",
-    tags: ["Etch Signatures", "Cinematic", "Cool"],
+    tags: ["Silvergrain Signatures", "Cinematic", "Cool"],
     intensityDefault: 1.0,
     settings: {
       film: {
@@ -140,7 +140,7 @@ export const PRESETS: IntaglioRecipe[] = [
     id: "bleach-bypass",
     name: "Bleach Bypass",
     description: "Gritty, desaturated, extremely high contrast look famous in 90s war films and thrillers.",
-    tags: ["Cinematic", "Etch Signatures"],
+    tags: ["Cinematic", "Silvergrain Signatures"],
     intensityDefault: 1.0,
     settings: {
       film: {

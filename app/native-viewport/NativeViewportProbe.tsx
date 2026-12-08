@@ -2,7 +2,7 @@
 
 // Developer test for the native viewport (roadmap §10, D2 spike). The photo is
 // drawn by etch-core into a Metal view *under* this page; the photo area here
-// is transparent. Opened from Help → Developer when Etch runs with ETCH_DEVELOPER=1.
+// is transparent. Opened from Help → Developer when Silvergrain runs with ETCH_DEVELOPER=1.
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { DevSlider } from "../ui/DevSlider";
@@ -113,7 +113,7 @@ export default function NativeViewportProbe(): React.ReactElement {
 
   useEffect(() => {
     if (!isDesktopApp()) {
-      queueMicrotask(() => setStatus("This test runs only in the Etch Mac app."));
+      queueMicrotask(() => setStatus("This test runs only in the Silvergrain Mac app."));
       return;
     }
     // Let the Metal view under the page show through.

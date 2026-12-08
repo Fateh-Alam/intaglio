@@ -58,7 +58,7 @@ describe("Etch V2 containers", () => {
   });
 
   it("rejects legacy JSON and traversal entries", async () => {
-    await expect(openIntaglioContainer(new Blob(["{}"]))).rejects.toThrow(/packaged Etch/i);
+    await expect(openIntaglioContainer(new Blob(["{}"]))).rejects.toThrow(/packaged Silvergrain/i);
     const malicious = zipSync({ "../escape": strToU8("bad"), "manifest.json": strToU8("{}"), "checksums.sha256": strToU8("") });
     expect(Object.keys(unzipSync(malicious))).toContain("../escape");
     await expect(openIntaglioContainer(new Blob([malicious.slice().buffer]))).rejects.toThrow(/unsafe path/i);
