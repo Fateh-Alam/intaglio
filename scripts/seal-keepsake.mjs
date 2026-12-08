@@ -16,12 +16,14 @@ import { dirname, join } from "node:path";
 const root = join(dirname(new URL(import.meta.url).pathname), "..");
 const dir = join(root, ".keepsake");
 const out = join(root, "public/first-light/seal.bin");
-const ITERATIONS = 600_000;
+// Deliberately slow to guess; still well under a second to open on a phone.
+const ITERATIONS = 2_000_000;
 
 const normalize = (phrase) => phrase.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 const phrase = normalize(process.env.KEEPSAKE_PHRASE ?? (existsSync(join(dir, "phrase.txt")) ? readFileSync(join(dir, "phrase.txt"), "utf8") : ""));
-if (phrase.length < 8) throw new Error("Choose a phrase of at least 8 characters that only the recipient would know.");
+if (phrase.length < 6) throw new Error("Choose a phrase of at least 6 characters that only the recipient would know.");
+if (phrase.length < 10 || /^[\d ]+$/.test(phrase)) console.warn("Warning: short or numeric phrases can be guessed offline by someone who finds the sealed file. Adding a word makes it far stronger.");
 const message = JSON.parse(readFileSync(join(dir, "keepsake.json"), "utf8"));
 if (!Array.isArray(message.lines) || message.lines.length === 0) throw new Error("keepsake.json needs a non-empty \"lines\" array.");
 const photoPath = ["photo.jpg", "photo.jpeg", "photo.png"].map((name) => join(dir, name)).find(existsSync);

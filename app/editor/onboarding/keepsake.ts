@@ -34,7 +34,7 @@ export function loadSeal(): Promise<ArrayBuffer | null> {
 
 export async function openSeal(buffer: ArrayBuffer, phrase: string): Promise<Keepsake | null> {
   const normalized = normalizePhrase(phrase);
-  if (normalized.length < 8 || !globalThis.crypto?.subtle || buffer.byteLength < 52) return null;
+  if (normalized.length < 6 || !globalThis.crypto?.subtle || buffer.byteLength < 52) return null;
   const view = new DataView(buffer);
   const iterations = view.getUint32(4);
   const salt = new Uint8Array(buffer, 8, 16);
