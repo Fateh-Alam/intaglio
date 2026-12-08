@@ -66,8 +66,16 @@ fn no_global_effects_change_nothing() {
 fn vignette_darkens_corners_and_keeps_the_centre() {
     let Some(mut engine) = engine() else { return };
     let out = render_photo(&mut engine, &grey(), json!({ "vignette": 0.8 }));
-    assert!(px(&out, 0, 0)[0] < 60, "corner {:?}", px(&out, 0, 0));
+    assert!(px(&out, 0, 0)[0] < 70, "corner {:?}", px(&out, 0, 0));
     assert!(px(&out, 32, 32)[0].abs_diff(128) <= 2, "centre {:?}", px(&out, 32, 32));
+}
+
+#[test]
+fn a_small_vignette_amount_stays_gentle() {
+    let Some(mut engine) = engine() else { return };
+    let out = render_photo(&mut engine, &grey(), json!({ "vignette": 0.1 }));
+    let corner = px(&out, 0, 0)[0];
+    assert!((100..128).contains(&corner), "corner {:?}", px(&out, 0, 0));
 }
 
 #[test]

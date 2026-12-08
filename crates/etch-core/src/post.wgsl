@@ -273,7 +273,7 @@ fn fs_optical(in: VsOut) -> @location(0) vec4<f32> {
 
   let vignette = post.optical.z;
   if (vignette > 0.0) {
-    color *= smoothstep(0.8, 0.25 * (1.0 - vignette), length(up - 0.5));
+    color *= mix(1.0, smoothstep(0.8, 0.25 * (1.0 - vignette), length(up - 0.5)), vignette);
   }
 
   if (post.optical2.x > 0.5) {

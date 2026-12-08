@@ -61,12 +61,20 @@ float perceptualLuma(vec3 color) {
   return linearToSrgbScalar(max(luma709(color), 0.0));
 }
 
+// Slope is 1 + contrast down to -0.5, then eases to 0.25 at -1 so the
+// photo never collapses to flat grey. Edits at -0.5 and above are unchanged.
+float contrastSlope(float contrast) {
+  if (contrast >= -0.5) return 1.0 + contrast;
+  float u = (contrast + 0.5) / 0.5;
+  return 0.5 + 0.5 * u + 0.25 * u * u;
+}
+
 vec3 applyLogContrast(vec3 color, float contrast, float pivot) {
   if (contrast == 0.0) return color;
   vec3 safeColor = max(color, vec3(1e-6));
   vec3 logColor = log2(safeColor);
   float logPivot = log2(pivot);
-  logColor = (logColor - logPivot) * (1.0 + contrast) + logPivot;
+  logColor = (logColor - logPivot) * contrastSlope(contrast) + logPivot;
   return exp2(logColor);
 }
 
@@ -106,7 +114,9 @@ vec3 applyWhites(vec3 color, float whites) {
   if (whites == 0.0) return color;
   float p = perceptualLuma(color);
   float w = smoothstep(0.60, 0.98, p);
-  return color * exp2(whites * 1.75 * w);
+  // Pulling whites down uses a gentler gain: above ~1.04 the curve folds over
+  // and brighter input renders darker than its neighbours.
+  return color * exp2(whites * (whites > 0.0 ? 1.75 : 1.0) * w);
 }
 
 vec3 applyBlacks(vec3 color, float blacks) {

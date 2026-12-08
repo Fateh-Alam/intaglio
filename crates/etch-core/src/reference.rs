@@ -67,12 +67,21 @@ fn from_oklab(lab: V3) -> V3 {
     ]
 }
 
+fn contrast_slope(contrast: f32) -> f32 {
+    if contrast >= -0.5 {
+        return 1.0 + contrast;
+    }
+    let u = (contrast + 0.5) / 0.5;
+    0.5 + 0.5 * u + 0.25 * u * u
+}
+
 fn log_contrast(c: V3, contrast: f32, pivot: f32) -> V3 {
     if contrast == 0.0 {
         return c;
     }
     let lp = pivot.log2();
-    map(c, |x| ((x.max(1e-6).log2() - lp) * (1.0 + contrast) + lp).exp2())
+    let slope = contrast_slope(contrast);
+    map(c, |x| ((x.max(1e-6).log2() - lp) * slope + lp).exp2())
 }
 
 fn kelvin_to_rgb(kelvin: f32) -> V3 {
@@ -174,7 +183,7 @@ pub fn develop_base(original: V3, p: &DevelopParams) -> V3 {
         };
     }
     if p.whites != 0.0 {
-        c = scale(c, (p.whites * 1.75 * smoothstep(0.60, 0.98, perceptual_luma(c))).exp2());
+        c = scale(c, (p.whites * (if p.whites > 0.0 { 1.75 } else { 1.0 }) * smoothstep(0.60, 0.98, perceptual_luma(c))).exp2());
     }
     if p.blacks != 0.0 {
         let w = 1.0 - smoothstep(0.0, 0.32, perceptual_luma(c));

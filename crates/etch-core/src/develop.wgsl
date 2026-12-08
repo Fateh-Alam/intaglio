@@ -128,11 +128,18 @@ fn perceptual_luma(c: vec3<f32>) -> f32 {
   return linear_to_srgb_scalar(max(luma709(c), 0.0));
 }
 
+// Mirrors contrastSlope in BaseDevelopPass: unchanged down to -0.5, never flat.
+fn contrast_slope(contrast: f32) -> f32 {
+  if (contrast >= -0.5) { return 1.0 + contrast; }
+  let u = (contrast + 0.5) / 0.5;
+  return 0.5 + 0.5 * u + 0.25 * u * u;
+}
+
 fn apply_log_contrast(color: vec3<f32>, contrast: f32, pivot: f32) -> vec3<f32> {
   if (contrast == 0.0) { return color; }
   let log_color = log2(max(color, vec3(1e-6)));
   let log_pivot = log2(pivot);
-  return exp2((log_color - log_pivot) * (1.0 + contrast) + log_pivot);
+  return exp2((log_color - log_pivot) * contrast_slope(contrast) + log_pivot);
 }
 
 fn apply_highlights(color: vec3<f32>, amount: f32) -> vec3<f32> {
@@ -167,7 +174,7 @@ fn apply_shadows(color: vec3<f32>, amount: f32) -> vec3<f32> {
 fn apply_whites(color: vec3<f32>, whites: f32) -> vec3<f32> {
   if (whites == 0.0) { return color; }
   let w = smoothstep(0.60, 0.98, perceptual_luma(color));
-  return color * exp2(whites * 1.75 * w);
+  return color * exp2(whites * select(1.0, 1.75, whites > 0.0) * w);
 }
 
 fn apply_blacks(color: vec3<f32>, blacks: f32) -> vec3<f32> {

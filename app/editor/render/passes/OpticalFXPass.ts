@@ -164,7 +164,8 @@ void main() {
   if (uVignette > 0.0) {
     vec2 dist = globalUv - 0.5;
     float vignette = smoothstep(0.8, 0.25 * (1.0 - uVignette), length(dist));
-    color *= vignette;
+    // Amount scales the darkening; the falloff shape alone made any value read as full strength.
+    color *= mix(1.0, vignette, uVignette);
   }
 
   if (uFilmBorder > 0.5) {
