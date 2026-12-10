@@ -1,0 +1,10 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "silvergrain-prelaunch",
+  "main": "worker.js",
+  "compatibility_date": "2026-07-08",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "silvergrain.fatehalam.com/*", "zone_name": "fatehalam.com" }],
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true }
+}
