@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { SilvergrainMark } from "../brand/SilvergrainMark";
-import { ColophonFooterMark } from "../ColophonNote";
-import { BRAND } from "../../lib/brand";
+import { SiteFooter, SiteHeader } from "../brand/SiteChrome";
 import { EFFECTS } from "../../editor/effects/catalog";
 import { STOCKS } from "../../editor/onboarding/chapters";
 import { auditControls } from "../../engine-audit/auditControls";
@@ -44,18 +43,7 @@ const SHORTCUTS: ReadonlyArray<[string, string]> = [
 export function Landing() {
   return (
     <div className="sg-landing">
-      <header className="sg-nav">
-        <Link href="/" className="sg-nav-brand" aria-label={`${BRAND.name} home`}>
-          <SilvergrainMark size={22} /><span className="brand-wordmark">{BRAND.name}</span>
-        </Link>
-        <nav aria-label="Sections">
-          <a href="#library">Library</a>
-          <a href="#everything">Everything</a>
-          <a href="#principles">Principles</a>
-          <Link href="/changelog">Journal</Link>
-          <Link href="/editor" className="sg-nav-cta">Open the darkroom</Link>
-        </nav>
-      </header>
+      <SiteHeader />
 
       <main>
         <LiveFilm />
@@ -67,15 +55,13 @@ export function Landing() {
         </section>
 
         <section id="library" className="sg-section">
-          <p className="sg-kicker"><span>II</span>The library</p>
-          <h2 className="sg-title">Not screenshots.<br />Your graphics card, right now.</h2>
+          <h2 className="sg-title">The film library.</h2>
           <p className="sg-lede">Every tile below is the sample photograph developed by Silvergrain&rsquo;s engine on this device as it scrolls into view. What you see is exactly what an export would give you.</p>
           <LiveLibrary />
         </section>
 
         <section id="everything" className="sg-section">
-          <p className="sg-kicker"><span>III</span>Everything</p>
-          <h2 className="sg-title">The whole darkroom, listed.</h2>
+          <h2 className="sg-title">Darkroom tools.</h2>
           <p className="sg-lede">Pro depth with plain names. Every tool is one click from the photograph, and none of them is locked behind expertise.</p>
           <div className="sg-index">
             {INDEX.map((group) => (
@@ -92,12 +78,10 @@ export function Landing() {
         </section>
 
         <section id="principles" className="sg-section sg-principles">
-          <p className="sg-kicker"><span>IV</span>Principles</p>
           <h2 className="sg-title">Light, held in silver.<br />Held by you.</h2>
           <div className="sg-principle-grid">
-            {PRINCIPLES.map(([title, body], index) => (
+            {PRINCIPLES.map(([title, body]) => (
               <article key={title}>
-                <span className="sg-principle-number">0{index + 1}</span>
                 <h3>{title}</h3>
                 <p>{body}</p>
               </article>
@@ -107,7 +91,7 @@ export function Landing() {
 
         <section className="sg-section sg-mac" aria-labelledby="mac-title">
           <div className="sg-mac-copy">
-            <p className="sg-kicker"><span>V</span>Silvergrain for Mac</p>
+            <p className="sg-kicker">Silvergrain for Mac</p>
             <h2 id="mac-title" className="sg-title">Same pixels.<br />Native Metal.</h2>
             <p className="sg-lede">A native engine renders the same photograph on Apple silicon, tested against the web renderer frame by frame. It adds a Studio: paint motion into water and sky, blend a second exposure through a mask, and build film stocks of your own.</p>
             <ul className="sg-chips"><li>Native Metal engine</li><li>Motion Prints</li><li>Double Exposure</li><li>Film Stock builder</li><li>MP4 loops</li></ul>
@@ -117,7 +101,6 @@ export function Landing() {
         </section>
 
         <section className="sg-final">
-          <SilvergrainMark size={64} />
           <h2 className="sg-title">Develop something.</h2>
           <p className="sg-lede">No install, no account, no upload. Drop a photograph in and it is yours to shape.</p>
           <div className="sg-final-cta">
@@ -127,15 +110,7 @@ export function Landing() {
         </section>
       </main>
 
-      <footer className="sg-footer">
-        <span className="sg-nav-brand"><SilvergrainMark size={18} /><span className="brand-wordmark">{BRAND.name}</span></span>
-        <nav aria-label="Footer">
-          <Link href="/editor">Darkroom</Link>
-          <Link href="/presets">Recipes</Link>
-          <Link href="/changelog">Journal</Link>
-        </nav>
-        <ColophonFooterMark />
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

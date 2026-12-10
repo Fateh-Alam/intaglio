@@ -16,8 +16,14 @@ import MobileFileSave from "./components/MobileFileSave";
 import SerwistUpdatePrompt from "./components/SerwistUpdatePrompt";
 import "./globals.css";
 
-// Silvergrain brand type: Newsreader for display, Schibsted Grotesk for
-// interface text, IBM Plex Mono for numbers and readouts.
+const edgeprint = localFont({
+  src: "./fonts/Edgeprint.woff2",
+  weight: "400",
+  variable: "--font-edgeprint",
+  display: "swap",
+});
+
+// Newsreader is retained for the personal First Light keepsake.
 const brandSerif = Newsreader({
   weight: ["300", "400", "500"],
   style: ["normal", "italic"],
@@ -86,6 +92,7 @@ export const metadata: Metadata = {
     "privacy-first photography",
   ],
   authors: [{ name: BRAND.author }],
+  icons: { apple: [{ url: "/apple-touch-icon.png?brand=edgeprint", sizes: "180x180", type: "image/png" }] },
   creator: BRAND.author,
   publisher: BRAND.author,
   openGraph: {
@@ -96,7 +103,7 @@ export const metadata: Metadata = {
     type: "website",
     images: [
       {
-        url: "/og-image.png",
+        url: "/og-image.png?brand=edgeprint",
         width: 1200,
         height: 630,
         type: "image/png",
@@ -108,7 +115,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Silvergrain — The Precision Darkroom",
     description: BRAND.shortDescription,
-    images: ["/og-image.png"],
+    images: ["/og-image.png?brand=edgeprint"],
   },
   robots: {
     index: true,
@@ -122,6 +129,7 @@ export const metadata: Metadata = {
 export const viewport = {
   width: "device-width",
   initialScale: 1,
+  themeColor: "#24364a",
 };
 
 export default function RootLayout({
@@ -130,7 +138,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${brandSerif.variable} ${brandSans.variable} ${brandMono.variable}`}
+    <html lang="en" className={`${edgeprint.variable} ${brandSerif.variable} ${brandSans.variable} ${brandMono.variable}`}
       data-etch-desktop={process.env.NEXT_PUBLIC_ETCH_TARGET === "desktop" ? "" : undefined}>
       <body
         className={`${bebasNeue.variable} ${inter.variable} ${playfairDisplay.variable} ${captionSerif.variable} ${captionMono.variable} antialiased`}

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import edgeprint from "../../components/brand/edgeprint.json";
 
 /**
  * Silver grains on a GPU. Each grain has three homes: drifting dust, a place
@@ -131,6 +132,20 @@ export class GrainField {
     dust.needsUpdate = true;
   }
 
+  /** Sample the same vector outline used by the navigation and printed assets. */
+  setWordmark(rect: Rect): void {
+    const sample = document.createElement("canvas");
+    const scale = 0.75;
+    sample.width = Math.max(1, Math.round(rect.width * scale));
+    sample.height = Math.max(1, Math.round(rect.height * scale));
+    const context = sample.getContext("2d", { willReadFrequently: true })!;
+    const fit = Math.min(sample.width / edgeprint.width, sample.height / edgeprint.height);
+    context.translate((sample.width - edgeprint.width * fit) / 2, (sample.height - edgeprint.height * fit) / 2);
+    context.scale(fit, fit);
+    context.fill(new Path2D(edgeprint.word), "evenodd");
+    this.sampleWord(context, rect, scale);
+  }
+
   /** Give grains a place in a line (or lines) of type, centred in `rect`. */
   setWords(lines: string[], fontFamily: string, rect: Rect, weight = 300): void {
     const sample = document.createElement("canvas");
@@ -147,6 +162,11 @@ export class GrainField {
     context.textAlign = "center";
     context.textBaseline = "middle";
     lines.forEach((line, index) => context.fillText(line, sample.width / 2, sample.height / 2 + (index - (lines.length - 1) / 2) * size * 1.2));
+    this.sampleWord(context, rect, scale);
+  }
+
+  private sampleWord(context: CanvasRenderingContext2D, rect: Rect, scale: number): void {
+    const sample = context.canvas;
     const pixels = context.getImageData(0, 0, sample.width, sample.height).data;
     const spots: number[] = [];
     for (let y = 0; y < sample.height; y++) for (let x = 0; x < sample.width; x++) {

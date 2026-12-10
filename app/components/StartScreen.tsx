@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { IconArchive, IconArrowRight, IconDeviceDesktop, IconHistory, IconLock, IconPhotoPlus } from "@tabler/icons-react";
-import { BrandMark } from "../editor/shell/TopBar";
+import { SilvergrainLockup } from "./brand/SilvergrainMark";
 import { BRAND, LEGACY_WEB_ORIGIN } from "../lib/brand";
 
 interface StartScreenProps {
@@ -72,14 +72,10 @@ export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, o
   }, [onDropFile]);
 
   return (
-    <div className="ui-root relative flex min-h-[100dvh] w-full flex-col overflow-hidden">
-      {/* Soft light falling on the work surface. */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_50%_at_50%_38%,rgba(255,255,255,0.055),transparent_70%)]" />
-
-      <header className="relative z-10 flex h-14 items-center justify-between px-5">
+    <div className="ui-root edge-start relative flex min-h-[100dvh] w-full flex-col overflow-hidden">
+      <header className="relative z-10 flex min-h-16 items-center justify-between gap-2 border-b border-[var(--ui-line)] px-4 sm:px-6">
         <Link href="/" className="ui-focus flex items-center gap-2.5 rounded-[8px] px-1 text-[var(--ui-text)]">
-          <BrandMark size={20} />
-          <span className="text-[13px] font-semibold tracking-[-0.01em]">Silvergrain</span>
+          <SilvergrainLockup />
         </Link>
         <div className="flex items-center gap-2">
           {onOpenStudio && <button type="button" onClick={onOpenStudio} className="ui-focus rounded-md border border-[var(--ui-line-strong)] px-3 py-1.5 text-[13px] text-[var(--ui-text)] hover:bg-white/10">Take the tour</button>}
@@ -94,17 +90,17 @@ export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, o
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, ease }}
-          className="w-full max-w-[560px]"
+          className="w-full max-w-[610px]"
         >
           <div
-            className={`relative overflow-hidden rounded-[22px] bg-[var(--ui-panel)] p-2 ring-1 ring-inset transition-[box-shadow,background-color] duration-300 ${dragging ? "ring-[var(--ui-accent)] shadow-[0_0_0_6px_var(--ui-accent-soft)]" : "ring-[var(--ui-line)] shadow-[0_40px_120px_-40px_rgba(0,0,0,0.9)]"}`}
+            className={`edge-start-frame relative overflow-hidden rounded-sm bg-[var(--ui-panel)] p-2 ring-1 ring-inset transition-[box-shadow,background-color] duration-300 ${dragging ? "ring-[var(--ui-accent)] shadow-[0_0_0_6px_var(--ui-accent-soft)]" : "ring-[var(--ui-line)] shadow-[0_40px_120px_-40px_rgba(0,0,0,0.9)]"}`}
           >
             {/* Drop zone */}
-            <div className={`flex flex-col items-center rounded-[16px] border border-dashed px-6 pb-8 pt-10 text-center transition-colors duration-300 ${dragging ? "border-[var(--ui-accent)] bg-[var(--ui-accent-soft)]" : "border-white/[0.09] bg-black/20"}`}>
-              <div className={`grid h-14 w-14 place-items-center rounded-[16px] ring-1 ring-inset transition-colors ${dragging ? "bg-[var(--ui-accent)] text-[var(--ui-accent-ink)] ring-transparent" : "bg-white/[0.04] text-[var(--ui-text-2)] ring-white/[0.08]"}`}>
+            <div className={`flex flex-col items-center rounded-sm border border-dashed px-6 pb-8 pt-10 text-center transition-colors duration-300 ${dragging ? "border-[var(--ui-accent)] bg-[var(--ui-accent-soft)]" : "border-white/[0.09] bg-black/20"}`}>
+              <div className={`grid h-14 w-14 place-items-center rounded-sm ring-1 ring-inset transition-colors ${dragging ? "bg-[var(--ui-accent)] text-[var(--ui-accent-ink)] ring-transparent" : "bg-white/[0.04] text-[var(--ui-text-2)] ring-white/[0.08]"}`}>
                 <IconPhotoPlus size={26} stroke={1.5} />
               </div>
-              <h1 className="mt-5 text-[22px] font-semibold tracking-[-0.02em] text-[var(--ui-text)]">
+              <h1 className="type-display mt-5 text-[38px] leading-none text-[var(--ui-text)]">
                 {dragging ? "Drop to open" : "Bring in a photo"}
               </h1>
               <p className="mt-2 max-w-[340px] text-[13px] leading-relaxed text-[var(--ui-text-2)]">
@@ -113,10 +109,10 @@ export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, o
               <button
                 type="button"
                 onClick={onOpenImage}
-                className="ui-focus mt-6 inline-flex h-10 items-center gap-2 rounded-[10px] bg-[var(--ui-accent)] px-5 text-[13px] font-semibold text-[var(--ui-accent-ink)] shadow-[0_1px_0_rgba(255,255,255,0.18)_inset,0_8px_24px_-8px_var(--ui-accent-soft)] transition-colors hover:bg-[var(--ui-accent-strong)]"
+                className="ui-focus mt-6 inline-flex h-10 items-center gap-2 rounded-sm bg-[var(--ui-accent)] px-5 text-[13px] font-semibold text-[var(--ui-accent-ink)] shadow-[0_1px_0_rgba(255,255,255,0.18)_inset,0_8px_24px_-8px_var(--ui-accent-soft)] transition-colors hover:bg-[var(--ui-accent-strong)]"
               >
                 <span>Open Photograph</span>
-                <kbd className="rounded-[5px] bg-black/20 px-1.5 py-0.5 font-sans text-[10.5px] font-medium text-white/80">⌘O</kbd>
+                <kbd className="rounded-[5px] bg-black/20 px-1.5 py-0.5 font-sans text-[10.5px] font-medium text-current">⌘O</kbd>
               </button>
             </div>
 
@@ -126,10 +122,10 @@ export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, o
               <button
                 type="button"
                 onClick={onTrySample}
-                className="ui-focus group flex items-center gap-3 rounded-[14px] bg-white/[0.025] p-2.5 text-left ring-1 ring-inset ring-white/[0.05] transition-colors hover:bg-white/[0.05]"
+                className="ui-focus group flex items-center gap-3 rounded-sm bg-white/[0.025] p-2.5 text-left ring-1 ring-inset ring-white/[0.05] transition-colors hover:bg-white/[0.05]"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/landing/frame-original.jpg" alt="" className="h-11 w-11 shrink-0 rounded-[9px] object-cover" />
+                <img src="/landing/frame-original.jpg" alt="" className="h-11 w-11 shrink-0 rounded-sm object-cover" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-[12.5px] font-medium text-[var(--ui-text)]">Sample Photograph</span>
                   <span className="block text-[11.5px] text-[var(--ui-text-3)]">Try it with ours</span>
@@ -140,9 +136,9 @@ export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, o
                 type="button"
                 aria-label="Open Silvergrain .etch project"
                 onClick={onOpenArchive}
-                className="ui-focus group flex items-center gap-3 rounded-[14px] bg-white/[0.025] p-2.5 text-left ring-1 ring-inset ring-white/[0.05] transition-colors hover:bg-white/[0.05]"
+                className="ui-focus group flex items-center gap-3 rounded-sm bg-white/[0.025] p-2.5 text-left ring-1 ring-inset ring-white/[0.05] transition-colors hover:bg-white/[0.05]"
               >
-                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[9px] bg-white/[0.04] text-[var(--ui-text-2)] ring-1 ring-inset ring-white/[0.06]">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-sm bg-white/[0.04] text-[var(--ui-text-2)] ring-1 ring-inset ring-white/[0.06]">
                   <IconArchive size={19} stroke={1.5} />
                 </span>
                 <span className="min-w-0 flex-1">

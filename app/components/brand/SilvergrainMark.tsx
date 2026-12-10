@@ -1,27 +1,25 @@
-/**
- * The Silvergrain mark: a disc of silver-halide crystals whose density falls
- * from lower left to upper right, a photograph made of grain. Positions come
- * from a fixed seed so the mark is identical on every render and platform.
- */
+import shape from "./edgeprint.json";
 
-import { markGrains } from "./markGrains";
-
-const DETAILED = markGrains(520);
-const SIMPLE = markGrains(34, 11);
-
-export function SilvergrainMark({ size = 22, title }: { size?: number; title?: string }) {
-  const grains = size <= 24 ? SIMPLE : DETAILED;
+export function SilvergrainMark({ size = 24, title }: { size?: number; title?: string }) {
   return (
-    <svg width={size} height={size} viewBox="-1 -1 2 2" role={title ? "img" : undefined} aria-label={title} aria-hidden={title ? undefined : true}>
-      <circle r="0.985" fill="none" stroke="currentColor" strokeOpacity="0.32" strokeWidth={size <= 24 ? 0.07 : 0.03} />
-      {grains.map((grain, index) => (
-        <circle key={index} cx={grain.x.toFixed(4)} cy={grain.y.toFixed(4)} r={grain.r.toFixed(4)} fill="currentColor" />
-      ))}
+    <svg width={size} height={size} viewBox={size <= 20 ? "0 0 16 16" : "0 0 100 100"} fill="currentColor" role={title ? "img" : undefined} aria-label={title} aria-hidden={title ? undefined : true} focusable="false">
+      <path fillRule="evenodd" d={size <= 20 ? shape.smallMark : shape.mark} />
     </svg>
   );
 }
 
-/** Wordmark set in the brand serif. */
+/** The drawn outlines also supply the grain animation and the social card. */
 export function SilvergrainWordmark({ className = "" }: { className?: string }) {
-  return <span className={`brand-wordmark ${className}`}>Silvergrain</span>;
+  return (
+    <span className={`brand-wordmark ${className}`.trim()}>
+      <span className="sr-only">Silvergrain</span>
+      <svg viewBox={`0 0 ${shape.width} ${shape.height}`} aria-hidden="true" focusable="false">
+        <path fill="currentColor" fillRule="evenodd" d={shape.word} />
+      </svg>
+    </span>
+  );
+}
+
+export function SilvergrainLockup({ size = 30 }: { size?: number }) {
+  return <span className="brand-lockup"><SilvergrainMark size={size} /><SilvergrainWordmark /></span>;
 }

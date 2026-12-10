@@ -21,7 +21,7 @@ const serwist = new Serwist({
   navigationPreload: true,
   precacheOptions: {
     cleanupOutdatedCaches: true,
-    ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^sample$/],
+    ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^sample$/, /^brand$/],
     navigateFallback: "/offline",
     navigateFallbackAllowlist: [APP_ROUTE],
   },

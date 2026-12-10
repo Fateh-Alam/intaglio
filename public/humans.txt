@@ -1,4 +1,4 @@
 Silvergrain
 The precision darkroom.
 
-Set in Newsreader, Schibsted Grotesk and IBM Plex Mono.
+Set in Silvergrain Edgeprint, Schibsted Grotesk and IBM Plex Mono.

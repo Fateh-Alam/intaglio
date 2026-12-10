@@ -1,18 +1,25 @@
 @import "tailwindcss";
 
 :root {
-  --background: #1c1c1e;
+  --brand-ink: #24364a;
+  --brand-night: #12202d;
+  --brand-paper: #dfebe8;
+  --brand-muted: #b3c3ca;
+  --brand-line: rgb(202 225 227 / 24%);
+  --brand-signal: #f2bc83;
+  --brand-cut: polygon(0 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%);
+  --background: var(--brand-night);
   --foreground: #ffffff;
-  --intaglio-charcoal: #1c1c1e;
+  --intaglio-charcoal: var(--brand-night);
   --intaglio-charcoal-2: #242426;
   --intaglio-panel: #2c2c2e;
   --intaglio-panel-soft: #3a3a3c;
   --intaglio-paper: #ffffff;
   --intaglio-paper-muted: #ebebf599;
-  --intaglio-brass: #0a84ff; /* Changed from brass to native blue for focus/active states */
+  --intaglio-brass: var(--ui-accent);
   --intaglio-copper: #5e5ce6;
   --intaglio-green: #30d158;
-  --intaglio-navy: #0a84ff;
+  --intaglio-navy: var(--ui-accent);
   --intaglio-oxblood: #ff453a;
   --intaglio-olive: #ffd60a;
   --intaglio-silver: #8e8e93;
@@ -49,7 +56,7 @@ body {
 }
 
 ::selection {
-  background: rgba(10, 132, 255, 0.3);
+  background: #355871;
   color: var(--intaglio-paper);
 }
 
@@ -272,60 +279,29 @@ body {
 /* ───────────────────────── Intaglio UI design system ─────────────────────────
    The photo surround stays neutral. Accents mark focus, selection, and primary actions. */
 :root {
-  --ui-chrome: #0c0c0d;
+  --ui-chrome: #14202c;
   --ui-surround: #141415;
-  --ui-panel: #18181a;
-  --ui-raised: #1f1f22;
-  --ui-control: #26262a;
-  --ui-control-hover: #2f2f34;
+  --ui-panel: #1a2936;
+  --ui-raised: #223443;
+  --ui-control: #2a3c4a;
+  --ui-control-hover: #344a59;
   --ui-line: rgba(255, 255, 255, 0.06);
   --ui-line-strong: rgba(255, 255, 255, 0.12);
-  --ui-text: #ededef;
-  --ui-text-2: #a3a3aa;
-  --ui-text-3: #6b6b72;
-  --ui-accent: #5b9bff;
-  --ui-accent-strong: #7aafff;
-  --ui-accent-ink: #ffffff;
-  --ui-accent-soft: rgba(91, 155, 255, 0.16);
+  --ui-text: var(--brand-paper);
+  --ui-text-2: #bcc8cd;
+  --ui-text-3: #91a2ac;
+  --ui-accent: #c5d9d7;
+  --ui-accent-strong: #edf4ed;
+  --ui-accent-ink: #152533;
+  --ui-accent-soft: rgb(186 215 214 / 16%);
   --ui-warn: #ffb547;
   --ui-danger: #ff5f57;
   --ui-success: #3ddc84;
-  --ui-radius-sm: 6px;
-  --ui-radius: 10px;
-  --ui-radius-lg: 14px;
+  --ui-radius-sm: 3px;
+  --ui-radius: 4px;
+  --ui-radius-lg: 6px;
   --ui-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ui-shadow-pop: 0 18px 50px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.07);
-}
-
-/* Silvergrain for Mac uses warm accents around a neutral photo surround. */
-html[data-etch-desktop] {
-  --ui-chrome: #151311;
-  --ui-panel: #1d1a17;
-  --ui-raised: #24201c;
-  --ui-control: #2d2722;
-  --ui-control-hover: #3a3029;
-  --ui-line: rgb(242 226 204 / 9%);
-  --ui-line-strong: rgb(242 226 204 / 18%);
-  --ui-text: #f0e7db;
-  --ui-text-2: #c4b6a7;
-  --ui-text-3: #a09487;
-  --ui-accent: #d18e73;
-  --ui-accent-strong: #e8ac8e;
-  --ui-accent-ink: #21140e;
-  --ui-accent-soft: rgb(209 142 115 / 18%);
-  --intaglio-brass: var(--ui-accent);
-  --intaglio-navy: var(--ui-accent);
-  --intaglio-copper: #9e6a52;
-  accent-color: var(--ui-accent);
-}
-
-html[data-etch-desktop] ::selection {
-  background: rgb(209 142 115 / 36%);
-  color: var(--ui-text);
-}
-
-html[data-etch-desktop] .ui-glass {
-  background: rgb(29 26 23 / 97%);
 }
 
 .ui-root {
@@ -362,7 +338,7 @@ html[data-etch-desktop] .ui-glass {
 }
 
 .ui-glass {
-  background: rgba(24, 24, 26, 0.97);
+  background: rgb(26 41 54 / 97%);
   backdrop-filter: blur(24px) saturate(140%);
   -webkit-backdrop-filter: blur(24px) saturate(140%);
   box-shadow: var(--ui-shadow-pop);
@@ -374,11 +350,11 @@ html[data-etch-desktop] .ui-glass {
   background-size: 12px 12px;
 }
 
-/* Landing-page headlines only. */
+/* Film-edge lettering for titles. Editing controls retain mixed-case UI type. */
 .type-display {
-  font-family: var(--font-brand-serif), "Iowan Old Style", Georgia, serif;
+  font-family: var(--font-edgeprint), var(--font-brand-sans), sans-serif;
   font-weight: 400;
-  letter-spacing: -0.015em;
+  letter-spacing: 0;
 }
 
 /* The Mac editor's photo is drawn by the Metal view underneath WKWebView. */
@@ -393,15 +369,49 @@ html[data-etch-metal] .etch-photo-surface {
   transition: none;
 }
 
-/* Silvergrain brand. Silver halide, gelatin paper, graphite, selenium toner. */
-:root {
-  --brand-silver: #d6d8dc;
-  --brand-gelatin: #efe8dc;
-  --brand-graphite: #0b0b0c;
-  --brand-selenium: #c08a6b;
+.brand-wordmark { display: inline-block; width: 5.5em; line-height: 0; vertical-align: middle; }
+.brand-wordmark svg { display: block; width: 100%; height: auto; }
+.brand-lockup { display: inline-flex; align-items: center; gap: 8px; color: inherit; font-size: 18px; }
+.edge-header, .edge-footer {
+  display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  padding-inline: clamp(18px, 3.8vw, 72px);
+  color: var(--brand-paper); background: var(--brand-night);
+  font: 500 14px/1.35 var(--font-brand-sans), sans-serif;
 }
-.brand-wordmark {
-  font-family: var(--font-brand-serif), "Iowan Old Style", Georgia, serif;
-  font-weight: 400;
-  letter-spacing: -0.015em;
+.edge-header { position: sticky; top: 0; height: 62px; z-index: 40; border-bottom: 1px solid var(--brand-line); }
+.edge-home { display: inline-flex; flex: none; }
+.edge-links, .edge-footer nav { display: flex; align-items: center; gap: clamp(16px, 2.2vw, 38px); }
+.edge-links a, .edge-footer a, .edge-menu nav a { color: var(--brand-muted); }
+.edge-links a:hover, .edge-footer a:hover, .edge-menu nav a:hover,
+.edge-links a[aria-current], .edge-menu nav a[aria-current] { color: var(--brand-paper); text-decoration: underline; text-underline-offset: 5px; }
+.edge-actions { display: flex; align-items: center; gap: 8px; }
+.edge-enter { display: inline-flex; align-items: center; gap: 14px; background: var(--brand-paper);
+  color: var(--brand-night); min-height: 36px; padding: 0 14px; font-weight: 650; clip-path: var(--brand-cut); }
+.edge-enter:hover { background: #fff; }
+.edge-enter:focus-visible { outline: 0; box-shadow: inset 0 0 0 3px var(--brand-signal), inset 0 0 0 5px var(--brand-ink); }
+.edge-menu { display: none; position: relative; }
+.edge-menu summary { list-style: none; cursor: pointer; width: 40px; height: 40px; display: grid; place-items: center; }
+.edge-menu summary::-webkit-details-marker { display: none; }
+.edge-menu nav { position: absolute; right: 0; top: calc(100% + 8px); display: grid; width: 180px;
+  background: var(--brand-night); border: 1px solid var(--brand-line); box-shadow: 0 12px 30px #09111a75; }
+.edge-menu nav a { padding: 11px 16px; }
+.edge-footer { min-height: 100px; padding-block: 24px; border-top: 1px solid var(--brand-line); }
+.edge-public { background: var(--brand-ink); color: var(--brand-paper); }
+.edge-public main { border-top: 8px solid var(--brand-ink); }
+.edge-public .type-display { color: var(--brand-paper); }
+.edge-public article, .edge-public .edge-filter { background: var(--brand-night); }
+.edge-start { background: var(--brand-night); }
+.edge-start-frame { border-inline: 7px solid var(--brand-ink); }
+.edge-start header { background: var(--brand-ink); }
+@media (max-width: 780px) {
+  .edge-links { display: none; }
+  .edge-menu { display: block; }
+  .edge-header { height: 56px; gap: 8px; padding-inline: 14px 8px; }
+  .edge-actions { gap: 4px; }
+  .edge-enter { font-size: 12px; gap: 6px; padding-inline: 10px; }
+  .edge-footer { flex-wrap: wrap; }
+}
+@media (max-width: 370px) {
+  .edge-header .brand-lockup { gap: 4px; font-size: 15px; }
+  .edge-header .brand-lockup > svg { width: 24px; }
 }

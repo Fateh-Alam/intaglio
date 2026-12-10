@@ -8,11 +8,11 @@ import { markPhotoTexture } from "../../editor/render/sourceTexture";
 import type { EditorSettings } from "../../types/editor";
 import { buildChapters, STOCKS, type Pointer, type Readout } from "../../editor/onboarding/chapters";
 import { GrainField, type Rect } from "../../editor/onboarding/grainField";
+import { SilvergrainWordmark } from "../brand/SilvergrainMark";
 import { BRAND } from "../../lib/brand";
 import { EFFECTS } from "../../editor/effects/catalog";
 
 const PHOTO = "/demo.jpg";
-const ASPECT = 2000 / 2500;
 const GRAINS = 38_000;
 /** Scroll segments before the chapters: the wordmark, then development. */
 const LEAD = 2;
@@ -20,20 +20,7 @@ const LEAD = 2;
 /** How far scrolling through a chapter advances its choreography, in seconds. */
 const SCRUB: Record<string, number> = { film: STOCKS.length * 1.7, effects: 16 * 1.9, light: 11, color: 13, grade: 18, masks: 14, optics: 14, geometry: 12, studio: 6, deliver: 6 };
 
-interface Layout { photo: Rect; word: Rect; wide: boolean; width: number; height: number }
-
-function layoutFor(width: number, height: number): Layout {
-  const wide = width >= 960;
-  if (wide) {
-    const top = 84, bottom = 64;
-    const h = Math.min(height - top - bottom, (width * 0.52 - 64) / ASPECT);
-    const w = h * ASPECT;
-    return { photo: { x: width * 0.52 - w, y: top + (height - top - bottom - h) / 2, width: w, height: h }, word: { x: width * 0.08, y: height * 0.26, width: width * 0.84, height: Math.min(260, height * 0.26) }, wide, width, height };
-  }
-  const h = Math.min(height * 0.5, (width - 32) / ASPECT);
-  const w = h * ASPECT;
-  return { photo: { x: (width - w) / 2, y: 72, width: w, height: h }, word: { x: 16, y: height * 0.24, width: width - 32, height: Math.min(150, height * 0.18) }, wide, width, height };
-}
+interface Layout { photo: Rect; word: Rect; width: number; height: number }
 
 function approach(current: Partial<EditorSettings>, target: Partial<EditorSettings>, alpha: number): Partial<EditorSettings> {
   const fallback = DEFAULT_SETTINGS as unknown as Record<string, unknown>;
@@ -67,6 +54,10 @@ export function LiveFilm() {
   const chapters = useMemo(() => buildChapters({ studio: true }), []);
   const total = LEAD + chapters.length;
   const section = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const photo = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const rail = useRef<HTMLElement>(null);
   const grainCanvas = useRef<HTMLCanvasElement>(null);
   const engineCanvas = useRef<HTMLCanvasElement>(null);
   const [layout, setLayout] = useState<Layout | null>(null);
@@ -75,31 +66,54 @@ export function LiveFilm() {
   const [caption, setCaption] = useState<string>();
   const [stats, setStats] = useState({ frames: 0, megapixels: 0, fps: 0 });
   const [engineReady, setEngineReady] = useState(false);
+  const [canDevelop, setCanDevelop] = useState(false);
   const [engineFailed, setEngineFailed] = useState(false);
   const live = useRef({ progress: 0, pointer: { x: 0.5, y: 0.5, live: false } as Pointer, lastMove: -Infinity, screen: { x: -9999, y: -9999 }, displayed: {} as Partial<EditorSettings>, frames: 0, pixels: 0 });
 
   useEffect(() => {
-    const update = () => setLayout(layoutFor(window.innerWidth, window.innerHeight));
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
+    const frame = stage.current!, image = photo.current!, name = title.current!;
+    const measure = () => {
+      const screen = frame.getBoundingClientRect();
+      const relative = (node: HTMLElement): Rect => {
+        const r = node.getBoundingClientRect();
+        return { x: r.left - screen.left, y: r.top - screen.top, width: r.width, height: r.height };
+      };
+      setLayout({ width: screen.width, height: screen.height, photo: relative(image), word: relative(name) });
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(frame);
+    observer.observe(image);
+    observer.observe(name);
+    return () => observer.disconnect();
   }, []);
 
-  // Scroll position through the film, 0..1.
   useEffect(() => {
     const onScroll = () => {
-      const element = section.current;
-      if (!element) return;
-      const box = element.getBoundingClientRect();
-      const travel = box.height - window.innerHeight;
-      live.current.progress = clamp01(-box.top / Math.max(1, travel));
+      const element = section.current!, frame = stage.current!;
+      const travel = Math.max(1, element.offsetHeight - frame.offsetHeight);
+      const top = parseFloat(getComputedStyle(frame).top);
+      live.current.progress = clamp01((top - element.getBoundingClientRect().top) / travel);
       const next = Math.min(total - 1, Math.floor(live.current.progress * total));
-      setSegment((current) => (current === next ? current : next));
+      setSegment((current) => current === next ? current : next);
     };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    window.addEventListener("resize", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+    };
   }, [total]);
+
+  useEffect(() => {
+    const strip = rail.current;
+    const selected = strip?.querySelector<HTMLElement>("[aria-current]");
+    if (!strip || !selected || strip.scrollWidth <= strip.clientWidth) return;
+    const offset = selected.getBoundingClientRect().left - strip.getBoundingClientRect().left;
+    if (offset < 0 || offset + selected.offsetWidth > strip.clientWidth) {
+      strip.scrollLeft += offset - (strip.clientWidth - selected.offsetWidth) / 2;
+    }
+  }, [segment]);
 
   useEffect(() => {
     if (!layout) return;
@@ -114,24 +128,27 @@ export function LiveFilm() {
     let frame = 0;
     let lastUi = 0, fpsFrames = 0, fpsSince = performance.now();
     const started = performance.now();
+    setEngineReady(false);
+    setEngineFailed(false);
+    setCanDevelop(false);
 
-    try {
-      // Fewer grains on small screens keeps phones fast and the hero legible.
-      grains = new GrainField(grainCanvas.current!, Math.round(Math.min(GRAINS, (layout.width * layout.height) / 16)));
-      grains.resize(layout.width, layout.height, ratio);
-      grains.scatter();
-    } catch { grains = null; }
+    if (!reduced) {
+      try {
+        grains = new GrainField(grainCanvas.current!, Math.round(Math.min(GRAINS, (layout.width * layout.height) / 16)));
+        grains.resize(layout.width, layout.height, ratio);
+        grains.scatter();
+      } catch { grains = null; }
+    }
 
     const image = new Image();
     image.decoding = "async";
     image.src = PHOTO;
-    image.onload = async () => {
+    image.onload = () => {
       if (disposed) return;
       if (grains) {
         grains.setPhoto(image, layout.photo);
-        const family = getComputedStyle(document.documentElement).getPropertyValue("--font-brand-serif").trim() || "Georgia";
-        try { await document.fonts.load(`300 120px ${family}`); } catch { /* fallback face */ }
-        grains.setWords([BRAND.name], family, layout.word, 300);
+        grains.setWordmark(layout.word);
+        setCanDevelop(true);
       }
       try {
         const canvas = engineCanvas.current!;
@@ -158,15 +175,15 @@ export function LiveFilm() {
       if (grains) {
         const u = grains.uniforms;
         u.uTime.value = (now - started) / 1000;
-        u.uWord.value = reduced ? 1 : ease(((now - started) / 1000 - 0.6) / 2.4);
-        u.uDevelop.value = ease((scaled - 0.55) / 1.25);
+        u.uWord.value = 1;
+        u.uDevelop.value = ease((scaled - 1) / 0.95);
         u.uPointer.value.set(s.screen.x, s.screen.y);
         u.uPush.value += ((now - s.lastMove < 600 ? 1 : 0) - u.uPush.value) * 0.08;
-        if (scaled < LEAD + 0.2) grains.render();
+        if (scaled >= 1 && scaled < LEAD) grains.render();
       }
 
       // The engine only works once the photograph has developed.
-      if (renderer && engine && texture && scaled > LEAD - 0.4) {
+      if (renderer && engine && texture && scaled > LEAD - 0.4 && scaled < total) {
         const index = Math.min(chapters.length - 1, Math.max(0, Math.floor(scaled - LEAD)));
         const chapter = chapters[index];
         const local = clamp01(scaled - LEAD - index);
@@ -193,6 +210,7 @@ export function LiveFilm() {
       disposed = true;
       cancelAnimationFrame(frame);
       grains?.dispose();
+      engine?.dispose();
       texture?.dispose();
       renderer?.dispose();
     };
@@ -200,11 +218,12 @@ export function LiveFilm() {
 
   const onPointer = (event: React.PointerEvent) => {
     const s = live.current;
-    s.screen = { x: event.clientX, y: event.clientY };
+    const bounds = stage.current!.getBoundingClientRect();
+    s.screen = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
     s.lastMove = performance.now();
     if (!layout) return;
-    const x = (event.clientX - layout.photo.x) / layout.photo.width;
-    const y = (event.clientY - layout.photo.y) / layout.photo.height;
+    const x = (s.screen.x - layout.photo.x) / layout.photo.width;
+    const y = (s.screen.y - layout.photo.y) / layout.photo.height;
     if (x > -0.05 && x < 1.05 && y > -0.05 && y < 1.05) { s.pointer.x = clamp01(x); s.pointer.y = clamp01(y); }
     else s.lastMove = Math.min(s.lastMove, performance.now() - 2400);
   };
@@ -212,63 +231,76 @@ export function LiveFilm() {
   const jump = (target: number) => {
     const element = section.current;
     if (!element) return;
-    const travel = element.offsetHeight - window.innerHeight;
-    window.scrollTo({ top: element.offsetTop + ((target + 0.15) / total) * travel, behavior: "smooth" });
+    const frame = stage.current!;
+    const travel = element.offsetHeight - frame.offsetHeight;
+    const start = window.scrollY + element.getBoundingClientRect().top - parseFloat(getComputedStyle(frame).top);
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({ top: start + ((target + 0.15) / total) * travel, behavior: reduced ? "instant" : "smooth" });
   };
 
   const chapterIndex = segment - LEAD;
   const chapter = chapterIndex >= 0 ? chapters[chapterIndex] : null;
   const developed = segment >= LEAD;
-  const photoStyle = layout ? { left: layout.photo.x, top: layout.photo.y, width: layout.photo.width, height: layout.photo.height } : undefined;
+  const developing = segment === 1 && canDevelop;
+  const showEngine = developed && engineReady && !engineFailed;
   const finale = chapter?.id === "deliver";
 
   return (
     <section ref={section} className="sg-film" style={{ height: `${total * 100}vh` }} aria-label="Silvergrain, shown on its own engine" onPointerMove={onPointer}>
-      <div className="sg-film-stage">
-        <canvas ref={grainCanvas} className="sg-film-grains" aria-hidden style={{ opacity: developed && engineReady ? 0 : 1 }} />
-        <div className="sg-film-photo" style={photoStyle} data-visible={(developed && (engineReady || engineFailed)) || undefined}>
-          {engineFailed ? <img src={PHOTO} alt="A dark green Firebird against a pale wall" /> : <canvas ref={engineCanvas} aria-label="The sample photograph, rendered live as you scroll" />}
-          {caption && <span className="sg-film-caption" key={caption}>{caption}</span>}
-          <span className="sg-film-live" aria-hidden><i />Live on your device · {stats.fps || "—"} fps</span>
-        </div>
+      <div ref={stage} className="sg-film-stage">
+        <div className="sg-film-layout">
+          <figure className="sg-film-carrier">
+            <div ref={photo} className="sg-film-photo" data-visible="" data-developing={developing || undefined}>
+              {/* The actual engine input doubles as the first paint and the WebGL fallback. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={PHOTO} width={2000} height={2500} fetchPriority="high" alt="A dark green Firebird parked against a pale wall" />
+              <canvas ref={engineCanvas} hidden={!showEngine} aria-label="The sample photograph, rendered live as you scroll" />
+              {caption && showEngine && <span className="sg-film-caption" key={caption}>{caption}</span>}
+            </div>
+            <figcaption><span>{chapter ? `${chapter.number} / ${chapter.label}` : "00 / Original"}</span>
+              <span>{showEngine && stats.fps ? `${stats.fps} fps` : "4 × 5"}</span>
+            </figcaption>
+          </figure>
+          <div className="sg-film-copy">
+            <div className="sg-film-hero" data-hidden={segment > 0 || undefined} inert={segment > 0}>
+              <h1 ref={title}><SilvergrainWordmark /><span className="sr-only"> — {BRAND.descriptor}</span></h1>
+              <p className="sg-film-tagline">{BRAND.tagline}</p>
+              <p className="sg-film-lede">A private digital darkroom with {STOCKS.length} film stocks, {EFFECTS.length} effects, and a full set of colour and masking tools. Develop every photograph on your own device.</p>
+              <div className="sg-film-cta">
+                <a className="sg-button sg-button-primary" href="/editor">Open the darkroom <span aria-hidden>↗</span></a>
+                <a className="sg-button" href="/editor?sample=1">Edit our sample</a>
+              </div>
+              <button type="button" className="sg-film-cue" onClick={() => jump(1)}>Scroll to develop <span aria-hidden>↓</span></button>
+            </div>
 
-        <div className="sg-film-hero" data-hidden={segment > 0 || undefined}>
-          <h1 className="sg-sr">{BRAND.name}: {BRAND.descriptor}</h1>
-          <p className="sg-film-tagline">{BRAND.tagline}</p>
-          <p className="sg-film-lede">A darkroom that develops every photograph on your own device. Pro color, masks, {STOCKS.length} film stocks and {EFFECTS.length} creative effects, with nothing uploaded and no AI.</p>
-          <div className="sg-film-cta">
-            <a className="sg-button sg-button-primary" href="/editor">Open the darkroom</a>
-            <a className="sg-button" href="/editor?sample=1">Edit our sample</a>
-          </div>
-          <p className="sg-film-cue" aria-hidden><span />Scroll to develop</p>
-        </div>
+            <div className="sg-film-develop" data-shown={segment === 1 || undefined} aria-hidden={segment !== 1}>
+              <p className="sg-kicker">Development</p>
+              <h2>Every grain finds its place.</h2>
+              <p>Dark tones arrive first, the way a print comes up in the tray. From here on, your scroll is the slider and the photograph is rendered live.</p>
+            </div>
 
-        <div className="sg-film-develop" data-shown={segment === 1 || undefined} aria-hidden={segment !== 1}>
-          <p className="sg-kicker">Development</p>
-          <h2>Every grain finds its place.</h2>
-          <p>Dark tones arrive first, the way a print comes up in the tray. From here on, your scroll is the slider and the photograph is rendered live.</p>
-        </div>
-
-        {chapter && (
-          <div className={`sg-film-panel ${finale ? "sg-film-finale" : ""}`} key={chapter.id}>
-            <p className="sg-kicker"><span>{chapter.number}</span>{chapter.label}{chapter.id === "studio" ? " · Mac" : ""}</p>
-            <h2>{chapter.title}</h2>
-            <p className="sg-film-body">{finale ? "Every frame on this page was rendered by the same engine that exports your photographs, here, on your graphics card. Nothing was uploaded." : chapter.body}</p>
-            {readouts.length > 0 && !finale && (
-              <dl className="sg-readouts">{readouts.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl>
+            {chapter && (
+              <div className={`sg-film-panel ${finale ? "sg-film-finale" : ""}`} key={chapter.id}>
+                <p className="sg-kicker"><span>{chapter.number}</span>{chapter.label}{chapter.id === "studio" ? " · Mac" : ""}</p>
+                <h2>{chapter.title}</h2>
+                <p className="sg-film-body">{finale && engineFailed ? "This device is showing the original photograph. The live darkroom preview needs WebGL." : finale ? "Every frame on this page was rendered by the same engine that exports your photographs, here, on your graphics card. Nothing was uploaded." : chapter.body}</p>
+                {readouts.length > 0 && !finale && (
+                  <dl className="sg-readouts">{readouts.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl>
+                )}
+                {finale && !engineFailed && (
+                  <dl className="sg-readouts sg-proof">
+                    <div><dt>Frames rendered while you scrolled</dt><dd>{stats.frames.toLocaleString()}</dd></div>
+                    <div><dt>Megapixels processed</dt><dd>{Math.round(stats.megapixels).toLocaleString()}</dd></div>
+                  </dl>
+                )}
+                <ul className="sg-chips">{chapter.capabilities.map((item) => <li key={item}>{item}</li>)}</ul>
+                {!finale && <p className="sg-film-gesture">{chapter.gesture.replace("Open Studio from the toolbar once you are in.", "Available in Silvergrain for Mac.")}</p>}
+              </div>
             )}
-            {finale && (
-              <dl className="sg-readouts sg-proof">
-                <div><dt>Frames rendered while you scrolled</dt><dd>{stats.frames.toLocaleString()}</dd></div>
-                <div><dt>Megapixels processed</dt><dd>{Math.round(stats.megapixels).toLocaleString()}</dd></div>
-              </dl>
-            )}
-            <ul className="sg-chips">{chapter.capabilities.map((item) => <li key={item}>{item}</li>)}</ul>
-            {!finale && <p className="sg-film-gesture">{chapter.gesture.replace("Open Studio from the toolbar once you are in.", "Available in Silvergrain for Mac.")}</p>}
           </div>
-        )}
-
-        <nav className="sg-film-rail" aria-label="Film chapters">
+        </div>
+        <canvas ref={grainCanvas} className="sg-film-grains" aria-hidden data-active={developing || undefined} />
+        <nav ref={rail} className="sg-film-rail" aria-label="Film chapters">
           <button type="button" aria-current={segment < LEAD ? "step" : undefined} onClick={() => jump(0)}><span>00</span>Develop</button>
           {chapters.map((item, i) => (
             <button type="button" key={item.id} aria-current={segment === LEAD + i ? "step" : undefined} onClick={() => jump(LEAD + i)}><span>{item.number}</span>{item.label}</button>

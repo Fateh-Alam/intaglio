@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { SilvergrainMark } from "../../components/brand/SilvergrainMark";
+import { SilvergrainMark, SilvergrainWordmark } from "../../components/brand/SilvergrainMark";
 import {
   IconArrowBackUp, IconArrowForwardUp, IconChartHistogram, IconChevronDown, IconCommand, IconDownload,
   IconLayoutSidebarLeftCollapse, IconLayoutSidebarLeftExpand,
@@ -11,10 +11,6 @@ import { FORMAT } from "../../lib/brand";
 import { Button, IconButton } from "../../ui/Controls";
 import { MenuItem, Popover } from "../../ui/Popover";
 import { useShell } from "./useShell";
-
-export function BrandMark({ size = 22 }: { size?: number }) {
-  return <SilvergrainMark size={size} />;
-}
 
 function MenuAction({ label, shortcut, onSelect, children }: { label: string; shortcut?: string; onSelect?: () => void; children?: React.ReactNode }) {
   const className = "ui-focus flex h-8 w-full cursor-pointer items-center justify-between rounded-[8px] px-2.5 text-left text-[12px] text-[var(--ui-text-2)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ui-text)]";
@@ -43,7 +39,8 @@ export function TopBar({ onOpenStudio }: { onOpenStudio?: () => void } = {}) {
     <header className="relative z-50 flex h-12 shrink-0 items-center gap-2 border-b border-[var(--ui-line)] bg-[var(--ui-chrome)] px-2.5">
       <div className="flex min-w-0 flex-1 items-center gap-1">
         <div className="hidden items-center gap-2 px-1.5 text-[var(--ui-text)] min-[360px]:flex">
-          <BrandMark />
+          <SilvergrainMark size={27} title="Silvergrain" />
+          <span aria-hidden="true" className="hidden xl:block"><SilvergrainWordmark /></span>
         </div>
         {onOpenStudio && <button type="button" onClick={onOpenStudio} className="ui-focus rounded-[8px] px-2.5 py-2 text-[12.5px] text-[var(--ui-text-2)] hover:bg-white/[0.06] hover:text-[var(--ui-text)]">Studio</button>}
         <span role="status" title={draftStatus} className={draftStatus.startsWith("Local save failed") ? "text-xs text-amber-300" : "sr-only lg:not-sr-only lg:text-xs lg:text-[var(--ui-text-3)]"}>{draftStatus}</span>

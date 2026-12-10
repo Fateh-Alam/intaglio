@@ -1,34 +1,50 @@
-/**
- * Regenerates Silvergrain's icons from the same grain maths as the in-app mark.
- *
- *   node scripts/brand-assets.ts            # logo.svg, favicons, PWA icons
- *   node scripts/brand-assets.ts --mac      # also writes src-tauri/icon-source.png (1024px)
- *
- * Rasterizes through headless Chromium (Playwright), already a dev dependency.
+/** Regenerate Silvergrain artwork from the Edgeprint master outlines.
+ *  node scripts/brand-assets.ts [--mac]
+ *  --mac also refreshes the artwork used by the native app bundle.
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
-import { markGrains } from "../app/components/brand/markGrains.ts";
+import shapes from "../app/components/brand/edgeprint.json" with { type: "json" };
 
 const root = join(import.meta.dirname, "..");
-const GRAPHITE = "#0b0b0c";
-const SILVER = "#d6d8dc";
-const SELENIUM = "#c08a6b";
+const ink = "#24364a", paper = "#dfebe8", night = "#12202d";
+const mark = `<path fill-rule="evenodd" d="${shapes.mark}"/>`;
+const word = `<path fill-rule="evenodd" d="${shapes.word}"/>`;
 
-function tile(size: number, detailed: boolean): string {
-  const grains = detailed ? markGrains(520) : markGrains(34, 11);
-  const radius = size * 0.34;
-  const centre = size / 2;
-  const corner = size * 0.225;
-  const ring = detailed ? size * 0.006 : size * 0.028;
-  const dots = grains.map((g) => `<circle cx="${(centre + g.x * radius).toFixed(2)}" cy="${(centre + g.y * radius).toFixed(2)}" r="${(g.r * radius).toFixed(2)}"/>`).join("");
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-  <defs><radialGradient id="g" cx="38%" cy="32%" r="80%"><stop offset="0" stop-color="#1d1d20"/><stop offset="1" stop-color="${GRAPHITE}"/></radialGradient></defs>
-  <rect width="${size}" height="${size}" rx="${corner}" fill="url(#g)"/>
-  <circle cx="${centre}" cy="${centre}" r="${radius * 0.985}" fill="none" stroke="${SELENIUM}" stroke-opacity="0.55" stroke-width="${ring}"/>
-  <g fill="${SILVER}">${dots}</g>
-</svg>`;
+function svg(width: number, height: number, view: string, body: string) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${view}">${body}</svg>`;
+}
+
+function tile(size: number, scale: number, desktop = false) {
+  const margin = (100 - 100 * scale) / 2;
+  const corner = desktop ? 19 : size <= 32 ? 12 : 0;
+  const field = desktop ? `<rect x="5" y="5" width="90" height="90" rx="${corner}"` : `<rect width="100" height="100" rx="${corner}"`;
+  const cut = size <= 16 ? `<path transform="scale(6.25)" fill-rule="evenodd" d="${shapes.smallMark}"/>` : mark;
+  return svg(size, size, "0 0 100 100", `${field} fill="${ink}"/>
+    <g fill="${paper}" transform="translate(${margin} ${margin}) scale(${scale})">${cut}</g>`);
+}
+
+function documentIcon() {
+  return svg(512, 512, "0 0 100 100", `<path d="M19 5H65L82 22V95H19Z" fill="${paper}"/>
+    <path d="M65 5V22H82" fill="#a8bbbe"/><g fill="${ink}" transform="translate(24 23) scale(.52)">${mark}</g>
+    <path d="M29 79H71M29 84H55" stroke="${ink}" stroke-width="1.25"/>`);
+}
+
+function shareCard() {
+  const photo = readFileSync(join(root, "public/landing/frame-original.jpg")).toString("base64");
+  const punches = Array.from({ length: 14 }, (_, i) =>
+    `<path d="M773 ${49 + 37 * i}h10v15h-10z M1154 ${49 + 37 * i}h10v15h-10z"/>`).join("");
+  return svg(1200, 630, "0 0 1200 630", `<rect width="1200" height="630" fill="${ink}"/>
+    <g transform="translate(51 50) scale(.83)" fill="${paper}">${mark}</g>
+    <svg x="52" y="229" width="661" height="135" viewBox="0 0 ${shapes.width} ${shapes.height}" fill="${paper}">${word}</svg>
+    <text x="52" y="438" fill="${paper}" font-family="system-ui,sans-serif" font-size="38">The precision darkroom.</text>
+    <path d="M52 558H711" stroke="#91aab5"/><text x="52" y="593" fill="${paper}" font-family="monospace" font-size="18">silvergrain.fatehalam.com</text>
+    <rect x="760" y="32" width="416" height="566" fill="${night}"/>
+    <image x="793" y="64" width="350" height="473" preserveAspectRatio="xMidYMid slice" href="data:image/jpeg;base64,${photo}"/>
+    <g fill="${ink}">${punches}</g><g fill="${paper}" font-family="monospace" font-size="14"><text x="793" y="566">00 / ORIGINAL</text><text x="1143" y="566" text-anchor="end">4 × 5</text></g>`);
 }
 
 /** An ICO file whose images are PNGs (supported by every current browser). */
@@ -48,25 +64,40 @@ function ico(images: Buffer[]): Buffer {
 }
 
 async function main() {
-  const mac = process.argv.includes("--mac");
-  writeFileSync(join(root, "public/logo.svg"), tile(512, true));
+  writeFileSync(join(root, "public/logo.svg"), tile(512, .88));
+  const fileIcon = documentIcon();
+  for (const name of ["archive-file", "vault-file"]) writeFileSync(join(root, `public/${name}.svg`), fileIcon);
   const browser = await chromium.launch();
-  const page = await browser.newPage({ deviceScaleFactor: 1 });
-  const raster = async (svg: string, size: number, path: string) => {
-    await page.setViewportSize({ width: size, height: size });
-    await page.setContent(`<html><body style="margin:0;background:transparent">${svg}</body></html>`);
-    await page.locator("svg").screenshot({ path: join(root, path), omitBackground: true });
-  };
-  await raster(tile(16, false), 16, "public/favicon-16x16.png");
-  await raster(tile(32, false), 32, "public/favicon-32x32.png");
-  await raster(tile(180, true), 180, "public/apple-touch-icon.png");
-  await raster(tile(192, true), 192, "public/android-chrome-192x192.png");
-  await raster(tile(512, true), 512, "public/android-chrome-512x512.png");
-  await raster(tile(512, true), 512, "public/logo.png");
-  writeFileSync(join(root, "app/favicon.ico"), ico([16, 32].map((size) => readFileSync(join(root, `public/favicon-${size}x${size}.png`)))));
-  if (mac) await raster(tile(1024, true), 1024, "src-tauri/icon-source.png");
-  await browser.close();
-  console.log(`Wrote logo.svg, favicon.ico and ${mac ? 7 : 6} PNG icons.`);
+  try {
+    const page = await browser.newPage({ viewport: { width: 1200, height: 1024 }, deviceScaleFactor: 1 });
+    async function raster(art: string, path: string) {
+      await page.setContent(`<body style="margin:0;background:transparent">${art}</body>`);
+      await page.locator("svg").first().screenshot({ path: join(root, path), omitBackground: true });
+    }
+    for (const size of [16, 32]) await raster(tile(size, 1), `public/favicon-${size}x${size}.png`);
+    writeFileSync(join(root, "app/favicon.ico"), ico([16, 32].map(size => readFileSync(join(root, `public/favicon-${size}x${size}.png`)))));
+    await raster(tile(180, .81), "public/apple-touch-icon.png");
+    await raster(tile(192, .81), "public/android-chrome-192x192.png");
+    await raster(tile(512, .68), "public/android-chrome-512x512.png");
+    await raster(tile(512, .88), "public/logo.png");
+    await raster(shareCard(), "public/og-image.png");
+    if (process.argv.includes("--mac")) {
+      const source = "src-tauri/icon-source.png";
+      await raster(tile(1024, .73, true), source);
+      const scratch = mkdtempSync(join(tmpdir(), "edgeprint-icons-"));
+      try {
+        execFileSync(process.execPath, [join(root, "node_modules/@tauri-apps/cli/tauri.js"), "icon", join(root, source), "-o", scratch]);
+        const destination = join(root, "src-tauri/icons");
+        for (const name of readdirSync(destination)) {
+          if (/\.(png|icns|ico)$/.test(name)) copyFileSync(join(scratch, name), join(destination, name));
+        }
+      } finally {
+        rmSync(scratch, { recursive: true, force: true });
+      }
+    }
+  } finally {
+    await browser.close();
+  }
 }
 
 await main();

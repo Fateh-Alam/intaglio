@@ -5,7 +5,7 @@ export const COLOPHON_EVENT = "etch:colophon";
 export const COLOPHON = {
   heading: BRAND.name,
   description: BRAND.shortDescription,
-  typography: "Newsreader, Schibsted Grotesk and IBM Plex Mono",
+  typography: "Silvergrain Edgeprint, Schibsted Grotesk and IBM Plex Mono",
 } as const;
 
 export function isColophonQuery(raw: string): boolean {

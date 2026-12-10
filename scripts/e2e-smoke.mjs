@@ -3,28 +3,23 @@ const baseUrl = process.env.E2E_BASE_URL ?? "http://localhost:3005";
 const checks = [
   {
     path: "/",
-    includes: [
-      "Intaglio",
-      "LOCAL PROCESSING. MEASURABLE OUTPUT.",
-      "Open Darkroom",
-      "Your photographs and edits remain local",
-    ],
+    includes: ["Silvergrain", "edge-header", "Open the darkroom", "Edit our sample"],
   },
   {
     path: "/editor",
-    includes: ["Intaglio", "Open Photograph", "Open Archive"],
+    includes: ["Silvergrain", "Open Photograph", "Open a project"],
   },
   {
     path: "/presets",
-    includes: ["Intaglio Collections", "Print Recipes", "Intaglio Poster Mode"],
+    includes: ["Silvergrain Collections", "Look recipes.", "Search recipes"],
   },
   {
     path: "/changelog",
-    includes: ["Release Journal", "Intaglio", ".intaglio"],
+    includes: ["Release Journal", "Silvergrain", "Notes from the darkroom."],
   },
   {
     path: "/manifest.webmanifest",
-    includes: ["Intaglio", "standalone", "file_handlers", ".intaglio"],
+    includes: ["Silvergrain", "standalone", "file_handlers", ".intaglio"],
   },
   {
     path: "/serwist/sw.js",
@@ -32,7 +27,7 @@ const checks = [
   },
   {
     path: "/archive-file.svg",
-    includes: ["svg", "#B08A52"],
+    includes: ["svg", "#24364a"],
   },
 ];
 

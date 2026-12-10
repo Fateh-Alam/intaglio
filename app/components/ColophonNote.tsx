@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { COLOPHON, COLOPHON_EVENT, openColophon } from "../lib/colophon";
-import { BrandMark } from "../editor/shell/TopBar";
+import { SilvergrainMark, SilvergrainWordmark } from "./brand/SilvergrainMark";
 
 const TAP_WINDOW_MS = 2500;
 const REQUIRED_TAPS = 5;
@@ -24,7 +24,7 @@ export function ColophonCard({ compact = false, titleId, onClose }: ColophonCard
         id={titleId}
         className={`type-display mt-3 text-white ${compact ? "text-[30px] leading-[1.08]" : "text-[38px] leading-[1.05] sm:text-[44px]"}`}
       >
-        {COLOPHON.heading}
+        <SilvergrainWordmark />
       </h2>
       <p className={`mt-5 text-white/70 ${compact ? "text-[13.5px] leading-[1.68]" : "text-[15px] leading-[1.72]"}`}>
         {COLOPHON.description}
@@ -64,7 +64,7 @@ export function ColophonFooterMark({ size = 18 }: { size?: number }) {
 
   return (
     <span onClick={handleClick} className="inline-flex select-none">
-      <BrandMark size={size} />
+      <SilvergrainMark size={size} />
     </span>
   );
 }
@@ -110,7 +110,7 @@ export function ColophonNote() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
             transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
-            className="w-full max-w-[490px] rounded-[16px] border border-white/[0.1] bg-[#0c0c0d] shadow-[0_40px_120px_-20px_rgba(0,0,0,0.95)]"
+            className="w-full max-w-[490px] rounded-sm border border-[var(--ui-line-strong)] bg-[var(--brand-ink)] shadow-[0_40px_120px_-20px_rgba(0,0,0,0.95)]"
             onClick={(event) => event.stopPropagation()}
           >
             <ColophonCard titleId="etch-colophon-title" onClose={() => setIsOpen(false)} />

@@ -11,17 +11,17 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/editor",
     scope: "/",
     display: "standalone",
-    background_color: "#14130f",
-    theme_color: "#14130f",
+    background_color: "#24364a",
+    theme_color: "#24364a",
     icons: [
       {
-        src: "/android-chrome-192x192.png",
+        src: "/android-chrome-192x192.png?brand=edgeprint",
         sizes: "192x192",
         type: "image/png",
         purpose: "any",
       },
       {
-        src: "/android-chrome-512x512.png",
+        src: "/android-chrome-512x512.png?brand=edgeprint",
         sizes: "512x512",
         type: "image/png",
         purpose: "any maskable",
@@ -36,7 +36,7 @@ export default function manifest(): MetadataRoute.Manifest {
         },
         icons: [
           {
-            src: "/android-chrome-512x512.png",
+            src: "/android-chrome-512x512.png?brand=edgeprint",
             sizes: "512x512",
             type: "image/png",
           },

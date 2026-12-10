@@ -6,63 +6,14 @@ import UniformTypeIdentifiers
 // From the repository root:
 // xcrun swift -O scripts/render-mac-icon.swift src-tauri/icons
 let output = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "src-tauri/icons", isDirectory: true)
-let size = 1024
+let source = URL(fileURLWithPath: "src-tauri/icon-source.png")
+guard let data = CGImageSourceCreateWithURL(source as CFURL, nil),
+      let image = CGImageSourceCreateImageAtIndex(data, 0, nil) else {
+    fatalError("Generate the Edgeprint master with node scripts/brand-assets.ts --mac first.")
+}
+let size = image.width
 let colourSpace = CGColorSpace(name: CGColorSpace.sRGB)!
-
-func unit(_ n: Float) -> Float { min(1, max(0, n)) }
-
-func film(_ x: Float, _ y: Float, radius: Float, phase: Float) -> Float {
-    let yy = y * 1.17
-    let a = atan2(yy, x)
-    let shape = 1 + 0.095 * sin(2 * a + phase) + 0.052 * sin(3 * a - phase)
-    return hypot(x, yy) - radius * shape
-}
-
-var bytes = [UInt8](repeating: 0, count: size * size * 4)
-for row in 0..<size {
-    let y = (Float(row) + 0.5) / Float(size) - 0.5
-    for column in 0..<size {
-        let x = (Float(column) + 0.5) / Float(size) - 0.5
-        let sx = abs(x) / 0.415
-        let sy = abs(y) / 0.415
-        let outline = (pow(sx, 5.2) + pow(sy, 5.2))
-        let distance = (pow(outline, 1.0 / 5.2) - 1) * 0.415
-        let alpha = unit(0.5 - distance * Float(size))
-        if alpha == 0 { continue }
-
-        let pool = exp(-10 * hypot(x + 0.17, (y + 0.22) * 0.76))
-        let edge = exp(-abs(distance + 0.0042) * 160)
-        let edgeLight = unit(0.48 - y + x * 0.45)
-        let reflected = exp(-18 * abs(y - 0.13 + 0.23 * x)) * exp(-5 * abs(x + 0.04)) *
-            pow(0.5 + 0.5 * sin(108 * y + 18 * x), 5)
-        let a = film(x + 0.123, y + 0.02, radius: 0.201, phase: 0.55)
-        let b = film(x - 0.119, y - 0.031, radius: 0.139, phase: 3.07)
-        let join = max(0, 0.083 - abs(a - b)) / 0.083
-        let shape = min(a, b) - join * join * 0.083 * 0.25
-        let bead = film(x - 0.255, y + 0.103, radius: 0.042, phase: 1.1)
-        let d = min(shape, bead)
-        let rim = exp(-116 * abs(d))
-        let innerRim = exp(-161 * abs(d + 0.011))
-        let halo = exp(-47 * abs(d))
-        let phase = 16 * x - 12 * y + 0.7 * sin(15 * y)
-        let glint = pow(0.5 + 0.5 * cos(phase), 3)
-        let metal = rim * (0.36 + 0.44 * glint) + halo * 0.094 + innerRim * 0.095
-        let red = 0.051 + pool * 0.079 + edge * 0.095 * edgeLight + reflected * 0.08 + metal * 0.91
-        let green = 0.047 + pool * 0.059 + edge * 0.078 * edgeLight + reflected * 0.054 + metal * (0.56 + 0.14 * glint)
-        let blue = 0.046 + pool * 0.043 + edge * 0.062 * edgeLight + reflected * 0.031 + metal * (0.32 + 0.24 * glint)
-        let index = (row * size + column) * 4
-        bytes[index] = UInt8((unit(red) * alpha * 255).rounded())
-        bytes[index + 1] = UInt8((unit(green) * alpha * 255).rounded())
-        bytes[index + 2] = UInt8((unit(blue) * alpha * 255).rounded())
-        bytes[index + 3] = UInt8((alpha * 255).rounded())
-    }
-}
-
 let alphaInfo = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue)
-let image = CGImage(width: size, height: size, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: size * 4,
-                    space: colourSpace, bitmapInfo: alphaInfo,
-                    provider: CGDataProvider(data: Data(bytes) as CFData)!, decode: nil,
-                    shouldInterpolate: true, intent: .defaultIntent)!
 
 func png(_ target: URL, pixels: Int) {
     let raster: CGImage

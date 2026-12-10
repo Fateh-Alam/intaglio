@@ -1,10 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { IconArchive, IconBrush, IconCamera, IconFileText } from "@tabler/icons-react";
-import { BRAND, FORMAT } from "../lib/brand";
-import { BrandMark } from "../editor/shell/TopBar";
-import { ColophonFooterMark } from "../components/ColophonNote";
+import { FORMAT } from "../lib/brand";
+import { SiteHeader, SiteFooter } from "../components/brand/SiteChrome";
 
 const entries = [
   {
@@ -41,35 +39,14 @@ const entries = [
 
 export default function Changelog() {
   return (
-    <div className="ui-root flex min-h-screen flex-col overflow-x-clip bg-[#0b0b0c] text-white">
-      <header className="sticky top-0 z-50 border-b border-white/[0.06] bg-[#0b0b0c]/75 backdrop-blur-xl">
-        <nav className="mx-auto flex h-14 max-w-[1200px] items-center justify-between px-4 sm:px-6" aria-label="Main">
-          <Link href="/" className="ui-focus flex items-center gap-2.5 rounded-[8px]">
-            <BrandMark size={20} />
-            <span className="text-[14px] font-semibold tracking-[-0.01em]">{BRAND.name}</span>
-          </Link>
-          <div className="flex items-center gap-1">
-            <Link href="/" className="ui-focus hidden rounded-full px-3 py-1.5 text-[13px] text-white/60 transition-colors hover:text-white sm:block">
-              Home
-            </Link>
-            <Link href="/presets" className="ui-focus hidden rounded-full px-3 py-1.5 text-[13px] text-white/60 transition-colors hover:text-white md:block">
-              Recipes
-            </Link>
-            <Link href="/editor" className="ui-focus ml-2 inline-flex h-8 items-center rounded-full bg-white px-3.5 text-[13px] font-semibold text-[#0c0c0d] transition-colors hover:bg-[#ececee]">
-              Open editor
-            </Link>
-          </div>
-        </nav>
-      </header>
+    <div className="ui-root edge-public flex min-h-screen flex-col">
+      <SiteHeader current="/changelog" />
 
       <main className="relative flex-1">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-[440px] bg-[radial-gradient(50%_60%_at_30%_0%,var(--ui-accent-soft),transparent_70%)]"
-        />
-        <section className="relative mx-auto max-w-[920px] px-4 pb-24 pt-16 sm:px-6 lg:pt-20">
+
+        <section className="relative mx-auto max-w-[920px] px-4 pb-24 pt-14 sm:px-6 lg:pt-20">
           <div className="max-w-2xl">
-            <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-[#7aafff]">
+            <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-[var(--ui-accent-strong)]">
               Release Journal
             </p>
             <h1 className="type-display mt-4 text-[48px] leading-[1.02] text-white sm:text-[64px]">
@@ -86,12 +63,12 @@ export default function Changelog() {
               return (
                 <article
                   key={entry.title}
-                  className="grid gap-4 rounded-[20px] bg-white/[0.025] p-6 ring-1 ring-inset ring-white/[0.06] sm:grid-cols-[120px_44px_1fr] sm:items-start sm:gap-5"
+                  className="grid gap-4 rounded-xs bg-white/[0.025] p-6 ring-1 ring-inset ring-white/[0.06] sm:grid-cols-[120px_44px_1fr] sm:items-start sm:gap-5"
                 >
                   <time className="ui-num pt-1 text-[12.5px] font-medium text-white/40">
                     {entry.date}
                   </time>
-                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] bg-[var(--ui-accent-soft)] text-[var(--ui-accent-strong)]">
+                  <div className="grid h-11 w-11 shrink-0 place-items-center rounded-xs bg-[var(--ui-accent-soft)] text-[var(--ui-accent-strong)]">
                     <Icon size={19} stroke={1.7} />
                   </div>
                   <div>
@@ -109,20 +86,7 @@ export default function Changelog() {
         </section>
       </main>
 
-      <footer className="border-t border-white/[0.06]">
-        <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div className="flex items-center gap-2.5 text-white/80">
-            <ColophonFooterMark size={18} />
-            <span className="text-[13px] font-semibold">{BRAND.name}</span>
-            <span className="text-[13px] text-white/35">· Photos stay on your device.</span>
-          </div>
-          <nav aria-label="Footer" className="flex gap-5 text-[13px] text-white/45">
-            <Link href="/" className="ui-focus rounded hover:text-white">Home</Link>
-            <Link href="/editor" className="ui-focus rounded hover:text-white">Editor</Link>
-            <Link href="/presets" className="ui-focus rounded hover:text-white">Recipes</Link>
-          </nav>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

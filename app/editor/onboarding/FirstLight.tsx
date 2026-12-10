@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS } from "../pageTypes";
 import { IntaglioRenderer } from "../render/IntaglioRenderer";
 import { markPhotoTexture } from "../render/sourceTexture";
 import type { EditorSettings } from "../../types/editor";
-import { SilvergrainMark } from "../../components/brand/SilvergrainMark";
+import { SilvergrainLockup, SilvergrainWordmark } from "../../components/brand/SilvergrainMark";
 import { BRAND } from "../../lib/brand";
 import { buildChapters, type IntroChapter, type IntroDestination, type Pointer, type Readout } from "./chapters";
 import { GrainField, type Rect } from "./grainField";
@@ -227,15 +227,12 @@ export function FirstLight({ exit, studio, linkPhrase }: { exit: (choice: IntroE
     const image = new Image();
     image.decoding = "async";
     image.src = PHOTO;
-    image.onload = async () => {
+    image.onload = () => {
       if (disposed) return;
       s.photoLoadedAt = performance.now();
       if (grains) {
         grains.setPhoto(image, layout.photo);
-        const family = getComputedStyle(document.documentElement).getPropertyValue("--font-brand-serif").trim() || "Georgia";
-        try { await document.fonts.load(`300 120px ${family}`); } catch { /* use the fallback face */ }
-        if (disposed) return;
-        grains.setWords([BRAND.name], family, layout.word, 300);
+        grains.setWordmark(layout.word);
       }
       try {
         const canvas = engineCanvas.current!;
@@ -472,7 +469,7 @@ export function FirstLight({ exit, studio, linkPhrase }: { exit: (choice: IntroE
       </div>
 
       <header className="fl-top">
-        <span className="fl-brand"><SilvergrainMark size={22} /><span className="brand-wordmark">{BRAND.name}</span></span>
+        <span className="fl-brand"><SilvergrainLockup /></span>
         <span className="fl-top-actions">
           <button type="button" className="fl-ghost" onClick={() => exit({ kind: "close" })}>Skip</button>
         </span>
@@ -480,7 +477,7 @@ export function FirstLight({ exit, studio, linkPhrase }: { exit: (choice: IntroE
 
       {index === 0 && keepsakeStage === "none" && !keepsake && (
         <section className="fl-arrival" aria-live="polite">
-          <h1 className={staticArrival ? "fl-static-wordmark" : "fl-sr"}>{BRAND.name}</h1>
+          <h1 className={staticArrival ? "fl-static-wordmark" : "fl-sr"}><SilvergrainWordmark /></h1>
           <p className="fl-tagline" data-shown={!developed || staticArrival || undefined}>{BRAND.tagline}</p>
           <button type="button" className="fl-develop" onClick={() => go(1)}>
             <span>Develop the photograph</span>

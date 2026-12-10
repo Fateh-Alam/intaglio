@@ -19,6 +19,7 @@ test("the landing film develops on the live engine and the library renders real 
   await expect(film.getByRole("heading", { name: "Shape the light itself." })).toBeVisible();
   const photo = film.locator(".sg-film-photo");
   await expect(photo).toHaveAttribute("data-visible");
+  await expect(photo.locator("canvas")).toBeVisible();
   const frame = await photo.screenshot();
   expect(frame.length, "the live engine painted the photograph").toBeGreaterThan(20_000);
 
@@ -28,4 +29,18 @@ test("the landing film develops on the live engine and the library renders real 
   await expect(page.locator("#film-stocks .sg-tile img").first()).toBeVisible();
 
   expect(errors).toEqual([]);
+});
+
+test.describe("Edgeprint on the first mobile paint", () => {
+  test.use({ viewport: { width: 375, height: 667 }, javaScriptEnabled: false });
+
+  test("the wordmark, original photo and darkroom link arrive in the first viewport", async ({ page }) => {
+    await page.goto("/");
+    const cover = page.locator(".sg-film-hero");
+    await expect(page.locator(".edge-header")).toHaveCSS("display", "flex");
+    await expect(cover.getByRole("heading", { level: 1 })).toContainText("Silvergrain");
+    await expect(cover.locator(".brand-wordmark svg")).toBeInViewport({ ratio: 1 });
+    await expect(cover.getByRole("link", { name: /Open the darkroom/ })).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(".sg-film-photo img")).toBeInViewport({ ratio: 1 });
+  });
 });

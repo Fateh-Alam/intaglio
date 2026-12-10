@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   IconDownload,
@@ -11,10 +10,10 @@ import {
   IconUpload,
   IconX,
 } from "@tabler/icons-react";
-import { BRAND, FORMAT, RECIPE_FILE_ACCEPT, STORAGE_KEYS, isRecipeFilename } from "../lib/brand";
+import { FORMAT, RECIPE_FILE_ACCEPT, STORAGE_KEYS, isRecipeFilename } from "../lib/brand";
 import { isColophonQuery } from "../lib/colophon";
-import { ColophonCard, ColophonFooterMark } from "../components/ColophonNote";
-import { BrandMark } from "../editor/shell/TopBar";
+import { ColophonCard } from "../components/ColophonNote";
+import { SiteHeader, SiteFooter } from "../components/brand/SiteChrome";
 
 import { PRESETS } from "../lib/presets";
 import { IntaglioRecipe } from "../types/recipe";
@@ -44,7 +43,7 @@ const PresetCard: React.FC<PresetCardProps> = ({
 
   return (
     <article
-      className={`group relative flex h-full flex-col rounded-[20px] p-5 ring-1 ring-inset transition-colors ${
+      className={`group relative flex h-full flex-col rounded-xs p-5 ring-1 ring-inset transition-colors ${
         isEtchSignature
           ? "bg-white/[0.03] ring-[var(--ui-accent)]/25 hover:bg-white/[0.045] hover:ring-[var(--ui-accent)]/40"
           : "bg-white/[0.025] ring-white/[0.06] hover:bg-white/[0.04]"
@@ -57,7 +56,7 @@ const PresetCard: React.FC<PresetCardProps> = ({
         <button
           type="button"
           onClick={onToggleFavorite}
-          className={`ui-focus grid h-8 w-8 shrink-0 place-items-center rounded-[8px] transition-colors ${
+          className={`ui-focus grid h-8 w-8 shrink-0 place-items-center rounded-xs transition-colors ${
             isFavorite
               ? "bg-[var(--ui-accent-soft)] text-[var(--ui-accent-strong)]"
               : "text-white/40 hover:bg-white/[0.06] hover:text-white"
@@ -75,14 +74,14 @@ const PresetCard: React.FC<PresetCardProps> = ({
 
       <div className="mt-4 flex flex-wrap gap-1.5">
         {preset.source === "imported" && (
-          <span className="rounded-full bg-[var(--ui-accent-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--ui-accent-strong)]">
+          <span className="rounded-xs bg-[var(--ui-accent-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--ui-accent-strong)]">
             Imported
           </span>
         )}
         {preset.tags.map((tag: string) => (
           <span
             key={tag}
-            className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+            className={`rounded-xs px-2.5 py-0.5 text-[11px] font-medium ${
               tag === "Silvergrain Signatures"
                 ? "bg-[var(--ui-accent-soft)] text-[var(--ui-accent-strong)]"
                 : "bg-white/[0.05] text-white/55"
@@ -242,35 +241,14 @@ export default function PresetsPage() {
   };
 
   return (
-    <div className="ui-root flex min-h-screen flex-col overflow-x-clip bg-[#0b0b0c] text-white">
-      <header className="sticky top-0 z-50 border-b border-white/[0.06] bg-[#0b0b0c]/75 backdrop-blur-xl">
-        <nav className="mx-auto flex h-14 max-w-[1200px] items-center justify-between px-4 sm:px-6" aria-label="Main">
-          <Link href="/" className="ui-focus flex items-center gap-2.5 rounded-[8px]">
-            <BrandMark size={20} />
-            <span className="text-[14px] font-semibold tracking-[-0.01em]">{BRAND.name}</span>
-          </Link>
-          <div className="flex items-center gap-1">
-            <Link href="/" className="ui-focus hidden rounded-full px-3 py-1.5 text-[13px] text-white/60 transition-colors hover:text-white sm:block">
-              Home
-            </Link>
-            <Link href="/changelog" className="ui-focus hidden rounded-full px-3 py-1.5 text-[13px] text-white/60 transition-colors hover:text-white md:block">
-              What’s new
-            </Link>
-            <Link href="/editor" className="ui-focus ml-2 inline-flex h-8 items-center rounded-full bg-white px-3.5 text-[13px] font-semibold text-[#0c0c0d] transition-colors hover:bg-[#ececee]">
-              Open editor
-            </Link>
-          </div>
-        </nav>
-      </header>
+    <div className="ui-root edge-public flex min-h-screen flex-col">
+      <SiteHeader current="/presets" />
 
       <main className="relative flex-1">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-[440px] bg-[radial-gradient(50%_60%_at_50%_0%,var(--ui-accent-soft),transparent_70%)]"
-        />
-        <div className="relative mx-auto max-w-[1200px] px-4 pb-24 pt-16 sm:px-6 lg:pt-20">
+
+        <div className="relative mx-auto max-w-[1200px] px-4 pb-24 pt-14 sm:px-6 lg:pt-20">
           <div className="max-w-[660px]">
-            <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-[#7aafff]">
+            <p className="text-[12px] font-medium uppercase tracking-[0.14em] text-[var(--ui-accent-strong)]">
               Silvergrain Collections
             </p>
             <h1 className="type-display mt-4 text-[48px] leading-[1.02] text-white sm:text-[64px]">
@@ -282,7 +260,7 @@ export default function PresetsPage() {
           </div>
 
           {/* Search, import & tag filters */}
-          <div className="mt-10 rounded-[20px] bg-white/[0.025] p-4 ring-1 ring-inset ring-white/[0.06] sm:p-5">
+          <div className="mt-10 rounded-xs bg-white/[0.025] p-4 ring-1 ring-inset ring-white/[0.06] sm:p-5">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto] sm:items-center">
               <div className="relative">
                 <IconSearch size={16} stroke={1.8} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-white/35" />
@@ -290,7 +268,7 @@ export default function PresetsPage() {
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="Search recipes by mood, era, or tag…"
-                  className="h-10 w-full rounded-[11px] bg-black/35 pl-10 pr-9 text-[13.5px] text-white outline-none ring-1 ring-inset ring-white/[0.08] placeholder:text-white/35 focus:ring-[var(--ui-accent)]"
+                  className="h-10 w-full rounded-xs bg-black/35 pl-10 pr-9 text-[13.5px] text-white outline-none ring-1 ring-inset ring-white/[0.08] placeholder:text-white/35 focus:ring-[var(--ui-accent)]"
                 />
                 {query && (
                   <button
@@ -304,7 +282,7 @@ export default function PresetsPage() {
                 )}
               </div>
 
-              <label className="ui-focus inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[11px] bg-[var(--ui-accent-soft)] px-4 text-[13px] font-medium text-[var(--ui-accent-strong)] ring-1 ring-inset ring-[var(--ui-accent)]/35 transition-colors hover:bg-[var(--ui-accent)]/25">
+              <label className="ui-focus inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xs bg-[var(--ui-accent-soft)] px-4 text-[13px] font-medium text-[var(--ui-accent-strong)] ring-1 ring-inset ring-[var(--ui-accent)]/35 transition-colors hover:bg-[var(--ui-accent)]/25">
                 <IconUpload size={15} stroke={1.8} />
                 Import .{FORMAT.recipeExtension}
                 <input
@@ -326,7 +304,7 @@ export default function PresetsPage() {
                     key={tag}
                     aria-pressed={active}
                     onClick={() => setActiveTag(tag)}
-                    className={`ui-focus rounded-full px-3 py-1.5 text-[12px] font-medium transition-colors ${
+                    className={`ui-focus rounded-xs px-3 py-1.5 text-[12px] font-medium transition-colors ${
                       active
                         ? "bg-white text-[#0c0c0d]"
                         : "bg-white/[0.04] text-white/60 ring-1 ring-inset ring-white/[0.07] hover:bg-white/[0.08] hover:text-white"
@@ -355,11 +333,11 @@ export default function PresetsPage() {
                 ))}
               </div>
             ) : isColophonQuery(query) ? (
-              <div className="mx-auto max-w-xl rounded-[18px] bg-[#0c0c0d] ring-1 ring-inset ring-white/[0.1]">
+              <div className="mx-auto max-w-xl rounded-xs bg-[var(--ui-panel)] ring-1 ring-inset ring-white/[0.1]">
                 <ColophonCard />
               </div>
             ) : (
-              <div className="rounded-[20px] bg-white/[0.025] p-12 text-center ring-1 ring-inset ring-white/[0.06]">
+              <div className="rounded-xs bg-white/[0.025] p-12 text-center ring-1 ring-inset ring-white/[0.06]">
                 <p className="text-[14px] font-medium text-white/80">No recipes found</p>
                 <p className="mx-auto mt-2 max-w-md text-[13px] leading-relaxed text-white/45">
                   Clear the search or switch tags to browse the full Silvergrain Look Recipe library.
@@ -370,20 +348,7 @@ export default function PresetsPage() {
         </div>
       </main>
 
-      <footer className="border-t border-white/[0.06]">
-        <div className="mx-auto flex max-w-[1200px] flex-col gap-6 px-4 py-10 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-          <div className="flex items-center gap-2.5 text-white/80">
-            <ColophonFooterMark size={18} />
-            <span className="text-[13px] font-semibold">{BRAND.name}</span>
-            <span className="text-[13px] text-white/35">· Photos stay on your device.</span>
-          </div>
-          <nav aria-label="Footer" className="flex gap-5 text-[13px] text-white/45">
-            <Link href="/" className="ui-focus rounded hover:text-white">Home</Link>
-            <Link href="/editor" className="ui-focus rounded hover:text-white">Editor</Link>
-            <Link href="/changelog" className="ui-focus rounded hover:text-white">What’s new</Link>
-          </nav>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }
