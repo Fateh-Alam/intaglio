@@ -3,7 +3,7 @@ import { SilvergrainLockup } from "../components/brand/SilvergrainMark";
 
 export default function OfflinePage(): React.ReactElement {
   return (
-    <main className="ui-root flex min-h-screen items-center justify-center bg-[var(--brand-ink)] px-6 text-center text-white">
+    <main className="ui-root flex min-h-screen items-center justify-center bg-[var(--brand-graphite)] px-6 text-center text-white">
       <div className="max-w-md edge-start-frame rounded-sm bg-white/[0.025] p-8 ring-1 ring-inset ring-white/[0.07]">
         <div className="mx-auto flex justify-center">
           <SilvergrainLockup />

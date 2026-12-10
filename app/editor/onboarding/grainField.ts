@@ -142,7 +142,7 @@ export class GrainField {
     const fit = Math.min(sample.width / edgeprint.width, sample.height / edgeprint.height);
     context.translate((sample.width - edgeprint.width * fit) / 2, (sample.height - edgeprint.height * fit) / 2);
     context.scale(fit, fit);
-    context.fill(new Path2D(edgeprint.word), "evenodd");
+    context.fill(new Path2D(edgeprint.letters.map(letter => letter.path).join("")), "evenodd");
     this.sampleWord(context, rect, scale);
   }
 

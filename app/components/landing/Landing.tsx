@@ -89,7 +89,7 @@ export function Landing() {
           </div>
         </section>
 
-        <section className="sg-section sg-mac" aria-labelledby="mac-title">
+        <section id="mac" className="sg-section sg-mac" aria-labelledby="mac-title">
           <div className="sg-mac-copy">
             <p className="sg-kicker">Silvergrain for Mac</p>
             <h2 id="mac-title" className="sg-title">Same pixels.<br />Native Metal.</h2>

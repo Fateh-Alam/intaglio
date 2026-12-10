@@ -10,9 +10,9 @@ import { chromium } from "@playwright/test";
 import shapes from "../app/components/brand/edgeprint.json" with { type: "json" };
 
 const root = join(import.meta.dirname, "..");
-const ink = "#24364a", paper = "#dfebe8", night = "#12202d";
+const graphite = "#0b0b0c", silver = "#d6d8dc", gelatin = "#efe8dc", carrier = "#1c1c1e";
 const mark = `<path fill-rule="evenodd" d="${shapes.mark}"/>`;
-const word = `<path fill-rule="evenodd" d="${shapes.word}"/>`;
+const word = `<path fill-rule="evenodd" d="${shapes.letters.map(letter => letter.path).join("")}"/>`;
 
 function svg(width: number, height: number, view: string, body: string) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${view}">${body}</svg>`;
@@ -23,28 +23,28 @@ function tile(size: number, scale: number, desktop = false) {
   const corner = desktop ? 19 : size <= 32 ? 12 : 0;
   const field = desktop ? `<rect x="5" y="5" width="90" height="90" rx="${corner}"` : `<rect width="100" height="100" rx="${corner}"`;
   const cut = size <= 16 ? `<path transform="scale(6.25)" fill-rule="evenodd" d="${shapes.smallMark}"/>` : mark;
-  return svg(size, size, "0 0 100 100", `${field} fill="${ink}"/>
-    <g fill="${paper}" transform="translate(${margin} ${margin}) scale(${scale})">${cut}</g>`);
+  return svg(size, size, "0 0 100 100", `${field} fill="${graphite}"/>
+    <g fill="${silver}" transform="translate(${margin} ${margin}) scale(${scale})">${cut}</g>`);
 }
 
 function documentIcon() {
-  return svg(512, 512, "0 0 100 100", `<path d="M19 5H65L82 22V95H19Z" fill="${paper}"/>
-    <path d="M65 5V22H82" fill="#a8bbbe"/><g fill="${ink}" transform="translate(24 23) scale(.52)">${mark}</g>
-    <path d="M29 79H71M29 84H55" stroke="${ink}" stroke-width="1.25"/>`);
+  return svg(512, 512, "0 0 100 100", `<path d="M19 5H65L82 22V95H19Z" fill="${gelatin}"/>
+    <path d="M65 5V22H82" fill="#b6b2ab"/><g fill="${graphite}" transform="translate(24 23) scale(.52)">${mark}</g>
+    <path d="M29 79H71M29 84H55" stroke="${graphite}" stroke-width="1.25"/>`);
 }
 
 function shareCard() {
   const photo = readFileSync(join(root, "public/landing/frame-original.jpg")).toString("base64");
   const punches = Array.from({ length: 14 }, (_, i) =>
     `<path d="M773 ${49 + 37 * i}h10v15h-10z M1154 ${49 + 37 * i}h10v15h-10z"/>`).join("");
-  return svg(1200, 630, "0 0 1200 630", `<rect width="1200" height="630" fill="${ink}"/>
-    <g transform="translate(51 50) scale(.83)" fill="${paper}">${mark}</g>
-    <svg x="52" y="229" width="661" height="135" viewBox="0 0 ${shapes.width} ${shapes.height}" fill="${paper}">${word}</svg>
-    <text x="52" y="438" fill="${paper}" font-family="system-ui,sans-serif" font-size="38">The precision darkroom.</text>
-    <path d="M52 558H711" stroke="#91aab5"/><text x="52" y="593" fill="${paper}" font-family="monospace" font-size="18">silvergrain.fatehalam.com</text>
-    <rect x="760" y="32" width="416" height="566" fill="${night}"/>
+  return svg(1200, 630, "0 0 1200 630", `<rect width="1200" height="630" fill="${graphite}"/>
+    <g transform="translate(51 50) scale(.83)" fill="${silver}">${mark}</g>
+    <svg x="52" y="229" width="661" height="135" viewBox="0 0 ${shapes.width} ${shapes.height}" fill="${silver}">${word}</svg>
+    <text x="52" y="438" fill="${gelatin}" font-family="system-ui,sans-serif" font-size="38">The precision darkroom.</text>
+    <path d="M52 558H711" stroke="#c08a6b"/><text x="52" y="593" fill="${gelatin}" font-family="monospace" font-size="18">silvergrain.fatehalam.com</text>
+    <rect x="760" y="32" width="416" height="566" fill="${carrier}"/>
     <image x="793" y="64" width="350" height="473" preserveAspectRatio="xMidYMid slice" href="data:image/jpeg;base64,${photo}"/>
-    <g fill="${ink}">${punches}</g><g fill="${paper}" font-family="monospace" font-size="14"><text x="793" y="566">00 / ORIGINAL</text><text x="1143" y="566" text-anchor="end">4 × 5</text></g>`);
+    <g fill="${graphite}">${punches}</g><g fill="${gelatin}" font-family="monospace" font-size="14"><text x="793" y="566">00 / ORIGINAL</text><text x="1143" y="566" text-anchor="end">4 × 5</text></g>`);
 }
 
 /** An ICO file whose images are PNGs (supported by every current browser). */

@@ -14,7 +14,7 @@ export function SilvergrainWordmark({ className = "" }: { className?: string }) 
     <span className={`brand-wordmark ${className}`.trim()}>
       <span className="sr-only">Silvergrain</span>
       <svg viewBox={`0 0 ${shape.width} ${shape.height}`} aria-hidden="true" focusable="false">
-        <path fill="currentColor" fillRule="evenodd" d={shape.word} />
+        {shape.letters.map(letter => <path key={letter.x} fill="currentColor" fillRule="evenodd" d={letter.path} />)}
       </svg>
     </span>
   );

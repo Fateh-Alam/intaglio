@@ -27,7 +27,7 @@ const checks = [
   },
   {
     path: "/archive-file.svg",
-    includes: ["svg", "#24364a"],
+    includes: ["svg", "#0b0b0c"],
   },
 ];
 

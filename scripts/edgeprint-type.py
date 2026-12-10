@@ -84,12 +84,12 @@ def expand(d):
 INK = {char: expand(d) for char, (_, d) in ALPHABET.items()}
 
 
-def letters(text, tracking=4.2):
+def positioned_letters(text, tracking=4.2):
     cursor, shapes = 0, []
     for char in text:
         shapes.append(translate(INK[char], xoff=cursor))
         cursor += ALPHABET[char][0] + tracking
-    return union_all(shapes)
+    return shapes
 
 
 def contours(shape):
@@ -108,19 +108,24 @@ def svg_path(shape):
 
 
 def build_paths():
-    sg = translate(scale(letters("SG", tracking=3), 1.325, 1.325, origin=(0, 0)), 18.175, 23.5)
+    sg = translate(scale(union_all(positioned_letters("SG", tracking=3)), 1.325, 1.325, origin=(0, 0)), 18.175, 23.5)
     punches = [box(82, y, 88, y + 7) for y in (28, 46, 64)]
     plate = Polygon([(6, 14), (94, 14), (94, 80), (87, 87), (6, 87)])
     mark = plate.difference(union_all([sg, *punches]))
-    word = letters("SILVERGRAIN")
+    letters = positioned_letters("SILVERGRAIN")
     # Tight viewBox for fluid sizing without 100-unit icon padding in the lockup.
-    x, y, right, bottom = word.bounds
+    x, y, right, bottom = union_all(letters).bounds
+    glyphs = []
+    for letter in letters:
+        normalized = translate(letter, -x, -y)
+        left, _, end, _ = normalized.bounds
+        glyphs.append({"x": round(left, 3), "width": round(end - left, 3), "path": svg_path(normalized)})
     # A grid-fit optical cut preserves the counters at 16 CSS pixels.
     small = ("M0 1H16V13L14 15H0Z"
              "M3 3H6V4H3V7H5L6 8V12L5 13H2V12H5V9H3L2 8V4Z"
              "M9 3H12V4H9V12H11V9H10V8H12V12L11 13H9L8 12V4Z"
              "M14 4H15V6H14ZM14 7H15V9H14ZM14 10H15V12H14Z")
-    data = {"mark": svg_path(mark), "smallMark": small, "word": svg_path(translate(word, -x, -y)),
+    data = {"mark": svg_path(mark), "smallMark": small, "letters": glyphs,
             "width": round(right - x, 3), "height": round(bottom - y, 3)}
     target = ROOT / "app/components/brand/edgeprint.json"
     target.write_text(json.dumps(data, indent=2) + "\n")
