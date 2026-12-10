@@ -4,7 +4,7 @@ The `silvergrain-prelaunch` Worker handles the route `silvergrain.fatehalam.com/
 
 ## Title frame
 
-Silvergrain’s Edgeprint lockup and custom display type sit around a single amber film negative. The title uses the existing brand line, “Light, held in silver.” The social card and both responsive crops come from the same artwork. The exposure pass and camera move settle within 4.4 seconds. Reduced-motion visitors get the developed frame immediately.
+Silvergrain’s engraved SG plate registers over the amber negative beside “Light, held in silver.” Replay repeats the exposure. The footer carries the private invitation. The poster bundles the same film-counter game, projection and encrypted keepsake as the main website. Reduced-motion visitors get the developed frame and can read the unlocked letter immediately.
 
 The built-in image generator supplied the artwork using this brief:
 

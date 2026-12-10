@@ -11,11 +11,13 @@
   <meta property="og:title" content="Silvergrain — Coming soon">
   <meta property="og:description" content="Light, held in silver. A digital darkroom.">
   <meta property="og:url" content="https://silvergrain.fatehalam.com/">
-  <meta property="og:image" content="https://silvergrain.fatehalam.com/opening/edgeprint-poster.jpg?v=silver">
-  <meta property="og:image:alt" content="Silvergrain’s Edgeprint title beside an amber strip of photographic film. Coming soon.">
+  <meta property="og:image" content="https://silvergrain.fatehalam.com/opening/edgeprint-poster.jpg?v=exposure">
+  <meta property="og:image:alt" content="The silver SG printing plate suspended over a strip of amber film. Light, held in silver.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" type="image/svg+xml" href="/opening/mark.svg?v=silver">
-  <link rel="stylesheet" href="/opening/title.css?v=silver">
+  <link rel="stylesheet" href="/opening/title.css?v=exposure">
+  <link rel="stylesheet" href="/opening/dark-slide.css?v=exposure">
+  <script type="module" src="/opening/projector.js?v=exposure"></script>
   <link rel="preload" href="/opening/edgeprint.woff2" as="font" type="font/woff2" crossorigin>
 </head>
 <body>
@@ -24,18 +26,22 @@
       <img class="lockup" src="/opening/lockup.svg?v=silver" alt="Silvergrain" width="157" height="47">
       <span class="descriptor">The precision darkroom</span>
     </header>
-    <section class="frame" aria-labelledby="title">
+    <section class="frame projecting" aria-labelledby="title">
       <picture>
         <source media="(max-aspect-ratio: 4/5)" srcset="/opening/negative-portrait.webp">
         <img class="negative" src="/opening/negative.webp" alt="" fetchpriority="high" width="1672" height="941">
       </picture>
       <div class="shade" aria-hidden="true"></div>
       <div class="exposure" aria-hidden="true"></div>
-      <h1 id="title">Light, held<br><em>in silver.</em></h1>
+      <h1 id="title"><span>Light, held</span><br><em>in silver.</em></h1>
+      <div class="plate-stage">
+        <div class="plate-tilt" aria-hidden="true"><i></i><i></i><img src="/opening/sg-plate.svg" alt="" width="490" height="430"></div>
+        <button class="opening-replay" type="button">↺ Replay exposure</button>
+      </div>
     </section>
     <footer class="edge">
       <p class="status"><span aria-hidden="true"></span>Coming soon</p>
-      <p class="signature">A Fateh Alam Product<span>.</span></p>
+      <button class="private-line" type="button">If you're who I think you are, click here.</button>
     </footer>
   </main>
 </body>

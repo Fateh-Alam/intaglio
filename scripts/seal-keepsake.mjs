@@ -42,4 +42,5 @@ header.set(salt, 8);
 header.set(iv, 24);
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, Buffer.concat([header, body]));
+writeFileSync(join(root, "prelaunch/public/opening/seal.bin"), Buffer.concat([header, body]));
 console.log(`Sealed ${body.length} bytes to public/first-light/seal.bin${photoPath ? " (with photo)" : ""}.`);

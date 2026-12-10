@@ -71,12 +71,23 @@ h1 {
   color: var(--gelatin);
 }
 h1 em { font-style: normal; }
-.edge { min-height: clamp(3.8rem, 9svh, 5.75rem); border-top: 4px solid var(--selenium); background: var(--gelatin); color: var(--graphite); }
-.status { display: flex; align-items: center; gap: .65rem; margin: 0; font-size: clamp(.8rem, 1vw, 1rem); }
-.status span { width: clamp(.75rem, 1.8vw, 1.65rem); height: 2px; background: var(--selenium); }
-.signature { margin: 0; text-align: right; font: 400 clamp(1.05rem, 2vw, 1.85rem)/1.1 Newsreader, Georgia, serif; }
-.signature span { color: #794c35; }
+.edge { min-height: clamp(3.8rem, 9svh, 5.75rem); border-top: 1px solid #76604b; background: var(--graphite); color: var(--gelatin); }
+.status { display:flex; align-items:center; gap:.65rem; margin:0; white-space:nowrap; font-size:clamp(.76rem,1vw,1rem); }
+.status span { width:24px; height:3px; background:repeating-linear-gradient(90deg,var(--selenium) 0 5px,transparent 5px 8px); }
+.private-line,.opening-replay { cursor:pointer; border:0; font:400 12px/1.45 system-ui,sans-serif; color:#b5aaa0; padding:7px 0; background:transparent; }
+.private-line { text-align:right; }
+.private-line:hover,.opening-replay:hover { color:var(--gelatin); text-decoration:underline; text-underline-offset:4px; }
+.poster button:focus-visible { outline:2px solid var(--selenium); outline-offset:3px; }
+.plate-stage { position:absolute; top:50%; right:6%; width:min(35vw,59svh,640px); transform:translateY(-50%); perspective:1100px; text-align:center; }
+.plate-tilt { position:relative; transform:rotate(-9deg) rotateX(var(--pitch,0deg)) rotateY(var(--yaw,0deg)); transition:transform 380ms ease-out; }
+.plate-tilt img { display:block; width:100%; height:auto; filter:drop-shadow(2px 12px 6px #000a); }
+.plate-tilt i { position:absolute; inset:0; background:#b48260; mask:url("./sg-plate.svg") center/contain no-repeat; opacity:0; }
+.plate-tilt i:nth-child(2) { background:#d6d8dc; }
+.opening-replay { color:#e3d7c8; margin-top:12px; letter-spacing:.025em; text-shadow:0 2px 4px #000; }
+.frame h1 { z-index:1; pointer-events:none; }
+.frame h1 span,.frame h1 em { display:inline-block; }
 @media (max-aspect-ratio: 4/5) {
+  .plate-stage { top:5%; right:16%; transform:none; width:min(62vw,37svh); }
   .negative { height: 77%; object-position: 53% 48%; }
   .frame { min-height: 22rem; align-items: end; }
   .shade { background: linear-gradient(0deg, #080808 13%, #080808ee 25%, #08080855 45%, transparent 62%); }
@@ -94,8 +105,8 @@ h1 em { font-style: normal; }
   h1 { font-size: min(10.8vw, 22svh); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .negative { animation: settle 4.4s cubic-bezier(.17,.61,.29,1) both; }
-  .exposure {
+  .projecting .negative { animation: settle 4.4s cubic-bezier(.17,.61,.29,1) both; }
+  .projecting .exposure {
     background: linear-gradient(110deg, transparent 31%, #d86c312a 47%, #e8a65a38 50%, transparent 66%);
     animation: pass 2.6s ease-out both;
   }
@@ -106,3 +117,16 @@ h1 em { font-style: normal; }
     100% { opacity: 0; transform: translateX(65%); }
   }
 }
+
+@media(prefers-reduced-motion:no-preference) {
+  .projecting .plate-tilt img { animation:plate-strike 2250ms cubic-bezier(.17,.81,.25,1) both; }
+  .projecting .plate-tilt i:first-child { animation:plate-register 1250ms ease-out both; }
+  .projecting .plate-tilt i:nth-child(2) { animation:plate-register 1120ms ease-out 160ms both; }
+  .projecting h1 span,.projecting h1 em { animation:title-print 1200ms cubic-bezier(.17,.81,.2,1) both; }
+  .projecting h1 em { animation-delay:160ms; }
+  @keyframes plate-strike { 0% { opacity:.12; transform:perspective(680px) rotateY(54deg) translate3d(15%,-5%,50px); } 74% { opacity:1; transform:perspective(680px) rotateY(-2deg); } 100% { transform:none; } }
+  @keyframes plate-register { 0% { opacity:0; transform:translate(-15%,4%) scale(.93); } 27% { opacity:.62; } 82%,100% { opacity:0; transform:translate(0,0) scale(1); } }
+  @keyframes title-print { from { color:#aa8069; transform:translateY(.09em); opacity:.35; } }
+}
+@media(max-aspect-ratio:4/5) and (max-height:640px) { .plate-stage { width:min(42vw,28svh); top:3%; right:11%; } .opening-replay { margin-top:0; } }
+@media(prefers-reduced-motion:reduce) { .plate-tilt { transition:none; } .opening-replay { visibility:hidden; } }

@@ -1,11 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef } from "react";
 import { IconArrowUpRight, IconMenu2 } from "@tabler/icons-react";
-import { SilvergrainLockup } from "./SilvergrainMark";
+import { SilvergrainLockup, SilvergrainWordmark } from "./SilvergrainMark";
 import { ColophonFooterMark } from "../ColophonNote";
-import edgeprint from "./edgeprint.json";
+import { ContactPrint } from "./ContactPrint";
+import { openDarkSlide } from "./keepsakeGame";
+import { SEAL_URL } from "../../editor/onboarding/keepsake";
+import "./darkroom.css";
+import "./dark-slide.css";
 
 const mainLinks = [
   { href: "/#library", name: "Library" },
@@ -52,70 +56,23 @@ export function SiteHeader({ current = "/" }: { current?: string }) {
   );
 }
 
-function liftLetter(event: ReactPointerEvent<SVGGElement>) {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const path = event.currentTarget.querySelector("path");
-  if (!path) return;
-  path.getAnimations().forEach(animation => animation.cancel());
-  path.animate([
-    { transform: "none", fill: "currentColor" },
-    { transform: "translateY(-3px) rotate(-3deg)", fill: "var(--brand-selenium)", offset: .25 },
-    { transform: "none", fill: "currentColor" },
-  ], { duration: 525, easing: "ease-out" });
-}
-
 export function SiteFooter() {
   return (
-    <footer className="edge-footer" id="footer" aria-label="Silvergrain">
-      <div className="edge-footer-top">
-        <div className="edge-footer-signature">
-          <Link href="/" className="edge-footer-name">Silvergrain</Link>
-          <h2>A Fateh Alam<br />Product<span>.</span></h2>
-          <p>A digital darkroom for developing photographs on your own device.</p>
-          <Link className="edge-footer-enter" href="/editor">Open the darkroom <IconArrowUpRight size={16} aria-hidden /></Link>
-        </div>
-        <nav className="edge-footer-columns" aria-label="Footer">
-          <div>
-            <h3>Explore</h3>
-            <ul>
-              <li><Link href="/#library">Film library</Link></li>
-              <li><Link href="/#everything">Darkroom tools</Link></li>
-              <li><Link href="/#principles">Principles</Link></li>
-              <li><Link href="/#mac">Silvergrain for Mac</Link></li>
-            </ul>
-          </div>
-          <div>
-            <h3>Darkroom</h3>
-            <ul>
-              <li><Link href="/editor?sample=1">Edit the sample</Link></li>
-              <li><Link href="/presets">Film recipes</Link></li>
-              <li><Link href="/changelog">Release journal</Link></li>
-            </ul>
-          </div>
-          <div>
-            <h3>Good to know</h3>
-            <ul>
-              <li>Photos stay on your device</li>
-              <li>No account needed</li>
-              <li>Works offline after installation</li>
-            </ul>
-          </div>
+    <footer className="sg-last-frame" id="footer" aria-label="Silvergrain">
+      <ContactPrint />
+      <div className="sg-tail">
+        <div className="sg-tail-identity"><ColophonFooterMark size={32} /><SilvergrainWordmark /></div>
+        <nav aria-label="Footer">
+          <Link href="/editor">Open the darkroom ↗</Link>
+          <Link href="/#library">Film library</Link>
+          <Link href="/presets">Recipes</Link>
+          <Link href="/changelog">Journal</Link>
+          <a href="#top">Back to top ↑</a>
         </nav>
-      </div>
-      <div className="edge-footer-imprint" aria-hidden="true">
-        <ColophonFooterMark size={100} />
-        <svg viewBox={`0 0 ${edgeprint.width} ${edgeprint.height}`} focusable="false">
-          {edgeprint.letters.map(letter => (
-            <g key={letter.x} onPointerEnter={liftLetter}>
-              <rect x={letter.x} width={letter.width} height={edgeprint.height} fill="transparent" />
-              <path d={letter.path} fill="currentColor" fillRule="evenodd" pointerEvents="none" />
-            </g>
-          ))}
-        </svg>
-      </div>
-      <div className="edge-footer-bottom">
-        <p>© {new Date().getFullYear()} Fateh Alam</p>
-        <a href="#top">Back to top <span aria-hidden="true">↑</span></a>
+        <div className="sg-tail-credit">
+          <small>© {new Date().getFullYear()} Fateh Alam</small>
+          <button type="button" className="sg-private-line" onClick={event => openDarkSlide(event.currentTarget, SEAL_URL)}>If you&#39;re who I think you are, click here.</button>
+        </div>
       </div>
     </footer>
   );

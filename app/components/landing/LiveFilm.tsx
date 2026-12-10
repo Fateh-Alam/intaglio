@@ -9,6 +9,7 @@ import type { EditorSettings } from "../../types/editor";
 import { buildChapters, STOCKS, type Pointer, type Readout } from "../../editor/onboarding/chapters";
 import { GrainField, type Rect } from "../../editor/onboarding/grainField";
 import { SilvergrainWordmark } from "../brand/SilvergrainMark";
+import stamp from "../brand/edgeprint.json";
 import { BRAND } from "../../lib/brand";
 import { EFFECTS } from "../../editor/effects/catalog";
 
@@ -68,6 +69,7 @@ export function LiveFilm() {
   const [engineReady, setEngineReady] = useState(false);
   const [canDevelop, setCanDevelop] = useState(false);
   const [engineFailed, setEngineFailed] = useState(false);
+  const [exposure, setExposure] = useState(0);
   const live = useRef({ progress: 0, pointer: { x: 0.5, y: 0.5, live: false } as Pointer, lastMove: -Infinity, screen: { x: -9999, y: -9999 }, displayed: {} as Partial<EditorSettings>, frames: 0, pixels: 0 });
 
   useEffect(() => {
@@ -255,15 +257,26 @@ export function LiveFilm() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={PHOTO} width={2000} height={2500} fetchPriority="high" alt="A dark green Firebird parked against a pale wall" />
               <canvas ref={engineCanvas} hidden={!showEngine} aria-label="The sample photograph, rendered live as you scroll" />
+              {segment === 0 && <svg key={exposure} className="sg-film-shutter" data-negative={exposure % 2 === 1 || undefined} viewBox="0 0 100 125" preserveAspectRatio="none" aria-hidden="true">
+                <g className="sg-film-aperture"><g transform="translate(3 16) scale(.94)">
+                  <path d={`M-900 -900H1000V1000H-900Z${stamp.mark}`} fill="#151311" fillRule="evenodd" />
+                  <path d={stamp.mark} fill="none" stroke="#c08a6b" strokeWidth=".36" />
+                </g></g>
+              </svg>}
               {caption && showEngine && <span className="sg-film-caption" key={caption}>{caption}</span>}
             </div>
             <figcaption><span>{chapter ? `${chapter.number} / ${chapter.label}` : "00 / Original"}</span>
+              {segment === 0 && <button type="button" className="sg-film-replay" onClick={() => setExposure(n => n + 1)}>
+                <span className="sg-die-holder" key={exposure}><span className="sg-die" /></span>
+                <span className="sg-replay-label"><span aria-hidden>↺</span> Replay exposure</span>
+                <span className="sg-replay-static">{exposure % 2 === 1 ? "View photograph" : "View SG negative"}</span>
+              </button>}
               <span>{showEngine && stats.fps ? `${stats.fps} fps` : "4 × 5"}</span>
             </figcaption>
           </figure>
           <div className="sg-film-copy">
             <div className="sg-film-hero" data-hidden={segment > 0 || undefined} inert={segment > 0}>
-              <h1 ref={title}><SilvergrainWordmark /><span className="sr-only"> — {BRAND.descriptor}</span></h1>
+              <h1 ref={title}><SilvergrainWordmark className="sg-opening-word" /><span className="sr-only"> — {BRAND.descriptor}</span></h1>
               <p className="sg-film-tagline">{BRAND.tagline}</p>
               <p className="sg-film-lede">A private digital darkroom with {STOCKS.length} film stocks, {EFFECTS.length} effects, and a full set of colour and masking tools. Develop every photograph on your own device.</p>
               <div className="sg-film-cta">

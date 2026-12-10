@@ -55,7 +55,7 @@
 .sg-film-hero h1 .brand-wordmark { width: 100%; display: block; }
 .sg-film-tagline { margin-top: clamp(18px, 3vh, 32px); font-size: clamp(22px, 2.3vw, 37px); font-weight: 500; line-height: 1.12; letter-spacing: -.035em; }
 .sg-film-lede { margin-top: 12px; max-width: 44ch; font-size: clamp(15px, 1.15vw, 18px); line-height: 1.55; color: var(--brand-muted); }
-.sg-film-cta, .sg-final-cta { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 10px; }
+.sg-film-cta { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 10px; }
 .sg-film-cue { margin-top: clamp(18px, 4vh, 40px); display: inline-flex; align-items: center; gap: 12px; padding: 5px 0; color: var(--brand-muted); }
 .sg-film-cue span { color: var(--brand-selenium); font-size: 16px; }
 .sg-film-cue:hover { color: white; }
@@ -75,6 +75,37 @@
 .sg-film-photo > canvas[hidden] { display: none; }
 .sg-film-photo[data-developing] > img { opacity: .15; }
 .sg-film-carrier figcaption { display: flex; align-items: center; justify-content: space-between; height: 31px; font-size: 10px; color: var(--brand-selenium); }
+.sg-film-stage { isolation: isolate; background: radial-gradient(ellipse at 76% 48%, #b5845e16, transparent 52%); }
+.sg-film-shutter { overflow: hidden; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; }
+.sg-film-aperture { transform-origin: 57% 49%; }
+.sg-film-replay { color: var(--brand-gelatin); text-transform: none; font-size: 11px; }
+.sg-replay-static { display: none; }
+.sg-die-holder { position: absolute; right: -8%; bottom: 9%; width: clamp(78px, 10vw, 162px); z-index: 2; transform: rotate(-12deg); }
+.sg-die { display: block; aspect-ratio: 98/86; background: url("/brand/sg-plate.svg") center/contain no-repeat; filter: drop-shadow(2px 7px 3px #000a); }
+.sg-film-replay:is(:hover,:focus-visible) .sg-die { filter: drop-shadow(2px 7px 3px #000a) brightness(1.1); }
+.sg-film-replay:is(:hover,:focus-visible) .sg-replay-label { text-decoration: underline; }
+@media(max-width:780px) {
+  .sg-die-holder { right: -5%; width: clamp(54px, 15vw, 95px); }
+  .sg-film-replay { font-size: 10px; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .sg-film-shutter { animation: sg-gate-light 2650ms both; }
+  .sg-film-aperture { animation: sg-gate-rise 2650ms cubic-bezier(.63,0,.26,1) both; }
+  .sg-die-holder { animation: sg-die-arrival 2650ms cubic-bezier(.19,.88,.24,1) both; }
+  .sg-opening-word path { animation: sg-set-type 900ms cubic-bezier(.18,.8,.2,1) calc(40ms + var(--glyph)*43ms) backwards; transform-box:fill-box; transform-origin:center; }
+  .sg-film-panel { animation: sg-advance 440ms cubic-bezier(.18,.8,.2,1) both; }
+  .sg-tile[data-ready] .sg-tile-frame img { animation: sg-tile-develop 820ms ease-out both; }
+  @keyframes sg-gate-light { 0%,52% { opacity: 1; } 93%,100% { opacity: 0; } }
+  @keyframes sg-gate-rise { 0% { transform:scale(.86) rotate(-5deg); } 36% { transform:scale(1) rotate(0); } 100% { transform: scale(5.1) translate(-5%, -3%); } }
+  @keyframes sg-die-arrival { 0%,40% { opacity:0; transform:perspective(430px) translate(12%,14%) rotateY(-60deg) rotate(-18deg); } 82%,100% { opacity:1; transform:perspective(430px) rotateY(0) rotate(-12deg); } }
+  @keyframes sg-set-type { from { opacity:.2; transform:translateY(4px); fill:var(--brand-selenium); } }
+  @keyframes sg-advance { from { opacity:.2; transform: translateY(8px); } }
+  @keyframes sg-tile-develop { from { filter: grayscale(1) sepia(.8) brightness(1.35); opacity:.2; } }
+}
+@media(prefers-reduced-motion:reduce) {
+  .sg-replay-label { display:none; } .sg-replay-static { display:inline; }
+  .sg-film-shutter[data-negative] { opacity:1; }
+}
 .sg-film-caption { position: absolute; bottom: 9px; left: 9px; padding: 3px 8px; font: 12px var(--font-brand-mono), monospace; color: white; background: rgb(11 11 12 / 76%); }
 .sg-film-grains { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; }
 .sg-film-grains[data-active] { opacity: 1; }
@@ -151,7 +182,6 @@
 .sg-mac-mark { justify-self: center; color: var(--brand-silver); }
 .sg-mac-mark svg { width: clamp(100px, 18vw, 260px); height: auto; }
 .sg-mac-status { margin-top: 16px; color: var(--brand-selenium); text-transform: none; }
-.sg-final { padding: 70px var(--gutter); background: var(--brand-graphite); border-top: 1px solid var(--sg-line); }
 @media (max-width: 1050px) {
   .sg-film-rail button { padding: 12px 8px; }
   .sg-principle-grid, .sg-index { grid-template-columns: repeat(2,minmax(0,1fr)); }

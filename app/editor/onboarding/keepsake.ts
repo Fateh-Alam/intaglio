@@ -9,11 +9,12 @@
 export interface Keepsake {
   lines: string[];
   closing?: string;
+  dedication?: string[];
   /** A JPEG or PNG, base64 encoded. */
   photo?: string;
 }
 
-export const SEAL_URL = "/first-light/seal.bin";
+export const SEAL_URL = "/first-light/seal.bin?v=dark-slide";
 const MAGIC = "SGK1";
 
 /** Forgiving about case, accents, spacing and punctuation. */

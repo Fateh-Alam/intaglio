@@ -118,6 +118,7 @@
 .fl-keepsake { position: absolute; left: 0; right: 0; bottom: 8%; display: grid; justify-items: center; gap: 10px; text-align: center; padding: 0 24px; }
 .fl-keepsake:not([data-photo]) { inset: 64px 0; align-content: safe center; overflow: auto; }
 .fl-keepsake p { font-family: var(--font-brand-serif), Georgia, serif; font-weight: 300; font-style: italic; font-size: clamp(18px, 2vw, 26px); color: var(--brand-gelatin); text-shadow: 0 2px 24px rgba(0, 0, 0, 0.9); animation: fl-rise 1200ms var(--ui-ease) both; }
+.fl-keepsake .fl-personal-note { max-width: 50ch; font-size: clamp(16px, 2vw, 22px); font-style: normal; }
 .fl-keepsake .fl-keepsake-closing { font-style: normal; color: var(--brand-selenium); margin-top: 6px; }
 .fl-keepsake button { margin-top: 18px; animation: fl-rise 900ms 3s var(--ui-ease) both; }
 

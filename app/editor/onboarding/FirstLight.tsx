@@ -524,6 +524,7 @@ export function FirstLight({ exit, studio, linkPhrase }: { exit: (choice: IntroE
         <section className="fl-keepsake" data-photo={keepsakePhotoUrl ? "" : undefined} aria-live="polite">
           {keepsake.lines.map((line, i) => <p key={i} style={{ animationDelay: `${0.4 + i * 0.5}s` }}>{line}</p>)}
           {keepsake.closing && <p className="fl-keepsake-closing" style={{ animationDelay: `${0.6 + keepsake.lines.length * 0.5}s` }}>{keepsake.closing}</p>}
+          {keepsake.dedication?.map((paragraph, i) => <p className="fl-personal-note" key={i}>{paragraph}</p>)}
           <button type="button" className="fl-secondary" onClick={() => exit({ kind: "close" })}>Keep it</button>
         </section>
       )}

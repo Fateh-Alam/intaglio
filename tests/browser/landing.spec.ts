@@ -49,7 +49,7 @@ test("the shared footer links back to the film library and the top of the page",
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/changelog");
   const footer = page.getByRole("contentinfo", { name: "Silvergrain" });
-  await expect(footer).toHaveCSS("background-color", "rgb(239, 232, 220)");
+  await expect(footer).toHaveCSS("background-color", "rgb(16, 15, 14)");
   await footer.getByRole("link", { name: "Film library" }).click();
   await expect(page).toHaveURL(/\/#library$/);
   await expect(page.getByRole("heading", { name: "The film library." })).toBeInViewport();
@@ -60,14 +60,17 @@ test("the shared footer links back to the film library and the top of the page",
   await expect(page.locator(".sg-film")).toHaveCSS("background-color", "rgb(11, 11, 12)");
 });
 
-test("the footer lettering lifts on contact and stays still with reduced motion", async ({ page }) => {
-  await page.goto("/changelog");
-  const letters = page.locator(".edge-footer-imprint g");
-  await expect(letters).toHaveCount("SILVERGRAIN".length);
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await letters.nth(1).locator("rect").hover();
-  await expect.poll(() => letters.nth(1).locator("path").evaluate(el => el.getAnimations().length)).toBe(1);
+test("the photographic test strip can be exposed by keyboard with reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await letters.nth(2).locator("rect").hover();
-  expect(await letters.nth(2).locator("path").evaluate(el => el.getAnimations().length)).toBe(0);
+  await page.goto("/changelog");
+  const footer = page.getByRole("contentinfo", { name: "Silvergrain" });
+  const light = footer.getByRole("slider", { name: "Print exposure" });
+  await light.focus();
+  await light.press("Home");
+  await expect(light).toHaveValue("0");
+  await light.press("ArrowRight");
+  await expect(light).toHaveValue("1");
+  await footer.getByRole("button", { name: "Expose the print" }).click();
+  await expect(light).toHaveValue("100");
+  await expect(footer.getByRole("button", { name: "If you're who I think you are, click here." })).toBeVisible();
 });

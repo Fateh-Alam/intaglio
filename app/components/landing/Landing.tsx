@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { SilvergrainMark } from "../brand/SilvergrainMark";
 import { SiteFooter, SiteHeader } from "../brand/SiteChrome";
 import { EFFECTS } from "../../editor/effects/catalog";
@@ -100,14 +99,7 @@ export function Landing() {
           <div className="sg-mac-mark" aria-hidden><SilvergrainMark size={260} /></div>
         </section>
 
-        <section className="sg-final">
-          <h2 className="sg-title">Develop something.</h2>
-          <p className="sg-lede">No install, no account, no upload. Drop a photograph in and it is yours to shape.</p>
-          <div className="sg-final-cta">
-            <Link className="sg-button sg-button-primary" href="/editor">Open the darkroom</Link>
-            <Link className="sg-button" href="/editor?sample=1">Edit our sample</Link>
-          </div>
-        </section>
+
       </main>
 
       <SiteFooter />
