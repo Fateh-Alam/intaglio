@@ -32,6 +32,5 @@ for (const directory of ["public/brand", "prelaunch/public/opening"]) {
 // The gated poster and full application share one puzzle and one projection.
 const opening = join(root, "prelaunch/public/opening");
 copyFileSync(join(root, "app/components/brand/dark-slide.css"), join(opening, "dark-slide.css"));
-copyFileSync(join(root, "public/first-light/seal.bin"), join(opening, "seal.bin"));
 await build({ entryPoints: [join(root, "prelaunch/projector.ts")], outfile: join(opening, "projector.js"),
   bundle: true, minify: true, format: "esm", target: ["es2022"], legalComments: "none" });

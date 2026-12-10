@@ -62,5 +62,7 @@ next-env.d.ts
 /public/etch-sw.js
 /public/etch-sw.js.map
 
-# Plaintext for a sealed keepsake never leaves this machine; only the sealed file ships.
+# Private keepsake inputs and the two deployment copies.
 /.keepsake/
+/public/first-light/seal.bin
+/prelaunch/public/opening/seal.bin

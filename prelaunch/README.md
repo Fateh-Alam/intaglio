@@ -12,6 +12,8 @@ Cinematic studio still life, very wide landscape 16:9. A single tangible strip o
 
 ## Routing and release
 
+For a production release, run `node scripts/seal-keepsake.mjs --from-sealed /path/to/seal.bin` from the repository root. This installs the existing encrypted roll into both Workers’ asset directories. Git ignores these copies. To author a new roll from the local private source, run the same script without arguments.
+
 Run `pnpm exec wrangler dev --config prelaunch/wrangler.jsonc --host 127.0.0.1` from the repository root to preview. The loopback host keeps the production HTTPS upgrade out of local HTTP tests. Publish just the teaser with `pnpm exec wrangler deploy --config prelaunch/wrangler.jsonc`.
 
 The root serves the title frame. Page requests to other paths receive an uncached temporary redirect. Both service-worker update URLs serve a network-first bridge for previously installed browsers. It retains browser storage and can read the existing offline caches during an outage. Tabs already editing may still fetch build chunks and RAW codecs. Removing the route also restores both original service-worker update URLs.
