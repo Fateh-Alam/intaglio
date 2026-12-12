@@ -27,6 +27,7 @@ Follow a lesson on your own photograph or experiment with the sample car. Adjust
 
 - Search by tool or problem, work through six projects, save pages and track completed lessons on this device. Download the handbook to read or print offline.
 - Open the book in the editor to follow one step at a time. Sample controls leave the current edit alone. The guide distinguishes Mac Studio tools from web features and explains which edits can be made locally with a mask.
+- When recovering an older Etch edit, the guide and sample links keep you in the same browser session so you can return to your saved files.
 - The guide and film library share the same small preview renderer. Automated checks cover catalog entries, sample settings, navigation, guided practice and the downloadable handbook.
 
 ### 2026-12-13 · A year in the darkroom

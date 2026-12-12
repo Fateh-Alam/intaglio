@@ -8,6 +8,7 @@ import { PRESETS } from "../../app/lib/presets";
 import { MASK_KIND_LABEL } from "../../app/lib/maskGeometry";
 import { controls, treatment } from "../../app/guide/samples";
 import { paths, questions, pageKey, relatedPages } from "../../app/guide/learning";
+import { appLinks } from "../../app/lib/useAppLinks";
 import { lessons } from "../../app/guide/lessons";
 import { byId, entries, findEntries, reference, sections } from "../../app/guide/reference";
 
@@ -101,5 +102,16 @@ it("lets each catalog entry be adjusted without mutating the starting example", 
       }
     }
     expect(JSON.stringify(settings)).toBe(before);
+  }
+});
+
+it("keeps guide navigation on an existing recovery visit and drops unrelated parameters", () => {
+  const links = appLinks("https://etch.fatehalam.com/guide?recover=1&from=bookmark#brush");
+  expect(links.guide).toBe("/guide?recover=1");
+  expect(links.editor).toBe("/editor?recover=1");
+  expect(links.sample).toBe("/editor?recover=1&sample=1&lesson=");
+  for (const url of ["", "https://silvergrain.fatehalam.com/guide?recover=1", "https://etch.fatehalam.com/editor", "http://localhost:3000/guide"]) {
+    expect(appLinks(url).guide).toBe("/guide");
+    expect(appLinks(url).sample).toBe("/editor?sample=1&lesson=");
   }
 });

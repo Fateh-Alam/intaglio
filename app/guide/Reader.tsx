@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { IconArrowLeft, IconArrowRight, IconBook2, IconBookmark, IconCheck, IconSearch, IconX } from "@tabler/icons-react";
 import { saveFile, showError } from "../lib/platform";
+import { useAppLinks } from "../lib/useAppLinks";
 import { handbook } from "./handbook";
 import { lessons, type Lesson } from "./lessons";
 import { byId, findEntries, reference, sections } from "./reference";
@@ -28,11 +29,12 @@ async function downloadGuide() {
 }
 
 function Practice({ lesson, practice, page }: { lesson: Lesson; page: string; practice?: ReaderProps["practice"] }) {
+  const { sample } = useAppLinks();
   if (lesson.mac && process.env.NEXT_PUBLIC_ETCH_TARGET !== "desktop") {
     return <p className="sg-note">{lesson.id === "mac" ? "Use the File menu in Silvergrain for Mac." : "Open Studio in Silvergrain for Mac."} You can read all the steps here.</p>;
   }
   return practice ? <button className="sg-do" onClick={() => practice(page)}>Follow on this photo <IconArrowRight size={17} /></button>
-    : <a className="sg-do" href={"/editor?sample=1&lesson=" + encodeURIComponent(page)}>Try with sample <IconArrowRight size={17} /></a>;
+    : <a className="sg-do" href={sample + encodeURIComponent(page)}>Try with sample <IconArrowRight size={17} /></a>;
 }
 
 export function Reader({ initialId, close, practice }: ReaderProps) {

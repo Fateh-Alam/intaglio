@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { useAppLinks } from "../lib/useAppLinks";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { IconArchive, IconArrowRight, IconDeviceDesktop, IconHistory, IconLock, IconPhotoPlus } from "@tabler/icons-react";
@@ -25,16 +26,11 @@ const ASSURANCES = [
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
 
-// The origin can only change on a full navigation. Read it after hydration.
-const subscribeToOrigin = () => () => {};
-const getOrigin = () => window.location.origin;
-const getServerOrigin = () => "";
-
 /** The first screen: one calm place to bring a photo in. */
 export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, onDropFile, recovery, onOpenStudio }: StartScreenProps) {
   const [dragging, setDragging] = useState(false);
   const depth = useRef(0);
-  const origin = useSyncExternalStore(subscribeToOrigin, getOrigin, getServerOrigin);
+  const { origin, guide } = useAppLinks();
 
   // The whole window is a drop target, so a photo dropped anywhere opens.
   useEffect(() => {
@@ -79,7 +75,7 @@ export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, o
         </Link>
         <div className="flex items-center gap-2">
           {onOpenStudio && <button type="button" onClick={onOpenStudio} className="ui-focus rounded-md border border-[var(--ui-line-strong)] px-3 py-1.5 text-[13px] text-[var(--ui-text)] hover:bg-white/10">Take the tour</button>}
-          <Link href="/guide" className="ui-focus rounded px-2 py-2 text-[13px]">Guide</Link>
+          <Link href={guide} className="ui-focus rounded px-2 py-2 text-[13px]">Guide</Link>
           <Link href="/changelog" className="hidden sm:inline ui-focus rounded-[8px] px-2.5 py-1.5 text-[12px] text-[var(--ui-text-3)] transition-colors hover:text-[var(--ui-text)]">
           What’s new
           </Link>

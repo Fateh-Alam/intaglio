@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useAppLinks } from "../../lib/useAppLinks";
 import { useEffect, useRef } from "react";
 import { IconArrowUpRight, IconMenu2 } from "@tabler/icons-react";
 import { SilvergrainLockup, SilvergrainWordmark } from "./SilvergrainMark";
@@ -21,6 +22,7 @@ const mainLinks = [
 ];
 
 export function SiteHeader({ current = "/" }: { current?: string }) {
+  const linksForVisit = useAppLinks();
   const menu = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     const closeOutside = (event: PointerEvent) => {
@@ -39,7 +41,7 @@ export function SiteHeader({ current = "/" }: { current?: string }) {
     };
   }, []);
   const links = mainLinks.map(({ href, name }) => (
-    <Link key={href} href={href} aria-current={current === href ? "page" : undefined}
+    <Link key={href} href={href === "/guide" ? linksForVisit.guide : href} aria-current={current === href ? "page" : undefined}
       onClick={() => { if (menu.current) menu.current.open = false; }}>{name}</Link>
   ));
   return (
@@ -47,7 +49,7 @@ export function SiteHeader({ current = "/" }: { current?: string }) {
       <Link href="/" className="edge-home" aria-label="Silvergrain home"><SilvergrainLockup /></Link>
       <nav className="edge-links" aria-label="Main">{links}</nav>
       <div className="edge-actions">
-        <Link href="/editor" className="edge-enter">Open the darkroom <IconArrowUpRight size={16} aria-hidden /></Link>
+        <Link href={linksForVisit.editor} className="edge-enter">Open the darkroom <IconArrowUpRight size={16} aria-hidden /></Link>
         <details ref={menu} className="edge-menu">
           <summary aria-label="Site navigation"><IconMenu2 size={20} aria-hidden /></summary>
           <nav aria-label="Mobile navigation">{links}</nav>
