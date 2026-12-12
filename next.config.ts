@@ -27,6 +27,11 @@ const nextConfig: NextConfig = {
           const plainHttp = [host(BRAND.domain), { type: "header" as const, key: "x-forwarded-proto", value: "^http$" }];
           // OpenNext needs a literal root when there is no path segment to substitute.
           return [
+            // Journal traffic always goes through the Silvergrain launch gate, even
+            // when the old editor has a recovery query or a Worker has a preview URL.
+            ...[oldHost, [{ type: "host" as const, value: "^.+\\.workers\\.dev$" }]].map(has => ({
+              source: "/changelog", destination: BRAND.domain + "/changelog", has, permanent: false,
+            })),
             ...[oldHost, plainHttp].map(has => ({ source: "/", destination: BRAND.domain + "/", has, permanent: true })),
             {
               // Assets and the recovery editor must stay on the old browser origin.

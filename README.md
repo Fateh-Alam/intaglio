@@ -1,6 +1,8 @@
-# Etch
+# Silvergrain
 
-Etch is a deterministic, non-AI, client-only digital darkroom for still photography. This branch targets a public beta on the current and previous major Chrome and Safari releases on Apple Silicon Macs.
+[Changelog](CHANGELOG.md) · [How to update the Journal](docs/CHANGELOG.md)
+
+Silvergrain is a deterministic, non-AI, client-only digital darkroom for still photography. This branch targets a public beta on the current and previous major Chrome and Safari releases on Apple Silicon Macs.
 
 ## Implemented beta boundary
 

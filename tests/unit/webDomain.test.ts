@@ -21,6 +21,7 @@ test.each([
 
 test.each([
   silvergrain + "/editor",
+  silvergrain + "/changelog",
   etch + "/editor?recover=1",
   etch + "/presets?recover=1",
   etch + "/_next/static/chunks/editor.js",
@@ -31,6 +32,16 @@ test.each([
   });
   expect(response.headers.get("location")).toBeNull();
 });
+
+test.each([etch + "/changelog?recover=1", "https://silvergrain.example.workers.dev/changelog"])(
+  "keeps the Journal behind the canonical launch gate for %s", async url => {
+    const response = await unstable_getResponseFromNextConfig({
+      url, nextConfig, headers: { "x-forwarded-proto": "https" },
+    });
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(silvergrain + "/changelog" + new URL(url).search);
+  }
+);
 
 test("the edge protocol matcher distinguishes HTTP from HTTPS", async () => {
   const rules = await nextConfig.redirects!();

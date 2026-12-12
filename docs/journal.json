@@ -1,0 +1,774 @@
+{
+  "drafts": [
+    {
+      "id": "guide",
+      "title": "Field guide",
+      "summary": "Browse photographic lessons, compare a treatment and follow the steps inside the editor. The draft includes a phone reader and offline routes."
+    },
+    {
+      "id": "matte",
+      "title": "Matte Develop controls",
+      "summary": "Try tactile sliders and precise adjustments in a compact workspace. The experiment includes optional sound and reduced-motion behavior."
+    },
+    {
+      "id": "metal",
+      "title": "Native processing and selections",
+      "summary": "Work in progress covers Metal export for single photographs and batches, RAW development, selection tools, detail controls and scopes."
+    }
+  ],
+  "entries": [
+    {
+      "date": "2026-12-13",
+      "id": "journal-index",
+      "kind": "Changed",
+      "area": "Web",
+      "title": "A year in the darkroom",
+      "summary": "The Journal now reaches back to the first photo editor in December 2025. Search by tool, jump to a month or show only the Mac prereleases.",
+      "details": [
+        "Earlier formats keep their original names. Each entry distinguishes work on the editor from a published build.",
+        "The website and repository changelog share one record. A check on pull requests and updates to main flags changes that need a note.",
+        "During prelaunch, Journal links on the old recovery domain and Worker previews lead to Silvergrain’s coming-soon page. The recovery editor stays available."
+      ],
+      "commits": []
+    },
+    {
+      "date": "2026-12-11",
+      "id": "contact-print",
+      "kind": "Added",
+      "area": "Web",
+      "title": "A print you can expose",
+      "summary": "At the bottom of the site, move the exposure slider to develop five strips of the same photograph. Watch the pale wall first, then look at the detail that comes through in the car.",
+      "details": [
+        "The cut-out SG mark acts as a negative. Its three passes also appear in the navigation and opening frame.",
+        "The exposure strip responds to the arrow keys. Reduced motion keeps the same controls available. The public source packages personal assets separately."
+      ],
+      "commits": [
+        "7773cfeeea90",
+        "09300be7c698"
+      ]
+    },
+    {
+      "date": "2026-12-10",
+      "id": "edgeprint",
+      "kind": "Changed",
+      "area": "Web",
+      "title": "The new stamp on the frame",
+      "summary": "Edgeprint gave Silvergrain its clipped corner, three punches and a condensed alphabet drawn for the darkroom.",
+      "details": [
+        "Graphite surrounds the photo. Silver, warm paper and selenium carry the lettering and controls across the site, icons and footer.",
+        "The coming-soon page uses the same type as the editor. It has its own deployment, so seeing it doesn’t tell you which editor build is available."
+      ],
+      "commits": [
+        "eb2cf6dd6571",
+        "da0b293f8b04",
+        "a62c8b16fa8a"
+      ]
+    },
+    {
+      "date": "2026-12-08",
+      "id": "live-darkroom",
+      "kind": "Added",
+      "area": "Web",
+      "title": "One photograph through the entire edit",
+      "summary": "The home page follows a green Firebird through the actual rendering engine. As you scroll, light, color and grain change on the same frame.",
+      "details": [
+        "The film library develops its previews on the device. The opening frame is also available before the interactive renderer starts."
+      ],
+      "commits": [
+        "e1d8ada60d68"
+      ]
+    },
+    {
+      "date": "2026-12-08",
+      "id": "meet-silvergrain",
+      "kind": "Changed",
+      "area": "Studio",
+      "title": "Meet Silvergrain",
+      "summary": "Etch became Silvergrain. First Light introduces the tools on a real photograph, and the new name leaves existing .etch projects and .etchlook recipes intact.",
+      "details": [
+        "The editor moved to the Silvergrain domain. The old address kept its own recovery path because browsers store each site’s local files separately.",
+        "First Light can resume a private session in the same tab after a reload."
+      ],
+      "commits": [
+        "353631973a62",
+        "5afbac5c3492",
+        "c1c3d629dbba",
+        "b328b76348b4"
+      ]
+    },
+    {
+      "date": "2026-12-08",
+      "id": "tone-extremes",
+      "kind": "Fixed",
+      "area": "Editing",
+      "title": "Whites stay in order",
+      "summary": "Pulling Whites down could make the brightest part of a cloud darker than the gray beside it. The revised curve keeps brighter inputs brighter.",
+      "details": [
+        "Minimum Contrast preserves separation instead of flattening the whole frame to one gray. Vignette amount controls how dark the corners get.",
+        "A chart exercises 584 controls through the renderer. The fixes cover both the web and native engines."
+      ],
+      "commits": [
+        "f7f616eb7738"
+      ]
+    },
+    {
+      "date": "2026-12-08",
+      "id": "resume-local-edits",
+      "kind": "Added",
+      "area": "Files",
+      "title": "Pick up a local edit after closing",
+      "summary": "A recovery copy keeps the photo, adjustments and embedded assets together on the device. Reopen the editor to resume it or remove the copy.",
+      "details": [
+        "Recovery belongs to that browser or Mac installation. Save a portable project before changing devices or clearing site data.",
+        "The previous copy survives a failed save when storage fills up. This work is recorded in the 1.0.0-rc.9 candidate, which has no corresponding published Mac release in this history."
+      ],
+      "commits": [
+        "fb7658638185",
+        "63ccbe7740c1",
+        "0987f4cb92b7"
+      ]
+    },
+    {
+      "date": "2026-12-08",
+      "id": "offline-exports",
+      "kind": "Fixed",
+      "area": "Files",
+      "title": "Export after going offline",
+      "summary": "An online visit caches the editing tools and export codecs. On touch devices the finished file can be saved or shared without leaving the edit.",
+      "details": [
+        "The touch check follows the primary pointer on WebKit. Three-slide carousels can be saved in a single ZIP.",
+        "The film-stock test now checks the confirmation for the stock it just saved."
+      ],
+      "commits": [
+        "fb7658638185",
+        "9fb232bca1b8",
+        "bfb5ebfde6bf"
+      ]
+    },
+    {
+      "date": "2026-12-08",
+      "id": "mac-catalog-retired",
+      "kind": "Removed",
+      "area": "Mac",
+      "title": "Batch export stays. The catalog goes.",
+      "summary": "The rc.9 candidate removed folder cataloging, culling and star ratings. Photo folders and projects already on disk were left alone.",
+      "details": [
+        "Choose photos directly for a batch. Save the results as a ZIP or choose a destination folder on Mac.",
+        "This supersedes the library described in the November rc.2 prerelease."
+      ],
+      "commits": [
+        "fb7658638185"
+      ]
+    },
+    {
+      "date": "2026-12-05",
+      "id": "raw-free-edition",
+      "kind": "Edition",
+      "area": "Files",
+      "title": "A separate build without the RAW decoder",
+      "summary": "A GPLv3 branch of Etch was prepared for JPEG, PNG and WebP. Its import flow and offline package omit the camera RAW decoder.",
+      "details": [
+        "This was a separate source edition. The main editor retained support for compatible RAW files."
+      ],
+      "commits": [
+        "6b2e100d8770"
+      ]
+    },
+    {
+      "date": "2026-11-29",
+      "id": "raw-preview",
+      "kind": "Changed",
+      "area": "Files",
+      "title": "Less work to open a RAW preview",
+      "summary": "The conversion from developed camera data to a screen preview now takes fewer steps while preserving the resulting pixels.",
+      "details": [
+        "The original file and the higher-precision buffer used for the edit are kept separately from that preview."
+      ],
+      "commits": [
+        "b82c9ae706d7"
+      ]
+    },
+    {
+      "date": "2026-11-29",
+      "id": "motion-loop",
+      "kind": "Fixed",
+      "area": "Effects",
+      "title": "A smoother return to frame one",
+      "summary": "The end of a looping Creative Effects movie now meets the start more smoothly. Repeating the clip makes the difference easiest to see.",
+      "details": [
+        "The adjustment affects timing at the loop boundary when exporting an animated still to MP4."
+      ],
+      "commits": [
+        "511403500d45"
+      ]
+    },
+    {
+      "date": "2026-11-28",
+      "id": "creative-studio",
+      "kind": "Added",
+      "area": "Effects",
+      "title": "Paint motion into part of a still",
+      "summary": "Creative Studio brought together motion prints, double exposures and custom film stocks. Brush over a reflection to move the water while the pavement stays still.",
+      "details": [
+        "Place a second photograph, set its blend and use a mask to control where it shows through. Projects carry the extra image.",
+        "A stock can have its own grain in highlights and shadows, halo color and exposure shift."
+      ],
+      "commits": [
+        "3461a4201525"
+      ]
+    },
+    {
+      "date": "2026-11-28",
+      "id": "first-launch-film",
+      "kind": "Changed",
+      "area": "Mac",
+      "title": "A guided first session",
+      "summary": "Etch’s full-screen Mac walkthrough let you move through a lesson and try it in the editor. Its opening film used moving drops of oil that joined and separated.",
+      "details": [
+        "The first-launch film and app icon were redrawn. Follow-up work refined walkthrough controls, recovery in the then-current library and video export."
+      ],
+      "commits": [
+        "6f8492838d20",
+        "18b210080e72",
+        "236df2bf1993",
+        "e9f87907c958"
+      ]
+    },
+    {
+      "date": "2026-11-28",
+      "id": "mac-rc-2",
+      "kind": "Prerelease",
+      "area": "Mac",
+      "title": "Etch for Mac gains a photo library",
+      "summary": "The second Mac candidate added folder import, cached previews, keyboard culling and ratings. The library was later retired in the rc.9 development line.",
+      "details": [
+        "Select photos for batch export. Titles, Grade and the Effects sidebar came across from the web editor, with effect previews on the Metal canvas.",
+        "Export H.264 movies to a chosen folder. If a name is already in use, Etch adds a number to protect the existing file."
+      ],
+      "commits": [
+        "596cc1e4f2f4"
+      ],
+      "version": "1.0.0-rc.2"
+    },
+    {
+      "date": "2026-11-27",
+      "id": "effects-stack",
+      "kind": "Changed",
+      "area": "Effects",
+      "title": "Keep the effect stack in sight",
+      "summary": "Applied effects moved above the catalog. You can check the order of the layers already on a photograph while browsing the next one.",
+      "details": [
+        "The separate catalog stays available beneath the active stack."
+      ],
+      "commits": [
+        "64e36792b785"
+      ]
+    },
+    {
+      "date": "2026-11-27",
+      "id": "metal-integration",
+      "kind": "Changed",
+      "area": "Mac",
+      "title": "Comparisons on the native canvas",
+      "summary": "The Mac renderer keeps Before, split comparisons and saved versions on Metal. A snapshot captures the whole edited crop without the tools drawn over it.",
+      "details": [
+        "Zoomed tiles can use the 16-bit RAW buffer even for photos larger than one GPU texture. Mask handles stay usable as you zoom.",
+        "The native path gained the display transform and 136 Creative Effects, including glyph and dithering work. Supported JPEG and PNG files with RGB profiles convert to sRGB.",
+        "Resampling in linear light keeps fine edges from darkening. Straightening and lens corrections no longer smear the edges in WebKit. The Color Mixer fades its hue bands near neutral gray to avoid tinting it.",
+        "The grain pattern uses integer math for consistent results across browsers. Saturated colors no longer turn the entire frame black when bloom or halation is enabled.",
+        "Chromium and WebKit tests compare the native and web renderers. The local Cloudflare runtime now starts only in development, avoiding conflicts between test servers."
+      ],
+      "commits": [
+        "7b0953bc74a9"
+      ]
+    },
+    {
+      "date": "2026-11-27",
+      "id": "mac-rc-1",
+      "kind": "Prerelease",
+      "area": "Mac",
+      "title": "The first Etch for Mac candidate",
+      "summary": "The first Mac prerelease paired a Metal preview with tiled zoom, mask overlays, saved grading order and color-managed RGB input.",
+      "details": [
+        "Bloom and halation keep their spread at Fit, at 100% and in exports. Grain stays anchored to the photograph and softens when individual grains are too small to resolve.",
+        "The native renderer follows saved grade order, overrides, bypass and opacity. The web path also received fixes for profile conversion and film-first grades."
+      ],
+      "commits": [
+        "1b45d1d37b9b"
+      ],
+      "version": "1.0.0-rc.1"
+    },
+    {
+      "date": "2026-11-26",
+      "id": "effect-previews",
+      "kind": "Changed",
+      "area": "Effects",
+      "title": "Try an effect before adding it",
+      "summary": "Creative Effects moved into a dedicated sidebar. Hover over a thumbnail to see the treatment on your photograph before adding a layer.",
+      "details": [
+        "The editor tabs were reorganized and the catalog gained full-frame photographic previews that fill their squares."
+      ],
+      "commits": [
+        "ab75ef7d0143",
+        "3f27c9db1717",
+        "59b1a32ff240",
+        "56d1a48ab2c7"
+      ]
+    },
+    {
+      "date": "2026-11-25",
+      "id": "loupe-seam",
+      "kind": "Fixed",
+      "area": "Editing",
+      "title": "A clean join at true size",
+      "summary": "At 100% a rounding error could switch to the neighboring pixel halfway across the photo. The loupe now lines up the photo with whole device pixels.",
+      "details": [
+        "This removed a fine seam that could appear or disappear as the window moved or resized."
+      ],
+      "commits": [
+        "e6b458e57ba0"
+      ]
+    },
+    {
+      "date": "2026-11-25",
+      "id": "offline-worker",
+      "kind": "Fixed",
+      "area": "Web",
+      "title": "The offline worker gets a stable address",
+      "summary": "Cloudflare began serving the editor’s service worker as a static file so the browser could load the offline shell consistently.",
+      "details": [
+        "This change concerns startup. The December work also added offline access to export codecs."
+      ],
+      "commits": [
+        "8236ef4069d7"
+      ]
+    },
+    {
+      "date": "2026-11-24",
+      "id": "titles",
+      "kind": "Added",
+      "area": "Studio",
+      "title": "Titles that stay where you put them",
+      "summary": "A title dragged into place on a preview now lands in the same position on the finished photo. The same layout engine draws the preview, proofs, individual exports and batches.",
+      "details": [
+        "Build a frame from titles, captions, datelines and credits. Snap to the center, nudge with the keyboard and check line lengths against caption guides.",
+        "Opening titles, location cards, posters and end credits adapt to the frame. Existing text settings migrate when the project opens."
+      ],
+      "commits": [
+        "6109353cc11e"
+      ]
+    },
+    {
+      "date": "2026-11-24",
+      "id": "animate-a-still",
+      "kind": "Added",
+      "area": "Effects",
+      "title": "Turn an animated photograph into an MP4",
+      "summary": "The editor began rendering a cycle of animated effects frame by frame and encoding it on the device. The movie can include the same titles and watermark as a still.",
+      "details": [
+        "Choose a duration, frame rate and output size. Export requires a compatible H.264 encoder and won’t enlarge a smaller source.",
+        "The video dependency was pinned and the retired text controls removed. This workflow starts with a still photograph."
+      ],
+      "commits": [
+        "fcdda536aaf9",
+        "3de2f232ae5a"
+      ]
+    },
+    {
+      "date": "2026-11-24",
+      "id": "grade-mode",
+      "kind": "Changed",
+      "area": "Editing",
+      "title": "Grade joins the editing tabs",
+      "summary": "Grading moved beside the other editing tools. The Look panel put LUT import, photo matching and LUT creation on one row, with more room for the basic adjustments below.",
+      "details": [
+        "Changed sliders gained a visible ring. Menus became easier to read over bright photos.",
+        "The histogram can be detached, moved or hidden. A follow-up fixed drift in its default and reset positions."
+      ],
+      "commits": [
+        "4b8ca99f9609",
+        "593c85ba5a93",
+        "6cdde04ba017"
+      ]
+    },
+    {
+      "date": "2026-11-24",
+      "id": "mac-darkroom",
+      "kind": "Added",
+      "area": "Mac",
+      "title": "A desktop darkroom for the Mac",
+      "summary": "Etch gained a Tauri shell with native open and save panels, menu commands, recent files and Finder support for projects, recipes and photographs.",
+      "details": [
+        "Signed update packages and an in-app update check were introduced. The release process distinguished the updater signature from Apple notarization.",
+        "The native Rust engine and Metal viewport brought the web editing pipeline to Mac, from geometry, masks and film response to sharpening."
+      ],
+      "commits": [
+        "29ed6a652a0f",
+        "7b8f7921bdf7"
+      ]
+    },
+    {
+      "date": "2026-11-24",
+      "id": "meet-etch",
+      "kind": "Changed",
+      "area": "Studio",
+      "title": "Meet Etch",
+      "summary": "Intaglio became Etch. Projects took the .etch extension and recipes became .etchlook files. The editor kept support for the earlier .intaglio and .int V2 formats.",
+      "details": [
+        "Film looks gained new names. The interface, text presets, landing artwork, sharing images and accessibility details were revised together.",
+        "The web configuration moved to the Etch domain and corrected the Cloudflare bindings."
+      ],
+      "commits": [
+        "acbb00f294b7",
+        "e0a6d81b13da",
+        "8cba6a8c7bdf"
+      ]
+    },
+    {
+      "date": "2026-11-24",
+      "id": "working-controls",
+      "kind": "Fixed",
+      "area": "Editing",
+      "title": "Controls that change the picture",
+      "summary": "An audit found controls that did nothing, changed the wrong setting or stayed active where an option was unavailable. The affected controls and rendering passes were corrected together.",
+      "details": [
+        "Browser checks covered adjustments, color, effects and masks so the interface and the picture could be checked together."
+      ],
+      "commits": [
+        "91d00681c671"
+      ]
+    },
+    {
+      "date": "2026-11-23",
+      "id": "sample-photo",
+      "kind": "Changed",
+      "area": "Web",
+      "title": "Start with a real photograph",
+      "summary": "The new opening page showed a before-and-after comparison and looks rendered from the sample photo. A direct link opened that same photo in the editor.",
+      "details": [
+        "The welcome screen accepted dropped photos and projects. Small-screen guidance, LUT Studio and the entrance to advanced grading were revised."
+      ],
+      "commits": [
+        "f7630f0bec6f"
+      ]
+    },
+    {
+      "date": "2026-11-18",
+      "id": "true-size",
+      "kind": "Added",
+      "area": "Editing",
+      "title": "Inspect the actual pixels at 100%",
+      "summary": "Press Z to switch between Fit and a true-size view. A navigator shows which part of the photograph you’re looking at, while the histogram and scopes still describe the whole image.",
+      "details": [
+        "The loupe renders a full-resolution tile with a margin for neighboring pixels. Whole-frame creative effects remain subject to the device’s texture limit.",
+        "Zoom ranges from 25% to 800%. At 400% a grid helps distinguish individual pixels."
+      ],
+      "commits": [
+        "ae8c191ba618"
+      ]
+    },
+    {
+      "date": "2026-11-18",
+      "id": "grade-controls",
+      "kind": "Fixed",
+      "area": "Editing",
+      "title": "A clearer view of the grade",
+      "summary": "The node inspector now changes the same mixer values as the main editor. Selecting a mask points back to Masks, where coverage is actually controlled.",
+      "details": [
+        "The composite step shows its mask input. The node view opens around the selected step at a readable scale."
+      ],
+      "commits": [
+        "e034f26ed1eb"
+      ]
+    },
+    {
+      "date": "2026-11-17",
+      "id": "grade-order",
+      "kind": "Added",
+      "area": "Editing",
+      "title": "Save the order of the edit",
+      "summary": "The advanced Grade Graph began driving previews, proofs, exports and batches. Moving a color adjustment before or after a film look changes what that adjustment sees.",
+      "details": [
+        "Compare layers and nodes, bypass a step or reduce its opacity. Waveform and vectorscope views help judge brightness and color.",
+        "LUT Studio can export color operations on a 33³ or 65³ grid and identifies spatial effects that a color lookup table cannot reproduce."
+      ],
+      "commits": [
+        "8ad7ffebd889"
+      ]
+    },
+    {
+      "date": "2026-11-17",
+      "id": "crop-straighten",
+      "kind": "Added",
+      "area": "Editing",
+      "title": "Straighten a horizon without losing the original",
+      "summary": "Crop and Straighten gained an editable frame. The crop travels with the edit and can be revisited after more adjustments.",
+      "details": [
+        "The canvas, mask positions, proof sheet and export share the crop geometry."
+      ],
+      "commits": [
+        "4f9ab48bfaf0"
+      ]
+    },
+    {
+      "date": "2026-11-17",
+      "id": "creative-effects",
+      "kind": "Added",
+      "area": "Effects",
+      "title": "A catalog of creative effects",
+      "summary": "A dedicated collection brought print textures, geometric distortions, signal treatments and finishing effects into the local renderer.",
+      "details": [
+        "Effects can be layered and saved with the edit. The preview and file export use the same effect settings."
+      ],
+      "commits": [
+        "45b995658c7e"
+      ]
+    },
+    {
+      "date": "2026-11-17",
+      "id": "masks",
+      "kind": "Changed",
+      "area": "Editing",
+      "title": "Paint a local adjustment and keep it on export",
+      "summary": "The Masks workspace combined drawing on the photo with controls for coverage and the adjustment inside it. The preview and output now use the same mask blend.",
+      "details": [
+        "The editor replaced separate brush and plate controls with a single mask panel, direct canvas tools and reusable brush textures."
+      ],
+      "commits": [
+        "c94ac8463d9a"
+      ]
+    },
+    {
+      "date": "2026-10-03",
+      "id": "develop",
+      "kind": "Changed",
+      "area": "Editing",
+      "title": "Develop gets a dedicated workspace",
+      "summary": "A neutral surround puts the photograph between Looks and History on the left and the Develop controls on the right. A live RGB histogram follows the edit.",
+      "details": [
+        "Fine-drag a slider, type a number or double-click to reset. A drag now makes one undo step, and applying a recipe enters the same history.",
+        "Before works without a saved snapshot. Split view, clipping warnings, guides and zoom gained a canvas toolbar. Straightening reaches 45° in either direction.",
+        "Adjustment layers start from neutral settings so the global mixer and film response aren’t applied twice. Comparison and clipping overlays update after resizing."
+      ],
+      "commits": [
+        "bb4c467a549f"
+      ]
+    },
+    {
+      "date": "2026-10-03",
+      "id": "portable-projects",
+      "kind": "Changed",
+      "area": "Files",
+      "title": "A project can carry its own ingredients",
+      "summary": "The Intaglio 0.1.0 beta work introduced V2 ZIP projects and recipes. A project can carry the original, masks, overlays, look tables, fonts and export settings needed to reopen an edit.",
+      "details": [
+        "The IntaglioDocumentV2 format validates the edit graph, adjustment plates, brush strokes and asset references. Both .intaglio projects and .int recipes verify embedded files with checksums.",
+        "Large saves check free space, hash data in chunks and use the browser’s private file system (OPFS) when available. Recovery errors explain what failed.",
+        "Batch export writes a ZIP with a manifest and hashes. You can follow progress, cancel or retry. A Serwist offline shell tracks revisions of its assets.",
+        "The still-photo beta retired video input, tethering, older pre-Intaglio formats and obsolete repair scripts. Beta qualification was still outstanding."
+      ],
+      "commits": [
+        "b0eda0e6e495"
+      ]
+    },
+    {
+      "date": "2026-10-03",
+      "id": "render-corrections",
+      "kind": "Fixed",
+      "area": "Editing",
+      "title": "One edit across previews, proofs and files",
+      "summary": "The master tone curve had been ignored in some outputs. The rebuilt processing path carried curves, masks, text and watermarks through the same sequence for single images and batches.",
+      "details": [
+        "Curves use a 32-bit floating-point table and PCHIP interpolation to avoid overshooting control points. The renderer applies creative LUTs in display space with half-float precision. Palette Match and LUT Creator now embed their tables in projects.",
+        "Supported RAW files are developed off the main thread. The renderer uses the 16-bit linear data instead of the 8-bit preview. The original stays intact.",
+        "Fixed double color conversion, skewed rotation, distorted lens correction, idle redraws, histogram readings from the border and silent export failures.",
+        "Overlapping render tiles are trimmed at their joins. Tests compare color differences (CIEDE2000), image structure (SSIM) and half-pixel alignment, and check neutral adjustments, identity LUTs and exported curves."
+      ],
+      "commits": [
+        "b0eda0e6e495"
+      ]
+    },
+    {
+      "date": "2026-10-03",
+      "id": "principles",
+      "kind": "Changed",
+      "area": "Studio",
+      "title": "A decision about how to edit",
+      "summary": "The roadmap committed the darkroom to hands-on photographic controls, local processing and advanced tools a beginner can learn.",
+      "details": [
+        "The product direction excludes AI editing and a command-line interface for photographers."
+      ],
+      "commits": [
+        "95399d609f62"
+      ]
+    },
+    {
+      "date": "2026-07-27",
+      "id": "recipes",
+      "kind": "Added",
+      "area": "Effects",
+      "title": "Recipes with adjustable strength",
+      "summary": "The recipe engine brought several adjustments together under one intensity control, with limits on how far a recipe could push each setting.",
+      "details": [
+        "Separate passes handled film looks, color wheels, the color mixer and local layers. The editor gained grid guides, analysis tools and a dedicated export engine.",
+        "Tabler icons, a font selector and revised text tools rounded out the interface."
+      ],
+      "commits": [
+        "6e0d8ba0169a"
+      ]
+    },
+    {
+      "date": "2026-07-27",
+      "id": "workers",
+      "kind": "Changed",
+      "area": "Web",
+      "title": "Bringing the Workers setup into the project",
+      "summary": "The Cloudflare configuration joined the main codebase alongside the July editor changes.",
+      "details": [
+        "This records the two integrations into main. The later Etch domain work has its own entry."
+      ],
+      "commits": [
+        "b024357cf6b2",
+        "6802cebb4d9c"
+      ]
+    },
+    {
+      "date": "2026-07-08",
+      "id": "intaglio",
+      "kind": "Changed",
+      "area": "Studio",
+      "title": "Ormond becomes Intaglio",
+      "summary": "Intaglio split the editor into a canvas, tool strip, panels and toolbar. The rendering engine began processing a photograph in separate stages.",
+      "details": [
+        "Develop, halation, bloom, optical effects, sharpening and the display transform became distinct passes. Their order could now be inspected and changed in code.",
+        "The project and recipe extensions became .intaglio and .int. The film library, tutorials and camera-inspired home page were rebuilt."
+      ],
+      "commits": [
+        "619dd7b65f53"
+      ]
+    },
+    {
+      "date": "2026-07-08",
+      "id": "build-setup",
+      "kind": "Changed",
+      "area": "Web",
+      "title": "Preparing the first Workers build",
+      "summary": "The project added Cloudflare Workers configuration and revised its package and workspace settings.",
+      "details": [
+        "The build configuration was integrated into main on July 27."
+      ],
+      "commits": [
+        "f2b0345c65cb",
+        "6293417eb871",
+        "f8c1895917e3",
+        "235b38b06296"
+      ]
+    },
+    {
+      "date": "2026-06-25",
+      "id": "ormond",
+      "kind": "Changed",
+      "area": "Studio",
+      "title": "The Ormond darkroom",
+      "summary": "Nyvarra Studio became Ormond. A new session desk, film emulations and a collection of print recipes put the photograph at the center of the interface.",
+      "details": [
+        "The archive and recipe formats at this point were .ormond and .orm. The June editor could also read earlier Nyvarra files.",
+        "Ormond added an installable app shell, document icons and a refreshed visual identity. Support for those early files changed during the October rebuild."
+      ],
+      "commits": [
+        "11957dba46be"
+      ]
+    },
+    {
+      "date": "2025-12-31",
+      "id": "mobile",
+      "kind": "Changed",
+      "area": "Web",
+      "title": "More room for the photo on a phone",
+      "summary": "Mobile controls could collapse over a full-screen preview. Tapping the photograph put the controls away, while an export button stayed on the frame.",
+      "details": [
+        "A small-screen notice explained which parts of the editor worked best on a larger display."
+      ],
+      "commits": [
+        "30c9109fe6e2",
+        "c245f02c7abf"
+      ]
+    },
+    {
+      "date": "2025-12-31",
+      "id": "physics",
+      "kind": "Added",
+      "area": "Effects",
+      "title": "Halation, bloom and a color reference",
+      "summary": "The Physics Update added a warm spill around bright edges and a softer glow around highlights. Palette Heist could sample a selected rectangle of a reference photograph.",
+      "details": [
+        "The 2.5.0 notes describe a floating reference, named history branches, a histogram tutorial, adjustable export size and quality, and a creator for .cube color tables.",
+        "An early video preview could extract a still frame. The later editor removed that experiment. Today’s MP4 workflow animates a still."
+      ],
+      "commits": [
+        "a37a51b4afc4"
+      ]
+    },
+    {
+      "date": "2025-12-31",
+      "id": "cinematic",
+      "kind": "Added",
+      "area": "Studio",
+      "title": "The Cinematic Update",
+      "summary": "Nyvarra Studio’s 2.0.0 notes paired a typography panel with brush, luminosity, linear and radial masks.",
+      "details": [
+        "Twelve text presets joined font selection, tracking, weight, italics, small caps and changes of case.",
+        "Reusable sliders, selection menus and toggles replaced the early controls. Loading and build fixes accompanied the new layout."
+      ],
+      "commits": [
+        "113e483374b1"
+      ]
+    },
+    {
+      "date": "2025-12-23",
+      "id": "creative-leap",
+      "kind": "Added",
+      "area": "Editing",
+      "title": "Curves, wheels and a way back",
+      "summary": "The Creative Leap introduced separate RGB curves and three color wheels for shadows, midtones and highlights. Undo, redo and a split comparison made it easier to see what had changed.",
+      "details": [
+        "The original 1.0.0 Journal also recorded snapshots, distortion correction, perspective adjustments and tilt-shift blur. Brush masking and text overlays entered the editor."
+      ],
+      "commits": [
+        "bfb4156c5549",
+        "4b2223b11d08"
+      ]
+    },
+    {
+      "date": "2025-12-20",
+      "id": "framework-update",
+      "kind": "Fixed",
+      "area": "Web",
+      "title": "A framework security update",
+      "summary": "The first maintenance update patched the React Server Components dependencies used by the site.",
+      "details": [
+        "The fix and its lockfile update came together in the project’s first merged pull request."
+      ],
+      "commits": [
+        "0c5e586e9407",
+        "c7271fb01885"
+      ]
+    },
+    {
+      "date": "2025-12-03",
+      "id": "first-frame",
+      "kind": "Added",
+      "area": "Studio",
+      "title": "The first photograph",
+      "summary": "The repository began on December 3, 2025. By the end of that day, Nyvarra Studio could grade a photo in the browser, show its histogram and save a JPEG.",
+      "details": [
+        "The first editor included presets, .cube look tables, color transfer from a reference, grain and vignette. A preset could be saved as JSON.",
+        "The project began as a Next.js application with an editor, a preset library and a sample photograph."
+      ],
+      "commits": [
+        "3118966e52cc",
+        "9125a1b4075d"
+      ]
+    }
+  ]
+}

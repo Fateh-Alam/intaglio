@@ -42,7 +42,7 @@ Updates are signed with Etch's own key, not Apple's. Installed copies trust only
 - On another machine, put the key back at that path (or set `ETCH_UPDATER_KEY`) and the password in the Keychain (or set `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`).
 
 ### Publishing a release
-1. Bump `version` in `package.json` (the app reads its version from there) and describe the release in `CHANGELOG.md`.
+1. Bump `version` in `package.json` and record candidate changes in [the Journal source](journal.json). Run `pnpm changelog` and `pnpm changelog:check`. Once the build is published, verify its tag, assets and date and add the release entry as described in [the Journal guide](CHANGELOG.md).
 2. `pnpm desktop:build`. With the key present it signs `Etch.app.tar.gz`, writes `latest.json` and prints the exact `gh release create` command.
 3. Run the release checks below, then that command. It uploads the `.dmg` (for new installs), `Etch.app.tar.gz` and `latest.json` (for updates) to a release tagged `v<version>`.
 4. Installed copies find it through `releases/latest/download/latest.json` within a day, or at once from **Check for Updates…**. A draft or pre-release isn't "latest", so mark the release as published only when it is ready.
