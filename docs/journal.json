@@ -1,11 +1,6 @@
 {
   "drafts": [
     {
-      "id": "guide",
-      "title": "Field guide",
-      "summary": "Browse photographic lessons, compare a treatment and follow the steps inside the editor. The draft includes a phone reader and offline routes."
-    },
-    {
       "id": "matte",
       "title": "Matte Develop controls",
       "summary": "Try tactile sliders and precise adjustments in a compact workspace. The experiment includes optional sound and reduced-motion behavior."
@@ -17,6 +12,20 @@
     }
   ],
   "entries": [
+    {
+      "date": "2026-12-13",
+      "id": "guide",
+      "kind": "Added",
+      "area": "Editing",
+      "title": "Learn with the field guide",
+      "summary": "Follow a lesson on your own photograph or experiment with the sample car. Adjust the light, compare films and explore individual layers in a Studio look.",
+      "details": [
+        "Search by tool or problem, work through six projects, save pages and track completed lessons on this device. Download the handbook to read or print offline.",
+        "Open the book in the editor to follow one step at a time. Sample controls leave the current edit alone. The guide distinguishes Mac Studio tools from web features and explains which edits can be made locally with a mask.",
+        "The guide and film library share the same small preview renderer. Automated checks cover catalog entries, sample settings, navigation, guided practice and the downloadable handbook."
+      ],
+      "commits": []
+    },
     {
       "date": "2026-12-13",
       "id": "journal-index",

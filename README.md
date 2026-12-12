@@ -2,6 +2,8 @@
 
 [Changelog](CHANGELOG.md) · [How to update the Journal](docs/CHANGELOG.md)
 
+Learn Silvergrain in the **Guide** on the website or with the book button in the editor. Run `pnpm dev` and open [the local guide](http://localhost:3000/guide). **Download offline handbook** saves a searchable, printable HTML copy with all the lessons and reference entries. In the app, follow a learning path, adjust the sample photo, or pin one step at a time. Saved pages and progress stay in this browser or app on this device.
+
 Silvergrain is a deterministic, non-AI, client-only digital darkroom for still photography. This branch targets a public beta on the current and previous major Chrome and Safari releases on Apple Silicon Macs.
 
 ## Implemented beta boundary
@@ -14,7 +16,7 @@ Silvergrain is a deterministic, non-AI, client-only digital darkroom for still p
 - Local batch ZIP export with deterministic collision-safe names and `batch-manifest.json`.
 - Installable Serwist/Turbopack PWA shell with content-revisioned product assets and post-first-load offline operation.
 
-Legacy Ormond and Nyvarra formats, generic JSON imports, video, tethering, cloud image processing, and arbitrary shader plugins are intentionally unsupported.
+Legacy Ormond and Nyvarra formats, generic JSON imports, video input, tethering, cloud image processing, and arbitrary shader plugins are intentionally unsupported.
 
 ## Development
 

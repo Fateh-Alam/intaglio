@@ -1,0 +1,420 @@
+import { projects } from "./projects";
+import { LESSONS } from "../editor/studio/lessons";
+import { DITHER_METHODS, DITHER_PALETTES } from "../editor/effects/settings";
+import { TITLE_CARDS, TITLE_LOOKS, CAPTION_LOOKS } from "../editor/text/titleModel";
+
+export interface Lesson {
+  id: string;
+  section: string;
+  title: string;
+  where: string;
+  intro: string;
+  steps: string[];
+  check: string;
+  terms?: [string, string][];
+  mac?: boolean;
+}
+
+const chapter = (section: string) => (
+  id: string, title: string, where: string, intro: string, steps: string[], check: string,
+  terms?: Lesson["terms"],
+): Lesson => ({ section, id, title, where, intro, steps, check, terms });
+
+const begin = chapter("Start here");
+const inspect = chapter("See what changed");
+const edit = chapter("Light & color");
+const lens = chapter("Framing & optics");
+const local = chapter("Masks");
+const style = chapter("Looks & effects");
+const grade = chapter("Advanced color");
+const words = chapter("Text & layout");
+const help = chapter("Help");
+const project = chapter("Projects");
+const files = chapter("Save & share");
+
+export const lessons: Lesson[] = [
+  begin("first-edit", "Your first edit", "Sample Photograph → Edit → Basic",
+    "Make a photo a little brighter, give it the feel of film and save a copy you can send. You can try the whole lesson with the sample photograph. Your original file stays untouched.", [
+      "On the sample, look at the dark wheel of the car and the pale wall around the window. Aim to reveal the wheel rim while keeping texture in the wall. On your own photo, pick one shadow and one bright area.",
+      "On the right, open Edit → Basic. Drag Exposure a little to the right. Try +0.30. Watch the wheel brighten. If the wall loses texture, ease back and raise Shadows instead.",
+      "Open Looks on the left. If the panel is hidden, press L. Under Film stocks, try Portrait 400. Back in Edit → Look, lower Film Amount to about 60%. Look at how the color of the wall changes.",
+      "Press Y. Drag the divider across the wheel. Press Y again to return. To keep the brighter picture without the film, choose None under Film stocks. Undo also takes you back one change at a time.",
+      "Choose File → Save project for an editable .etch file. Then open Export, choose JPG (JPEG) at 1× and about 90% quality, and save the picture. Open that JPEG to check it."
+    ], "Can you see more of the subject without losing detail in bright areas? Keep the project to edit again and send the JPEG."),
+  begin("open", "Open a photo or RAW file", "Start screen → Open Photograph",
+    "A JPEG already has the camera’s interpretation of light and color. A RAW file holds camera data that Silvergrain has to turn into a viewable picture. The two can look different even when they show the same moment.", [
+      "On a first visit, explore First Light or leave the tour with Escape. Take the tour on the start screen replays it. Choose Sample Photograph to experiment without picking a file.",
+      "Choose Open Photograph or drop a JPEG, PNG, WebP or supported RAW file onto the start screen. With another photo open, save that project first, then use File → Open photo.",
+      "Wait for Developing RAW to finish before judging detail. Cancel stops that conversion. A large file may need more memory than a JPEG.",
+      "Open Info on the left to check the name and pixel dimensions. For a saved edit, use Open a project instead. A .etchlook contains instructions for a photo you already opened."
+    ], "If a camera file fails, keep the original and try a full-size JPEG or PNG copy. Renaming an extension cannot convert a file.", [
+      ["RAW support", "DNG, CR2, CR3, NEF, ARW, RAF, ORF and RW2 are recognized. Support varies by camera and recording mode."],
+      ["First Light", "Follow the chapter controls and try dragging across the photograph. Open a tool from the tour to try it on a sample if you have no photo open."],
+      ["On a phone", "Read the guide here. Use a larger screen and a mouse or trackpad for precise masks, type and grading."],
+    ]),
+  begin("workspace", "Find a tool and adjust it", "Editor → Search commands",
+    "The center is your photo. The left panel holds things to try or revisit. If it is closed, click the sidebar icon beside File or press L. The right panel holds the controls that change your picture.", [
+      "On the left, switch between Looks, Effects, History, Versions and Info. Press L to hide or show this panel. If both sides disappear, press Shift+F.",
+      "On the right, choose Edit for the whole image, Masks for part of it, Text for words or Grade for processing order and color measurements. Press E to return to the whole photo.",
+      "Open Basic. Click a slider’s number to type a precise value and press Enter. Hold Option or Alt as you drag for smaller changes. Double-click the slider to reset it.",
+      "Option-click or Alt-click a section heading to work with just that section open. A section reset affects the controls in that group. Use Undo if you wanted to keep one.",
+      "Click Search commands or press Command+K on Mac or Ctrl+K in a browser on Windows. Type a goal such as ‘crop’. Use the arrow keys and Enter to run it. Escape dismisses the list."
+    ], "If a shortcut types a letter, finish editing the text field and click outside it first. Press / in the editor for shortcut help."),
+  begin("tour", "Try First Light and the film library", "Start screen → Take the tour",
+    "First Light lets you try one idea at a time on a moving sample. It is a tour. Opening the editor gives you controls for making your own edit.", [
+      "On the website, scroll through the opening photo or choose a chapter. In Library, filter the example effects by family to see how they differ on one picture. Tools lists the capabilities. Journal holds the changes between releases.",
+      "In the editor’s introduction, use the chapter buttons or arrow keys. Home and End jump to the beginning and end. Skip or Escape takes you out of the tour.",
+      "On Light, move sideways over the photograph to change exposure and vertically for contrast. On Color the same movements change temperature and tint. Circle the center in Grade and watch the shadows and highlights change in opposite directions.",
+      "Move across Masks to carry a patch of light and across Film to change stocks. On Optics the light follows you. On Effects move the lens and click for a different treatment. On Detail move sideways to rotate and vertically to correct perspective.",
+      "Choose a chapter’s tool to try it, or finish with Deliver and start with the sample or your own picture. Look for the book icon in the editor to reopen this guide without leaving your photo."
+    ], "The tour shows what a tool can do. Recreate the setting you liked in the editor before saving. WebGL, the browser’s graphics system, is needed for live previews."),
+  begin("performance", "When the preview is slow or soft", "Search commands → Set Performance Mode",
+    "The preview is a working view. Silvergrain can draw fewer pixels to help the controls keep up while you edit. Export has its own size settings.", [
+      "Open a photo and search commands for ‘performance’. Choose Draft on a struggling device. Try moving Exposure again while watching the subject.",
+      "Choose Balanced for everyday use or Quality for a finer preview when your device can handle it. Return to Fit after changing modes and compare a small edge at 100%.",
+      "If the preview still stutters, stop any playing effect and hide demanding layers one at a time. Save a project before reloading the tab. For a blank preview check that the browser can use WebGL.",
+      "Export a small copy to check the final result. A soft preview at Fit can come from reducing a large image to screen size. Increasing Export scale cannot repair a missed focus."
+    ], "A Draft performance mode changes preview workload. A saved draft is a recovery copy of an edit. These two uses of the word are independent."),
+  { ...begin("mac", "Work with Finder and Mac menus", "Mac app → File, Edit, Photo, View and Help",
+    "The Mac app adds native menus and file pickers. A saved project travels between the Mac app and web editor. Recent items and automatic recovery stay with the app that created them.", [
+      "Open a photograph with Finder’s Open With, or double-click an associated .etch project. To reuse a .etchlook, start with its destination photo open. Choose File → Open Recent to revisit a file. Clear Menu clears the list and leaves the files on disk.",
+      "In Edit, choose Create Virtual Copy before experimenting. Command+Shift+C copies edit settings and Command+Shift+V pastes them. In a text field, ordinary Command+C and Command+V work on the selected words.",
+      "Photo opens Crop & Straighten. View takes you to panels, comparison, clipping, the histogram or full screen. Help contains Search Commands, Keyboard Shortcuts, the walkthrough and Creative Studio Tutorials.",
+      "Choose Save Project and select the destination in the Save sheet. If you use Check for Updates from the application menu, finish saving first. Installing an update restarts the app."
+    ], "Some Mac menus still say Etch. The .etch extension is the project format Silvergrain uses. If a recent item was moved or renamed, locate it in Finder and open it again."), mac: true },
+  begin("projects", "Save, reopen and recover work", "File → Save project",
+    "A project is the copy to keep. It bundles the photograph with its edit instructions and associated assets. A recovery copy is a convenience on this device. Clearing site data can erase it.", [
+      "Choose Save project after an important change. Keep the .etch file somewhere you back up. It can be large because it includes the source. Treat a shared project as sharing the original photograph.",
+      "On the start screen, choose Open a project and select the .etch file. Check the crop, masks and text. Older .intaglio projects can also open. Save a new copy before replacing an old one.",
+      "After an interruption, return to the same app or browser profile and site. Choose Continue editing beside the right photo, then save a project. Discard removes that recovery copy.",
+      "Check the save message. If local saving fails, leave the tab open, save a project to disk and verify it before freeing space. Do not clear browser storage to fix a missing edit."
+    ], "Test your backup by opening the project. A JPEG will reopen as one finished picture, without separate sliders and masks."),
+  begin("offline", "Work privately and offline", "Browser or Mac app",
+    "The editing work happens on your device. A visit to the website still downloads the app. Your edits do not automatically travel between a browser, another computer and the Mac app.", [
+      "While online, load the editor, wait for the app to finish loading and open the sample. If your browser offers Install or Add to Dock, you can use it for a separate app window.",
+      "Save an .etch project to a local folder. Before a trip, go offline and reopen the editor and your file. Check that you can export a small copy before relying on the setup.",
+      "If the page is unavailable, reconnect and load the editor fully again. Private browsing, storage cleanup or an incomplete first load can remove files needed offline.",
+      "On Mac, use the native File menu and Save sheets. Open a project in Finder or use Open With for a photograph. Move projects between devices as files. Keep a backup before installing an update."
+    ], "If you used the older Etch website, use its recovery editor in the same browser profile to save a project, then open that file in Silvergrain."),
+  inspect("compare", "Compare, zoom and check detail", "Toolbar below the photo",
+    "Fit answers ‘does the picture work as a whole?’ At 100%, one image pixel occupies one display pixel. This close view, sometimes called a loupe, reveals grain and rough edges that disappear at Fit.", [
+      "Choose Fit from the zoom menu. Try Background → Black, Dark grey or Medium grey. This changes the area around the photo. Check that the photo still feels balanced against grey.",
+      "Click the photo in Edit or press Z to switch to 100%. Use the plus and minus controls or choose a zoom level. Hold Space and drag to pan. Click or drag inside the small Navigator to move to another detail.",
+      "Press the backslash key to show Before, then again for the edit. Press Y for a split and drag the divider or focus it and use the left and right arrows. Look at the same edge on both sides.",
+      "Press Y again. Use Command or Ctrl with 0 for Fit, or with + and − to step through magnifications. Shift+F hides and restores the panels."
+    ], "When the left side looks like an earlier edit, check Versions for an active snapshot comparison. Stop that comparison before judging the original."),
+  inspect("histogram", "Read the histogram and clipping", "Edit → Histogram",
+    "The graph counts pixels by brightness. Left means dark, right means bright. A tall peak means many pixels at that brightness. A night photograph can quite naturally gather on the left.", [
+      "Press H if the graph is hidden. Look for a bright surface with detail, like a white shirt. Raise Exposure slowly and watch the graph move right.",
+      "Press J for clipping warnings. The left histogram triangle turns blue for shadows and the right one red for highlights. Clipping means several tones have reached the same extreme so you can no longer tell them apart. Notice where the warning falls in the actual picture.",
+      "Reduce Whites for the brightest tips or Highlights for a broader bright region. If a dark coat becomes a black patch, raise Blacks or Shadows. Press J again to judge without warnings.",
+      "Shift+H floats the graph. Drag it clear of your subject. The Histogram menu lets you dock, float, hide or reset its position. H brings it back."
+    ], "A small glint on metal can be pure white. Prioritize texture in the subject over forcing a gap at both ends of the graph. Detail missing from the source may be gone for good."),
+  inspect("history", "Undo and save alternate versions", "History → Versions",
+    "History is a trail of steps. A version saves settings you can return to. A snapshot freezes a picture of the result for comparison.", [
+      "In History, hover over an earlier step to preview it, then move away. Click to return to it. Undo and Redo move one step. Making a new edit after going back can replace later steps.",
+      "In Versions, choose Save current edit as version. Double-click its name and call it ‘Natural’. This virtual copy uses the same photo. Make a stronger edit and save another version.",
+      "Hover to preview a version and click to restore it. Save changes you care about before switching. Use the trash control to remove an unwanted version.",
+      "Choose Take snapshot. Change the colors and select Compare with current on the snapshot. Move the divider, then choose Stop comparing with snapshot. Delete snapshots you no longer need."
+    ], "Clear history removes your route back through those steps. Save a separate project before clearing history or making major changes to text, metadata or layout."),
+  inspect("reference", "Keep a reference beside you", "Search commands → Open Reference Viewer",
+    "Use a reference when you want to match the feeling of another picture by eye. A useful reference has lighting and subject matter close to your own.", [
+      "Open Search commands and run Open Reference Viewer. Upload a reference photo. Use the zoom controls to compare a small feature such as skin in shadow.",
+      "First compare the lightest and darkest areas, then the warmth of a neutral object. Close the viewer and adjust one of these in Basic.",
+      "Reopen the viewer and check the same detail. Replace the reference with Upload if the first picture was taken under very different light."
+    ], "The viewer is for looking. For an automatic color starting point from another picture, use Edit → Look → Match photo."),
+  edit("exposure", "Brighten a dark subject", "Edit → Basic → Tone",
+    "Exposure changes the overall light level. A stop is a doubling or halving of light. Raising exposure by one stop can brighten a face but also push a window to pure white.", [
+      "At Fit, set Exposure for the most important part of the frame. Try +0.50 on a dark photograph. Compare with the original.",
+      "If the window washes out, reduce Highlights. Raise Shadows to reveal folds in a dark shirt. Both controls work across a range of tones.",
+      "Set Whites and Blacks last. They reach the brightest and darkest ends. Use J to see whether important surfaces have lost all variation.",
+      "Raise Contrast to separate tones on either side of middle grey. Lower it for a gentler transition. Try Protect highlights after adjusting tone to soften the brightest end."
+    ], "If a face brightens but turns grainy, the camera recorded little information in that shadow. Ease back on Shadows. If only the face needs light, try a radial mask."),
+  edit("balance", "Fix yellow or green light", "Edit → Basic → White balance",
+    "White balance changes which light the picture treats as neutral. A white shirt under a warm bulb can look orange because the camera recorded more warm light than you expected.", [
+      "Find a grey or white surface with some texture. A solid white patch with no detail is a poor guide because its color may already be clipped.",
+      "Move Temperature toward blue to cool yellow light, or toward yellow to warm a blue shadow. Stop when the reference surface looks plausible.",
+      "Use Tint for the other direction. Move toward magenta for a green cast, or toward green if faces look pink. Recheck Temperature after changing Tint.",
+      "Compare skin and background with Y. If a window and a bulb give opposite colors, correct the subject first, then use a mask for the remaining area."
+    ], "A sunset should still feel warm. The goal is a believable light source, even when that leaves a little color on a white wall."),
+  edit("presence", "Restore color and fine detail", "Edit → Basic → Presence, then Detail",
+    "A flat photo might need stronger colors, clearer texture or a sharper edge. Try each change separately so you can tell which one helped.", [
+      "Raise Vibrance for muted colors. It gives quieter colors more attention. Saturation changes the strength of colors more broadly. Try lowering it all the way for a quick black-and-white study.",
+      "Use Clarity for contrast in midtone textures such as stone. Pull left for a softer look. Watch skin and the edges of buildings for exaggerated outlines.",
+      "For a hazy hill, try a little Dehaze. It can deepen the darks and intensify color, so revisit Exposure. Negative values give a mistier appearance.",
+      "Press Z and open Detail. Raise Sharpening until edges look clean. Stop before a bright outline appears beside a dark edge. Return to Fit."
+    ], "Sharpening emphasizes existing edges. If it mostly makes noise more obvious, reduce it. For smoothing, try Reduce Noise in the left Effects panel."),
+  edit("curves", "Shape contrast with a tone curve", "Edit → Tone Curve",
+    "Read the curve from left to right. The horizontal position is the original brightness. Height is the brightness it becomes. The untouched diagonal maps every tone to itself.", [
+      "Choose RGB, which changes all three color channels together. Add a point near the middle and drag it up. Middle tones brighten while the ends stay anchored.",
+      "Reset the section. Add a point a quarter of the way across and pull it slightly down. Raise another near three quarters. This shallow S makes shadows darker and lights brighter.",
+      "Lift the bottom left endpoint for a faded black. Watch a dark area with texture. If the curve flattens too much, nearby tones start looking alike.",
+      "Try the blue channel. Lift a shadow point to tint dark areas blue. Lower it to favor yellow. Keep the bright end steady with a second point. Double-click an interior point to remove it or an endpoint to reset it."
+    ], "If a color cast surprises you, check the active dot and reset the affected curve. A steep section adds contrast in that range.", [
+      ["Red", "Up adds red. Down favors cyan, a blue-green."], ["Green", "Up adds green. Down favors magenta, a purplish pink."], ["Blue", "Up adds blue. Down favors yellow."],
+    ]),
+  edit("mixer", "Change just one family of colors", "Edit → Color Mixer",
+    "Imagine the blue sky is too bright but the red boats look right. The mixer groups similar colors wherever they appear. A mask can narrow that choice to one place.", [
+      "Choose Color and select Blue. The eight bands are Red, Orange, Yellow, Green, Aqua, Blue, Purple and Magenta. A turquoise sky may need Aqua too.",
+      "Lower Luminance, the brightness of that color. Reduce Saturation if the deep blue now feels too intense. Move Hue to shift the blue toward a neighboring color.",
+      "Switch to Hue, Saturation or Luminance across all bands to compare neighbors. Ease adjacent sliders together when a sky develops abrupt color bands.",
+      "After changing the mixer, try Protect skin tones. It guards colors typical of skin. Check similar orange objects too, since the protection relies on color."
+    ], "If a shirt changes along with the sky, undo the global change. Create a Linear gradient over the sky and use Color Mixer inside that mask."),
+  edit("wheels", "Tint shadows and highlights", "Edit → Color Grading",
+    "Grading wheels select pixels by how light they are. They let you give shadows and bright areas different colors even if they were both grey.", [
+      "In Shadows, drag the dot a little toward blue. Direction selects the color. Distance from the middle sets its strength. Move toward the center to quiet it.",
+      "Give Highlights a touch of orange. Keep Midtones near neutral for a face or add a small tint to unify the picture.",
+      "Use Lum beneath a wheel to brighten or darken just that tonal region. Once a wheel has an adjustment, move Balance right to favor the highlight treatment, or left for shadows.",
+      "Compare with the original and check a white object. Reduce the strongest tint first if the image feels painted."
+    ], "Use the mixer for ‘only the reds’ and the wheels for ‘only the shadows’. For a cast across the whole frame, begin with white balance."),
+  lens("crop", "Level a horizon and crop", "Crop & Straighten · R",
+    "A crop chooses what stays in the photograph. An aspect ratio describes width relative to height. A 4:5 frame is taller than it is wide, whatever its pixel count.", [
+      "Press R. Select Free for any shape or Original for the starting proportions. Try 1:1 for a square, 4:5 or 2:3 for portraits, 5:4 or 3:2 for landscape, 16:9 for wide screens or 9:16 for a vertical story.",
+      "Choose Draw horizon and trace the tilted horizon or a straight upright edge. Silvergrain rotates the photo. Refine it with Angle. Stop drawing returns to ordinary crop handles.",
+      "Drag inside the frame to reposition it. Pull an edge or corner to resize. Leave room above heads and along the direction someone is facing. Straightening can trim corners.",
+      "Use Reset to start fresh, Cancel or Escape to leave the old crop, or Apply crop, Enter or R to commit. Reopen with R to refine it."
+    ], "Crop guides on the bottom toolbar only show boundaries. Switch between Square, Portrait, Story, Carousel ×2 or ×3, Title safe and Action safe to check placement. Choose None to hide the lines."),
+  lens("composition", "Place the subject with guides", "Search commands → Composition Guide",
+    "A guide is a line drawn over your working view. You can test several arrangements without printing lines on the photo.", [
+      "Search commands for ‘composition’. Choose Thirds for two lines each way. See whether an eye or a horizon falls near one of the lines. Choose Center to check symmetry on a doorway.",
+      "Try Golden for a grid whose middle band is narrower. Select Safe to estimate the space needed around a title or an edge that might be trimmed.",
+      "Open Crop & Straighten and adjust the frame. The composition overlay steps aside while cropping. Apply the crop, then check the subject against the guide.",
+      "Choose Composition Guide → Off to hide it. If lines remain, check Crop guides on the toolbar and Show safe areas in Text. They are separate overlays."
+    ], "With the sample, try leaving space in front of the car. A guide can suggest a composition, but the direction the subject faces matters too."),
+  lens("geometry", "Straighten a building", "Edit → Geometry",
+    "Bent lines and leaning lines are different problems. Distortion bends an edge that should be straight. Perspective makes parallel edges appear to meet in the distance.", [
+      "Find a door or window near the edge. Adjust Distortion until the frame stops bowing inward or outward. If the curve grows, go the other way.",
+      "Use Vertical for buildings that taper toward the roof. Use Horizontal for a wall shot from one side. These perspective corrections are also called keystone corrections.",
+      "Increase Scale just enough to fill exposed edges, then check your crop. Scale enlarges the picture inside the frame. The zoom menu only changes your working view.",
+      "Try Anamorphic squeeze to stretch the picture horizontally. Compare a familiar round object and reset this control if it turns oval unintentionally."
+    ], "Perfectly parallel walls can make a tall building look top-heavy. Keep a little natural perspective if that looks more convincing."),
+  lens("glow", "Make lights glow", "Edit → Effects → Glow",
+    "Bloom is a soft haze around a bright source. Halation adds a warm fringe like light reflecting inside photographic film. A street lamp against a dark wall makes the difference easy to see.", [
+      "Raise Bloom alone. Open More and increase Bloom threshold until only the lamps qualify. A lower threshold lets less-bright surfaces glow too.",
+      "Raise Bloom spread to extend the haze farther. Then bring Bloom down until nearby edges become distinct again.",
+      "Reset Bloom and repeat with Halation. Adjust Halation threshold and Halation spread while watching the colored edge of the lamp.",
+      "For a wide-screen look, add a little Anamorphic streaks under Lens character. These horizontal blue lines work best when there are a few isolated lights."
+    ], "If the entire frame looks foggy, raise the threshold. If nothing happens, raise the main strength first and lower the threshold. Spread only changes the reach of existing glow."),
+  lens("texture", "Give a photo a film finish", "Edit → Film Response and Effects",
+    "Film changes the way light turns into dark and bright tones. Shape that transition before adding the visible grain, edges and border.", [
+      "Under Film Response, raise Toe to soften the transition into deep black and Shoulder to ease the brightest tones toward white. Use Density above 1 for darker midtones or below 1 to lighten them.",
+      "Try Color crossover for cooler shadows and warmer highlights. Tonal desaturation quiets color at the light and dark extremes. Check white fabric and dark hair.",
+      "Open Edit → Effects and judge Grain at 100%. Return to Fit and add a small Vignette to darken distracting corners. Compare the center and corners together.",
+      "Under Lens character, try Color fringing to separate colors near the edges. It deliberately adds a lens flaw. Switch on Film border to frame the image like a scan."
+    ], "A strong border can cover edge details. Inspect the final crop and text. For movable layers like dust, choose Effects on the left."),
+  lens("beam", "Put a beam of light through a window", "Edit → Effects → Light beam",
+    "Directional light can draw attention to one part of a photograph. Use an existing light source to decide where a believable beam should begin.", [
+      "Raise Strength until the beam is easy to spot. Open Position & color and use Position X for left and right, Position Y for up and down.",
+      "Place it beside the window or lamp and choose a color close to the light already in the photo. Try a warm tint for afternoon sun.",
+      "Adjust Falloff to change how quickly the light fades. Add Shine for brighter reflections and Rim glow for an illuminated edge.",
+      "Turn Strength down and compare. Follow the direction of the original shadows to check that the added light makes sense."
+    ], "When you see a bright patch before you notice the subject, reduce Shine and Strength or move the source toward the edge."),
+  local("brush", "Lighten only a face with a brush", "Masks → Brush · M",
+    "A mask chooses where an edit can show. Think of painting an area for a light to reach. Painting changes the selection. Exposure decides how much brighter that area becomes.", [
+      "Press M. Choose Brush, or New mask → Brush if a mask exists. Turn Show overlay on with O. Red shows the selected area and will stay out of your export.",
+      "Choose Paint. Set Size with [ and ] and Feather with Shift plus those keys. Feather softens the edge. Paint over the face, using smaller strokes near hair. A pressure-sensitive pen can vary the stroke.",
+      "Hold Option or Alt as you brush to erase spill, or select Erase. Size and Feather apply to new strokes. Erase and repaint an old hard edge to soften it.",
+      "Press O to hide the overlay. In Adjustments below the mask, raise Exposure a little. Reduce Amount to soften all adjustments on this mask together. Toggle the eye to check the real change.",
+      "Double-click the mask name and call it ‘Face’. Press E to edit the entire frame again. Use the trash control only if you want to remove the mask."
+    ], "If you see red but the face stays dark after hiding it, check the mask eye, Amount and the adjustment below the selection. A new mask starts with neutral adjustments."),
+  local("gradients", "Darken a sky or soften a spotlight", "Masks → Linear or Radial gradient",
+    "A gradient fades gradually from full strength to none. A straight fade works well on skies. A soft oval works well around a person.", [
+      "Choose Linear gradient and turn on the overlay. Drag the first line into the sky and the last toward the horizon. The first has full effect. The last has none. Move them apart for a gentler transition.",
+      "Use Invert if the ground is red instead of the sky. Hide the overlay and lower Highlights to restore texture in bright clouds.",
+      "Choose New mask → Radial gradient. Move the center over your subject. Drag the edge dots or set Width, Height and Rotation to fit. Increase Feather for a gradual edge.",
+      "Invert the oval to select the surroundings. Lower Exposure just a little. Check the subject’s outline with the mask eye."
+    ], "A bright halo usually means the fade is too abrupt or misses part of the subject. Widen the transition before reducing the adjustment."),
+  local("ranges", "Select a color or brightness", "Masks → Luminance range or Color range",
+    "A range mask finds similar pixels, including disconnected areas. Luminance means brightness. Hue means the family of a color, such as blue or orange.", [
+      "Choose Luminance range, then Pick from photo. Click a bright cloud. You can also click the black-to-white strip or set Brightness from black at 0 to white at 100. Escape leaves picking mode.",
+      "Show the overlay. Range widens the group of neighboring tones. Smoothness softens the cutoff. Narrow it if pale buildings light up too. Lower Highlights and hide the overlay.",
+      "For a red coat, create a Color range mask. Pick from photo on the fabric or use the hue strip. Increase Range until both the sunlit and shaded red are covered.",
+      "Adjust Saturation within the mask. If red signs change too, subtract them with a brush or intersect the mask with a shape around the wearer."
+    ], "A grey object has little reliable hue. Try a brightness selection or brush when the color picker includes unexpected areas."),
+  local("combine", "Combine selections without spill", "Masks → Add, Subtract, Intersect",
+    "One mask can have several parts sharing the same adjustment. Use a separate new mask when the second area needs a different adjustment.", [
+      "Make a Radial gradient around a bright window. With the overlay visible, choose Add → Brush and paint in a corner the oval missed. Add keeps either selection.",
+      "Choose Intersect → Luminance range. Pick the bright glass. Only areas both inside the shape and bright enough now remain.",
+      "Choose Subtract → Brush and paint over the window frame. Subtract takes a piece out. Select any part to refine it, or remove just that part with its trash control.",
+      "Hide the overlay and lower Exposure. Try a local Tone Curve, Color Mixer, Color Grading or Film Response. Use the mask’s Amount for overall strength."
+    ], "Check the parts in order. If an intersection leaves no red area, broaden the range or move the shape. One mask can contain up to 32 parts, including up to four brush parts. Look, Clarity, Detail, Geometry and global Effects live under Edit."),
+  style("films", "Choose a film stock", "Looks → Film stocks",
+    "A stock is Silvergrain’s interpretation of a film’s color and contrast. Try several on the same photo so you can see which changes come from the film.", [
+      "Open Looks and search by name, mood or subject. Hover over a stock to preview and move away to compare. Click to apply.",
+      "Compare Portrait 400 on skin, Velvet 50 on foliage and Press 400 for black and white. With a night scene try Tungsten 800T and look at the shadows.",
+      "In Edit → Look, lower the Film Amount to mix the stock with your own edit. Choose None in Film stocks to take the stock off without resetting the other sliders.",
+      "Save your favorite treatment in Versions. Compare at Fit for color, then at 100% for texture. Add Grain separately if you want it."
+    ], "If the stock barely changes the photo, check Amount. A stock can inherit a low strength from the previous choice."),
+  style("recipes", "Reuse a look on another picture", "Looks → Recipes or File → Save look",
+    "A recipe can change several groups of sliders at once. Keep it as a .etchlook when you want the same treatment on a different photograph.", [
+      "Save a version. Open Looks → Recipes, search by mood or tag, preview a result and click to apply. Check the actual slider values, especially Exposure and film settings.",
+      "For your own recipe, choose File → Save look as .etchlook. Give it a descriptive name and optional description. Under Included Settings, choose the groups worth carrying over.",
+      "For a reusable portrait treatment, include Color & Temperature, Tone Curves and Film Emulation. Leave out Transform and Masking if the next face will be in a different place. Choose Save Recipe.",
+      "Open a second picture and choose File → Apply .etchlook look. Select the recipe, then refine exposure for the light in this frame. Legacy .int recipes are recognized too.",
+      "For a quick transfer use File → Copy edit settings, then Paste edit settings in the same session. This copies values. Keep a project for original files and attached assets."
+    ], "On the website’s Recipes page, search by mood, select a tag or mark favorites. Preview takes you to the editor. Import .etchlook accepts multiple files. Download the looks you want to keep, then apply them from File with the photograph open."),
+  style("effects", "Stack and tune creative effects", "Left panel → Effects → Individual effects",
+    "An effect is one treatment. A stack feeds the result of one treatment into the next. The left Effects library is separate from the grain and lens controls in Edit → Effects.", [
+      "Search by name or choose a category. Hover over a thumbnail to preview or use its eye to hold a preview. Click the effect to add it. A preview alone won’t appear in a saved picture.",
+      "Try Pixelate followed by Edge Glow. Expand each row in Applied effects. Make the pixels large enough to see and adjust Glow width. Opacity blends that layer with the picture beneath.",
+      "Move Edge Glow up with the arrow. Now details can glow before the blocks form. Compare both orders. Use the eye to bypass one layer and double-click a slider to reset that value.",
+      "Remove a layer with its trash control. Clear applied effects removes the stack. Save a version before clearing several layers or replacing them with a look."
+    ], "If a change is invisible, check the layer eye and Opacity. Temporarily hide later layers. A fully opaque finish can conceal the layer you are adjusting."),
+  style("studio-looks", "Take apart a Studio look", "Effects → Studio looks",
+    "Studio looks are ready-made stacks. They are available in the Effects browser on the web as well as on Mac. The separate Creative Studio workspace is a Mac feature.", [
+      "Save a version and search Studio looks by category or name. Leave Add to current stack off if you want the look to replace existing effects. Turn it on to keep them underneath.",
+      "Preview a look and click to apply. Expand Applied effects. Switch off the last layer and work backward until you find what adds the color, border or texture you like.",
+      "Reduce that layer’s Opacity, move it or delete it. If the look uses Studio Frame or Stamp Ink, replace the sample Caption. Save the result as a recipe with Creative Effect Stack included."
+    ], "If you meant to add a look and your previous effects disappeared, undo, turn Add to current stack on and apply it again."),
+  style("dither", "Make a two-color print", "Effects → Dither",
+    "Dithering imitates a missing shade with a pattern of available colors. Step away from black and white dots and the spaces between them begin to look grey.", [
+      "Add Dither. Set Palette to 1-bit monochrome. Try Bayer 4×4 for a repeating screen. Adjust Pixel size and Dither strength while looking at a gradual shadow.",
+      "Switch to Floyd–Steinberg. This method spreads the difference between each pixel and its chosen color into neighboring pixels. That is why smooth tones turn into irregular dots.",
+      "Try a preset palette or choose Custom. Set a dark and a light color. Use Add color or remove swatches to keep between 2 and 16 colors. Invert tone mapping exchanges the tonal order.",
+      "For text instead of dots, try Characters. In Character ramp type sparse marks first and dense marks last, such as a space, a dot, a plus and a hash. Shrink Character size for more recognizable faces."
+    ], "Diffusion methods hide Angle and Phase. For animation, choose a patterned method with Phase. Check the exported file at its intended size because scaling can blur tiny patterns.", [
+      ["Diffusion methods", Object.values(DITHER_METHODS).slice(0, 8).join(", ") + ". Compare these on gentle shading for differences in grain and texture."],
+      ["Screens and noise", Object.values(DITHER_METHODS).slice(8).join(", ") + ". Larger Bayer grids have more steps in a repeating pattern. Noise breaks up visible repetition."],
+      ["Palettes", Object.values(DITHER_PALETTES).map(p => p.name).join(", ") + ". Try Image colors to retain colors from the source."],
+    ]),
+  grade("match", "Match colors or import a LUT", "Edit → Look",
+    "A look-up table, or LUT, is a set of color substitutions. A particular blue might become a softer turquoise wherever it occurs. A LUT cannot move objects or change the lighting direction.", [
+      "Start with a well-exposed photo. Choose Match photo and pick a reference with similar lighting and subject matter. It gives you a color starting point. Compare a face and a neutral area.",
+      "To try a color table you already have, choose Import LUT and select a compatible 3D .cube file. Save a project first if you want to preserve the previous table.",
+      "Lower the LUT Amount in Look. This is separate from Film Amount. Try halfway and compare. If the grade looks washed out or extreme, check that the table expects the kind of image you supplied.",
+      "Use Remove LUT to take only the table off. Resetting the whole Look section removes the film as well."
+    ], "Matching two photos with very different contents can give a strong cast. A forest full of greens is a poor reference for a portrait in a red room. Try a closer match or lower Amount."),
+  grade("author", "Build and export a color table", "Grade → LUT Studio",
+    "Author a new table for a simple reusable color change. Bake a grade when you want to combine several existing color adjustments into a single file for another program.", [
+      "Open Author LUT or Edit → Look → Create LUT. Name the table. Try a Quick preset and Reset, then use Lift for the shadows, Gamma for midtones and Gain for highlights.",
+      "Refine Saturation and Temperature. Inspect the Preview. Choose Export .cube for the table alone or Apply to Image to load it into the current photo. The creator uses a 17-point grid along each color axis.",
+      "To save the combined treatment, return to LUT Studio → Bake this grade. Choose 33³ for a standard grid or 65³ for more samples and a larger file. The grid describes red, green and blue values, not image resolution.",
+      "Choose Export color grade .cube. Test it on an ungraded sRGB copy, using the same standard color space for input and output. Loading it over the same adjustments will apply the treatment twice."
+    ], "Baking includes Develop, curves, mixer, wheels, LUT and film in graph order with opacity and bypass. It cannot carry the crop, masks, grain, glow, optical effects, sharpening, creative effects, titles or watermark. Keep an .etch project too."),
+  grade("graph", "Change the order of edits", "Grade → Graph",
+    "A node is one processing step. The next step sees the result of the previous one. Brightening a picture before a glow can make more pixels bright enough to glow. Brightening afterward may leave a smaller halo.", [
+      "Save a project first. Make a visible adjustment in Edit. In Grade → Graph → Layers, select its stage. OKLCH Mixer is the Color Mixer. Plate Composite brings local mask adjustments back into the picture.",
+      "Toggle Enabled to bypass a step and compare. Opacity mixes that step with its input where supported. A slider shown for a selected step can change the same setting you see in Edit.",
+      "Choose a movable step and use Move earlier or Move later one position at a time. Check the picture after each move. Reverse the move to compare. An inactive adjustment can move without a visible result.",
+      "Switch to Nodes to see connections. Dragging a box arranges the diagram. Use the move buttons for processing order. Select a mask reference to trace its connection, then return to Masks to edit it."
+    ], "Source, Geometry, Display and Output have fixed roles. Disabled controls mark limits on the operation. If a graph warning appears, reopen a known-good project before exporting."),
+  grade("scopes", "Read the color scopes", "Grade → Scopes",
+    "A scope draws a measurement of the displayed photo. Start with a photo with a bright window on one side and a dark wall on the other.", [
+      "Choose Luma waveform. Left and right correspond to the image horizontally. Higher dots are brighter, wherever they appear vertically in the photo. Find the bright window.",
+      "Change Exposure in Edit and return. A cluster pressed against the top suggests lost highlight detail. Check with J. The histogram counts brightness across the whole picture, while the waveform also shows where it occurs across the frame.",
+      "Choose RGB waveform. Red, green and blue traces close together on a known grey area suggest a neutral tone. A much higher red trace may indicate warmth. Colorful objects naturally separate the traces.",
+      "Choose Vectorscope. Near the center is grey. Distance shows color intensity, and direction represents hue. Lower Saturation and watch the pattern draw inward. The gold line is a skin hue reference."
+    ], "These are samples of the preview. A tiny highlight can escape the graph. Check the photo as well, and keep natural variation in skin and lighting."),
+  words("titles", "Make a title card or caption", "Text → Title cards · T",
+    "A title card arranges words in the frame. A layer is one independently editable piece of text. Try making a location card for a photograph from a trip.", [
+      "Finish the crop. Press T and choose a title card. Opening title gives the scene a name, Subtitled frame carries dialogue, Location card places the scene, End credits lists contributors and Poster combines a larger composition.",
+      "Select a row in Titles & captions or click the words on the image. Replace the text and choose a look. For credits, type roles in lowercase and names in capitals. Use two spaces between credits.",
+      "Use Add text for another line with independent placement. Use the eye to hide a layer. Extra layers can be deleted. Drag the text to move it. It snaps at the center. Use arrows to nudge, Shift for larger steps and Enter to edit.",
+      "For a caption aim for at most two lines of 42 characters each. Check the length warning. Shorten the sentence or adjust Wrap width before shrinking the lettering."
+    ], "Read the finished photo at phone size. If you have to zoom to read the location, shorten it or move it over a quieter area.", [
+      ["Title cards", TITLE_CARDS.map(card => card.name).join(", ")],
+      ...[...TITLE_LOOKS, ...CAPTION_LOOKS].map(look => [look.name, look.mood] as [string, string]),
+    ]),
+  words("type", "Fine-tune type and spacing", "Text → Select a layer → Adjust",
+    "Set size and placement for readability first. Fine adjustments override the selected look. Reset to look gives you its starting style again.", [
+      "Choose a typeface. Condensed fits long titles into a narrow area, Sans is clean, Serif has finishing strokes and Mono gives letters equal width. Upload your own .woff2, .ttf or .otf font with the upload button.",
+      "Try Italic and the case buttons for as typed, capitals or title case. Set Size relative to the shorter edge of the photo. Weight sets thickness where the font supports it. Choose left, center or right alignment.",
+      "Increase Tracking to spread letters. Increase Leading for more space between lines. Under Place, choose Top, Middle, Lower third or Bottom. Wrap width sets where long lines break.",
+      "Choose Color against the picture. Under Finish, try Shadow for depth, Glow for a soft edge, Outline for contrast or Caption box for a busy background. Opacity fades the entire layer."
+    ], "Use one strong contrast aid first. If the font looks different after reopening, check the uploaded font and save a project with its assets before moving devices."),
+  words("watermark", "Frame, protect and credit an image", "Text → Frame and Watermark · Info",
+    "A watermark is visible in the exported picture. Info stores notes about the photograph. A name in Info alone won’t place a credit on the image.", [
+      "Try Cinema bars at 1.85, 2.00 or 2.39 for a wider visible frame, or None to remove them. Darken behind titles adds a gentle shadow near the bottom for readability.",
+      "Show safe areas to check the inner 90% title frame and the 93% action frame. Keep essential words within the inner guide. These guides are editing aids. Cinema bars appear in the output.",
+      "Enable Add watermark and replace PROOF with the desired text. Pick a position and adjust Watermark size and Watermark opacity. Inspect a small export against both dark and bright areas.",
+      "On the left in Info, check dimensions, assign a Color label, then fill in Title, Caption, Creator, Copyright and comma-separated Keywords. Save the project to keep those notes."
+    ], "Before sharing, open the exported picture. Check the visible credit and any required file metadata separately. A watermark can be cropped out, so keep your original and project."),
+  ...Object.entries(LESSONS).map(([id, item]): Lesson => ({
+    section: "Creative Studio · Mac", id: "studio-" + id, title: item.title, mac: true,
+    where: "Studio → " + ({ motion: "Motion", exposure: "Exposure", stock: "Film" }[id] ?? item.title),
+    intro: item.project,
+    steps: item.sections.flatMap(part => part.steps),
+    check: id === "motion" ? "Use Remove motion when you want the still frame back. If nothing moves, check the Ripple eye, opacity and painted coverage." :
+      id === "exposure" ? "Check Blend area if a mask was removed. Choose Whole photo or a valid mask. Remove second photo returns to the base image." :
+      "Remove custom response to compare with the underlying edit. Save a second stock name to keep both versions.",
+  })),
+  files("proof", "Choose between five variations", "File → Proof sheet",
+    "A proof sheet shows the same photograph with five variations of one control. It is useful when you keep moving a slider back and forth.", [
+      "Choose a picture that is nearly finished and open Proof sheet. Under Select Variation choose Exposure (Brightness), Development (Contrast), Temperature, Grain Size or Halation.",
+      "Wait for all five previews. Current is your starting edit. The other numbers are changes from it. For grain and halation the choices add to the existing setting.",
+      "Look at just one detail across all five, such as a bright cheek. Click the variation you prefer to apply its value. Close the sheet without choosing to keep your starting point."
+    ], "Check grain again at 100%. The Grain Size proof changes the grain control. Use the separate Film Grain effect for its own size setting. The sheet is for choosing an edit on one photo."),
+  files("export", "Save a finished photo", "Export → Export Image",
+    "Export makes a finished image with the visible edit. Save your project separately if you plan to move a title or revise the crop later.", [
+      "Check your crop, border, title spelling and watermark. Open Export. Choose a preset for a starting format, quality and scale. An IG Square or Story preset still needs a square or vertical crop.",
+      "Choose JPEG for easy sharing, WebP for a compact web file or PNG to preserve pixel values without lossy compression. For JPEG or WebP, start around 90% Quality. Lower it to reduce file size and check fine edges.",
+      "Choose Scale factor. At 1× a 3000 × 2000 crop stays that size. At 0.5× it becomes 1500 × 1000. At 2× or 4× the dimensions grow, but no new camera detail appears.",
+      "Review Export safety warnings about size, compression, clipping, proof marks and credit. Save the image, then open it in a viewer and check dimensions, color and corners.",
+      "For a quick small file, choose Save a 2048 px copy. On a touch device, wait for File ready to save and choose Download or the available sharing option. If a large render fails, try 1× or 0.5× and close other demanding tabs. Keep the project so you can retry."
+    ], "Doubling both dimensions makes four times as many pixels. Archive Lossless uses a large scale. For a lossless copy at the cropped source size, choose PNG and set 1×."),
+  files("presets", "Pick a size for social media or proofing", "Export → Export presets",
+    "A delivery preset chooses a file format, a quality setting and a scale. A look recipe changes the appearance of the photograph. A crop sets the frame shape.", [
+      "For a portrait feed, use R to crop to 4:5. For a square choose 1:1, or 9:16 for a vertical story. Apply the crop before choosing the matching IG export preset.",
+      "Compare Portfolio HQ for a high-quality JPEG with Web Hero for a smaller WebP. Use Search commands and type a preset name to open Export with that choice loaded.",
+      "For a review copy, add a watermark yourself in Text. Choose Client Proof and check the output. This preset reduces size and quality. Verify that the mark is visible.",
+      "Check final dimensions after changing presets. For a 4000-pixel-wide crop at 0.5×, the result is 2000 pixels wide. At 2× it is 8000 pixels wide."
+    ], "If a site asks for a particular aspect ratio and maximum size, check both. Save a 2048 px copy limits the long edge and leaves smaller pictures at their current size.", [
+      ["Portfolio HQ", "JPEG · 95% · 1×. A detailed copy for viewing at the cropped photo’s pixel dimensions."],
+      ["Web Hero", "WebP · 85% · 0.5×. A smaller picture for a website."],
+      ["IG Feed (Portrait), IG Square, IG Story", "JPEG · 90% · 1×. Pick the right shape in Crop first."],
+      ["Client Proof", "JPEG · 60% · 0.5×. Inspect text edges after compression."],
+      ["Social WebP", "WebP · 90% · 2×. Check the resulting file size before uploading."],
+      ["Archive Lossless", "PNG · 4×. Uses lossless compression. A project is still needed to keep editable layers."],
+    ]),
+  files("carousel", "Share a before-and-after carousel", "Export → Export Carousel (3-slide ZIP)",
+    "A carousel is a set of pictures to view one after another. Here the three pictures show your editing process. The carousel guides on the canvas are only placement aids.", [
+      "Choose a finished crop. Check the divider with Y. Move important text clear of the edges and choose format, quality and scale in Export.",
+      "Choose Export Carousel. Save the ZIP and unpack it. Find the before image, the finished edit and the side-by-side comparison sheet.",
+      "Check the sheet and its settings caption before posting. The before image keeps the framing and geometry but omits the finishing grade and overlays, including the watermark."
+    ], "The comparison sheet is wider than an individual slide. If it fails to render, reduce the scale. Check whether you want to share the unwatermarked before image."),
+  files("batch", "Export several photos together", "File → Batch export",
+    "Batch export applies one set of settings to several source files. Use it for photographs made under similar light. It can repeat a misplaced crop or caption just as easily as a good color adjustment.", [
+      "Edit one representative photo. Remove subject-specific masks, titles or crops you do not want repeated. In Export, set the format, quality and scale, then close that dialog.",
+      "Open Batch export and choose Add files. Start with two JPEG, PNG, WebP or supported RAW photographs, ideally one bright and one dark. RAW conversion can take longer.",
+      "Choose Export ZIP, or Export to folder in the Mac app for individual files. Watch each file progress from the queue to completion. Cancel if the settings are wrong.",
+      "Inspect both outputs before adding the whole set. Check file names, watermark, grade and framing. Read individual failure messages and use Retry failed. A ZIP includes batch-manifest.json, a record of the job."
+    ], "If you changed processing order in Grade, compare one batch result with an individual export before relying on it. Keep your source photos and project separately."),
+  files("video", "Animate an effect and save an MP4", "Effects → Applied effects → File → Export video",
+    "Phase is a position within a repeating motion. A still export records a moment. A video cycles through the positions so the picture appears to move.", [
+      "Add Ripple under Individual effects. Expand it and try Wavelength for the space between waves and Displacement for the amount of movement. Drag Phase to inspect a moment.",
+      "Choose Play effect, then Freeze frame to keep a position. Check which animated layers are enabled. A hidden layer or one at zero opacity cannot give you visible motion.",
+      "Open Export video or use the movie control in Applied effects. Try 5 seconds, 720p and 24 fps. Length offers 3, 5, 8 or 12 seconds. More seconds slow a loop. Frame rate sets how many pictures play each second.",
+      "Check the output dimensions. Size options are 720p, 1080p and 4K, based on the short edge and crop. Try 30 or 60 fps for smoother motion. Choose whether to include titles and watermark.",
+      "Wait for the H.264 support check. Choose Export MP4 and keep the app open. You can cancel. Play the saved file through the join twice and look for a jump."
+    ], "If video is unavailable, use an enabled layer with Phase. For Dither select a non-diffusion method. If the device cannot encode that size, lower resolution and frame rate. This makes a loop from a still photograph."),
+  ...projects,
+  project("postcard", "A black-and-white postcard", "Sample Photograph → Looks → Masks → Text → Export",
+    "Make the wheel of the sample car stand out against the wall, then add a place and date. The same sequence works for a bicycle, a storefront or a travel photograph.", [
+      "Open the sample, press L if needed and select Looks → Film stocks → Press 400. Press Y to check what happens to the green bodywork when color disappears. Close the split with Y.",
+      "Try a 4:5 crop. Keep the wheel in the frame and some plain wall above the car for the title. Use Draw horizon along the window ledge if you want to level it.",
+      "Choose Masks → Radial gradient. Move the oval over the wheel and resize it until it covers the tire. Raise Feather and lift Shadows only enough to see the rim. Use O to inspect the edge and hide the overlay again.",
+      "Choose Text → Location card. Replace the text with your own place and date or give this sample a fictional title. Try ‘Sunday drive’. Place the words against the wall, away from the window.",
+      "Check legibility at Fit and inspect the tire at 100%. Save a project. Export a 2048 px copy and check it at the size you expect someone to view it."
+    ], "If your eye goes straight to the title, reduce its size. If the tire looks cut out, soften the mask or lower Amount. Change one thing at a time."),
+  help("troubleshoot", "Find a missing change", "Check the view, the active tool and the saved file",
+    "If a slider seems broken or a saved picture looks different, first find out whether you are seeing a temporary preview, a local adjustment or the final edit.", [
+      "Move the pointer off History and Looks. Release any held Effects preview with its eye. Turn off Before, split or a snapshot comparison. A guide or red mask overlay is only visible in the workspace.",
+      "Press E to edit the whole photograph. For a local adjustment, select the correct mask, turn its eye on and press O to inspect coverage. Check Amount, any intersected part and the effect of an inverted selection.",
+      "For a dimmed control, activate its parent. Raise Bloom or Halation for spread and threshold. Move a mixer slider for skin protection. Make a wheel adjustment for Balance. Check Grade → Graph for disabled stages.",
+      "For a missing title, check the layer eye, text, opacity and crop. For MP4, enable Include titles and watermark. An exported .cube cannot contain any lettering.",
+      "If a file will not save, check free space, use a smaller scale and check the download or selected folder. Keep your tab open until you have a project or verified recovery copy."
+    ], "Before resetting several tools, save a version or project. Reproduce the issue with one change on a copy. This makes it much easier to see which setting matters."),
+  help("shortcuts", "Keyboard shortcuts", "Editor → /",
+    "Use Command on Mac and Ctrl for the equivalent browser shortcut on Windows. Single letters work when you’re outside a text field.", [
+      "Press / for shortcut help. Use Command+K or Ctrl+K to search by task. Try ‘reference’, ‘crop’ or ‘batch’. Use File for a command you cannot find.",
+      "Practice E for Edit, M for Masks and T for Text. In Masks, O toggles the overlay. Press E again before comparing your work.",
+      "Try Z at a sharp edge, press Y to split, then return to Fit. Use Undo and Redo to compare the last adjustment."
+    ], "Some keyboard commands can be taken by your browser or system. Use the matching on-screen control if that happens.", [
+      ["Open and save", "Command/Ctrl + O opens a photo. Add Shift for a project. Command/Ctrl + S saves a project. Command/Ctrl + E opens Export."],
+      ["Undo and redo", "Command/Ctrl + Z to undo. Add Shift to redo. Ctrl + Y also redoes."],
+      ["View", "Backslash for Before, Y for split, J for clipping, H for histogram, Shift+H to float or dock, L for the left panel and Shift+F for both panels."],
+      ["Zoom", "Z toggles Fit and 100%. Command/Ctrl with + or − steps through zoom levels and 0 fits. Space and drag to pan when enlarged."],
+      ["Crop", "R begins or applies a crop. Enter applies and Escape cancels."],
+      ["Brush and type", "[ and ] change size. Add Shift for feather. Hold Option/Alt to erase. With text selected, use arrows to nudge, Shift for larger steps and Enter to edit."],
+    ]),
+];

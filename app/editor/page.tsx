@@ -1,6 +1,8 @@
 "use client";
 
 import React from "react";
+import dynamic from "next/dynamic";
+import type { GuideState } from "../guide/EditorGuide";
 import { AnimatePresence, motion } from "framer-motion";
 import { EditorProvider, useEditorState } from "./hooks/useEditorState";
 import StartScreen from "../components/StartScreen";
@@ -29,6 +31,8 @@ import { StudioGuide } from "./studio/StudioGuide";
 import { FirstLight, type IntroExit } from "./onboarding/FirstLight";
 import { clearPhraseFromLocation, forgetPhrase, pendingPhrase, phraseFromLocation, rememberPhrase } from "./onboarding/keepsake";
 import { VideoExportModal } from "./components/VideoExportModal";
+
+const EditorGuide = dynamic(() => import("../guide/EditorGuide"), { ssr: false });
 
 const STUDIO_ENABLED = process.env.NEXT_PUBLIC_ETCH_TARGET === "desktop";
 const INTRO_KEY = "silvergrain:first-light:1";
@@ -82,10 +86,14 @@ function EditorLayout() {
     shell.setLeftTab("studio");
     shell.setLeftOpen(true);
   };
-  const commands = [...appCommands, ...useShellCommands(STUDIO_ENABLED ? {
+  const [reader, setReader] = React.useState<GuideState | null>(null);
+  const showReader = () => setReader({ id: reader?.id ?? "first-edit", pinned: false });
+  const commands = [...appCommands, {
+    id: "silvergrain-guide", title: "Silvergrain guide", section: "Help", keywords: ["tutorials", "docs", "learn", "practice"], run: showReader,
+  }, ...useShellCommands(STUDIO_ENABLED ? {
     open: () => openStudio(), intro: () => setIntro(true), guide: () => setGuide(studioTool),
   } : undefined)];
-  useShellShortcuts(Boolean(imageSrc) && !isCommandBarOpen && !isShortcutHelpOpen && !intro && !guide);
+  useShellShortcuts(Boolean(imageSrc) && !isCommandBarOpen && !isShortcutHelpOpen && !intro && !guide && (!reader || reader.pinned));
   const browsingEffects = shell.leftOpen && shell.leftTab === "effects" && !shell.panelsHidden;
   useDesktopBridge({
     commands,
@@ -118,6 +126,9 @@ function EditorLayout() {
       openSample();
       const url = new URL(window.location.href);
       url.searchParams.delete("sample");
+      const lesson = query.get("lesson");
+      if (lesson) setReader({ id: lesson, pinned: true });
+      url.searchParams.delete("lesson");
       window.history.replaceState(window.history.state, "", url);
     }
   }, [imageSrc, openSample, setImageInfo, setImageName, setImageSrc]);
@@ -181,8 +192,9 @@ function EditorLayout() {
       <FloatingHistogram />
       <VideoExportModal />
 
-      {!shell.panelsHidden && <TopBar onOpenStudio={STUDIO_ENABLED ? () => openStudio() : undefined} />}
+      {!shell.panelsHidden && <TopBar onGuide={showReader} onOpenStudio={STUDIO_ENABLED ? () => openStudio() : undefined} />}
 
+      {reader && <EditorGuide state={reader} change={setReader} commands={commands} />}
       <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
         <AnimatePresence initial={false}>
           {shell.leftOpen && !shell.panelsHidden && (

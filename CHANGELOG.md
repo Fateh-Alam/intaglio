@@ -12,13 +12,22 @@ Dates follow development in Asia/Karachi. Only entries with a GitHub release lin
 
 Separate work in progress. These drafts are omitted from the website.
 
-- **Field guide.** Browse photographic lessons, compare a treatment and follow the steps inside the editor. The draft includes a phone reader and offline routes.
 - **Matte Develop controls.** Try tactile sliders and precise adjustments in a compact workspace. The experiment includes optional sound and reduced-motion behavior.
 - **Native processing and selections.** Work in progress covers Metal export for single photographs and batches, RAW development, selection tools, detail controls and scopes.
 
 [December 2026](#december-2026) · [November 2026](#november-2026) · [October 2026](#october-2026) · [July 2026](#july-2026) · [June 2026](#june-2026) · [December 2025](#december-2025)
 
 ## December 2026
+
+### 2026-12-13 · Learn with the field guide
+
+**Editing · Added**
+
+Follow a lesson on your own photograph or experiment with the sample car. Adjust the light, compare films and explore individual layers in a Studio look.
+
+- Search by tool or problem, work through six projects, save pages and track completed lessons on this device. Download the handbook to read or print offline.
+- Open the book in the editor to follow one step at a time. Sample controls leave the current edit alone. The guide distinguishes Mac Studio tools from web features and explains which edits can be made locally with a mask.
+- The guide and film library share the same small preview renderer. Automated checks cover catalog entries, sample settings, navigation, guided practice and the downloadable handbook.
 
 ### 2026-12-13 · A year in the darkroom
 

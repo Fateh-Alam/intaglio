@@ -16,6 +16,7 @@ const mainLinks = [
   { href: "/#everything", name: "Tools" },
   { href: "/#principles", name: "Principles" },
   { href: "/presets", name: "Recipes" },
+  { href: "/guide", name: "Guide" },
   { href: "/changelog", name: "Journal" },
 ];
 
@@ -66,6 +67,7 @@ export function SiteFooter() {
           <Link href="/editor">Open the darkroom ↗</Link>
           <Link href="/#library">Film library</Link>
           <Link href="/presets">Recipes</Link>
+          <Link href="/guide">Guide</Link>
           <Link href="/changelog">Journal</Link>
           <a href="#top">Back to top ↑</a>
         </nav>

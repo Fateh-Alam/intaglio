@@ -336,7 +336,7 @@ export const EXPORT_RECIPES: ExportRecipe[] = [
   {
     id: "client-proof",
     name: "Client Proof",
-    description: "Low-res, compressed JPEG. Automatically enables the watermark overlay.",
+    description: "A smaller JPEG for review. Add a watermark in Text before exporting.",
     format: "image/jpeg",
     quality: 60,
     scale: 0.5,
@@ -352,7 +352,7 @@ export const EXPORT_RECIPES: ExportRecipe[] = [
   {
     id: "archive-png",
     name: "Archive Lossless",
-    description: "Massive, uncompressed PNG for archival or secondary grading in Photoshop.",
+    description: "A large, losslessly compressed PNG at four times the cropped dimensions.",
     format: "image/png",
     quality: 100,
     scale: 4,

@@ -1,4 +1,6 @@
-# Etch for Mac user guide
+# Silvergrain for Mac
+
+The current guide is available from the book button inside the editor. Choose **Download offline handbook** for a printable copy. The notes below cover an earlier Mac preview.
 
 ## The first launch
 

@@ -438,7 +438,7 @@ html[data-etch-metal] .etch-photo-surface {
 .edge-start { background: var(--brand-graphite); }
 .edge-start-frame { border-inline: 7px solid var(--intaglio-charcoal); }
 .edge-start header { background: var(--brand-graphite); }
-@media (max-width: 780px) {
+@media (max-width: 930px) {
   .edge-links { display: none; }
   .edge-menu { display: block; }
   .edge-header { height: 56px; gap: 8px; padding-inline: 14px 8px; }

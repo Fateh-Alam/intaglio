@@ -3,7 +3,7 @@
 import React from "react";
 import { SilvergrainMark, SilvergrainWordmark } from "../../components/brand/SilvergrainMark";
 import {
-  IconArrowBackUp, IconArrowForwardUp, IconChartHistogram, IconChevronDown, IconCommand, IconDownload,
+  IconBook2, IconArrowBackUp, IconArrowForwardUp, IconChartHistogram, IconChevronDown, IconCommand, IconDownload,
   IconLayoutSidebarLeftCollapse, IconLayoutSidebarLeftExpand,
 } from "@tabler/icons-react";
 import { useEditorState } from "../hooks/useEditorState";
@@ -26,7 +26,7 @@ function MenuAction({ label, shortcut, onSelect, children }: { label: string; sh
 
 const Separator = () => <div className="my-1 h-px bg-white/[0.07]" />;
 
-export function TopBar({ onOpenStudio }: { onOpenStudio?: () => void } = {}) {
+export function TopBar({ onOpenStudio, onGuide }: { onOpenStudio?: () => void; onGuide: () => void }) {
   const {
     draftStatus, imageName, history, historyIndex, handleUndo, handleRedo, openImagePicker, openProjectPicker, openRecipePicker, handleSaveProjectSession,
     setIsPresetModalOpen, setIsBatchExportOpen, setIsProofSheetOpen, setIsExportModalOpen,
@@ -164,6 +164,9 @@ export function TopBar({ onOpenStudio }: { onOpenStudio?: () => void } = {}) {
         </IconButton>
         <IconButton label="Redo" shortcut="⇧⌘Z" onClick={handleRedo} disabled={historyIndex >= history.length - 1}>
           <IconArrowForwardUp size={17} stroke={1.6} />
+        </IconButton>
+        <IconButton label="Silvergrain guide" onClick={onGuide}>
+          <IconBook2 size={16} stroke={1.75} />
         </IconButton>
         <IconButton label="Search commands" shortcut="⌘K" onClick={() => setIsCommandBarOpen(true)}>
           <IconCommand size={16} stroke={1.6} />

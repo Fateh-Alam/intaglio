@@ -1,82 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import * as THREE from "three";
-import { DEFAULT_SETTINGS } from "../../editor/pageTypes";
-import { IntaglioRenderer } from "../../editor/render/IntaglioRenderer";
-import { markPhotoTexture } from "../../editor/render/sourceTexture";
+import { TileRenderer } from "./TileRenderer";
 import type { EditorSettings } from "../../types/editor";
 import { EFFECTS, EFFECT_GROUPS } from "../../editor/effects/catalog";
 import { createEffect } from "../../editor/effects/settings";
 import { STOCKS } from "../../editor/onboarding/chapters";
 
-const PHOTO = "/demo.jpg";
 const THUMB_W = 176;
 const THUMB_H = 220;
-
-/** One small WebGL context renders every tile in turn, yielding between renders. */
-class TileRenderer {
-  private renderer: THREE.WebGLRenderer | null = null;
-  private engine: IntaglioRenderer | null = null;
-  private texture: Promise<THREE.Texture> | null = null;
-  private readonly canvas = document.createElement("canvas");
-  private queue: Array<{ settings: Partial<EditorSettings>; resolve: (url: string | null) => void }> = [];
-  private running = false;
-  disposed = false;
-
-  render(settings: Partial<EditorSettings>): Promise<string | null> {
-    return new Promise((resolve) => { this.queue.push({ settings, resolve }); void this.pump(); });
-  }
-
-  private load(): Promise<THREE.Texture> {
-    return new Promise((resolve, reject) => {
-      const image = new Image();
-      image.onload = () => {
-        // A small proxy keeps every tile fast.
-        const proxy = document.createElement("canvas");
-        proxy.width = 640; proxy.height = 800;
-        proxy.getContext("2d")!.drawImage(image, 0, 0, proxy.width, proxy.height);
-        const texture = markPhotoTexture(new THREE.Texture(proxy));
-        texture.needsUpdate = true;
-        resolve(texture);
-      };
-      image.onerror = reject;
-      image.src = PHOTO;
-    });
-  }
-
-  private async pump() {
-    if (this.running) return;
-    this.running = true;
-    try {
-      while (this.queue.length && !this.disposed) {
-        const job = this.queue.shift()!;
-        try {
-          if (!this.renderer) {
-            this.canvas.width = THUMB_W; this.canvas.height = THUMB_H;
-            this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, alpha: false, preserveDrawingBuffer: true });
-            this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-            this.renderer.setSize(THUMB_W, THUMB_H, false);
-            this.engine = new IntaglioRenderer();
-          }
-          this.texture ??= this.load();
-          const texture = await this.texture;
-          this.engine!.render({ renderer: this.renderer, sourceTexture: texture, settings: { ...DEFAULT_SETTINGS, ...job.settings } as EditorSettings, target: null, width: THUMB_W, height: THUMB_H });
-          job.resolve(this.canvas.toDataURL("image/jpeg", 0.84));
-        } catch { job.resolve(null); }
-        await new Promise((resolve) => setTimeout(resolve, 0));
-      }
-    } finally { this.running = false; }
-  }
-
-  dispose() {
-    this.disposed = true;
-    this.queue.forEach((job) => job.resolve(null));
-    this.queue = [];
-    void this.texture?.then((texture) => texture.dispose()).catch(() => {});
-    this.renderer?.dispose();
-  }
-}
 
 interface Tile { id: string; name: string; group: string; settings: Partial<EditorSettings> }
 
@@ -104,6 +36,8 @@ function TileImage({ tile, renderer, onRendered }: { tile: Tile; renderer: () =>
   }, [renderer, tile, onRendered]);
   return (
     <li ref={holder} className="sg-tile" data-ready={url ? "" : undefined}>
+      {/* Preview images are local WebGL data URLs. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
       <span className="sg-tile-frame">{url && <img src={url} alt="" width={THUMB_W} height={THUMB_H} />}</span>
       <span className="sg-tile-name">{tile.name}</span>
       <span className="sg-tile-group">{tile.group}</span>

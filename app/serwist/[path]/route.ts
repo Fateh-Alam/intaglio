@@ -7,7 +7,7 @@ const shellRevision = randomUUID();
 export const { dynamic, dynamicParams, revalidate, generateStaticParams, GET } = createSerwistRoute({
   swSrc: "app/sw.ts",
   useNativeEsbuild: true,
-  additionalPrecacheEntries: ["/", "/editor", "/presets", "/changelog", "/offline"].map((url) => ({ url, revision: shellRevision })),
+  additionalPrecacheEntries: ["/", "/editor", "/guide", "/presets", "/changelog", "/offline"].map((url) => ({ url, revision: shellRevision })),
   maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
   globDirectory: process.cwd(),
   globPatterns: [

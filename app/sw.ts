@@ -11,7 +11,7 @@ declare global {
 
 declare const self: ServiceWorkerGlobalScope;
 
-const APP_ROUTE = /^\/(?:$|editor(?:\/|$)|presets(?:\/|$)|changelog(?:\/|$)|offline(?:\/|$))/;
+const APP_ROUTE = /^\/(?:$|editor(?:\/|$)|guide(?:\/|$)|presets(?:\/|$)|changelog(?:\/|$)|offline(?:\/|$))/;
 
 const serwist = new Serwist({
   cacheId: "etch",
@@ -21,7 +21,7 @@ const serwist = new Serwist({
   navigationPreload: true,
   precacheOptions: {
     cleanupOutdatedCaches: true,
-    ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^sample$/, /^brand$/],
+    ignoreURLParametersMatching: [/^utm_/, /^fbclid$/, /^sample$/, /^lesson$/, /^brand$/],
     navigateFallback: "/offline",
     navigateFallbackAllowlist: [APP_ROUTE],
   },
