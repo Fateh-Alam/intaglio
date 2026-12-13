@@ -73,7 +73,7 @@ body{margin:0;background:var(--ink);font:17px/1.62 -apple-system,BlinkMacSystemF
 a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:3px}
 a:hover{text-decoration-thickness:2px}
 h1,h2,h3{font:500 1.03em/1.04 var(--type);text-wrap:balance;letter-spacing:-.036em;margin:0}
-h1{font-size:clamp(2.55rem,7.8vw,5.2rem);margin:.9em 0 .24em}
+h1{font-size:clamp(1.85rem,7.2vw,3.95rem);margin:.8em 0 .22em}
 h2{font-size:2.6em}
 h3{font-size:2em}
 header,nav,article,.section{padding:clamp(1.35rem,5.5vw,4.25rem);background:var(--page)}
@@ -82,8 +82,14 @@ header{position:relative;background:linear-gradient(155deg,#fffbf3,var(--bone) 6
 .wordmark svg{width:2em;fill:currentColor}
 .wordmark svg+svg{width:7.5em}
 header p{max-width:39ch;font-size:1.07em}
-.dial{position:absolute;width:24%;top:12%;right:6%;color:var(--bone);border-radius:50%;transform:rotate(26deg);background:linear-gradient(150deg,#535460,#161721 74%);box-shadow:inset 0 3px 2px #ffffff55,0 4px 0 #121321,0 14px 16px #21142466}
-.dial svg{width:100%;display:block}
+.dial{width:100%;grid-area:2 / 2 / 4 / 3;align-self:center;color:var(--bone);border-radius:50%;background:linear-gradient(150deg,#535460,#161721 74%);box-shadow:inset 0 3px 2px #ffffff55,0 4px 0 #121321,0 14px 16px #21142466}
+.dial svg{width:100%;display:block;transform:rotate(26deg)}
+@media screen{
+ header{display:grid;grid-template-columns:minmax(0,1fr) 27%;column-gap:4%}
+ .wordmark,.imprint{grid-column:1/-1}
+ .wordmark svg{max-width:80%}
+ header p{margin:0}
+}
 .imprint,.path,.section span,.check b{font:650 .76em/1.5 ui-monospace,"SFMono-Regular",monospace;letter-spacing:.065em;text-transform:uppercase}
 .imprint,footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.6em;border-top:1px solid #66574044;margin-top:2.3em;padding-top:1.2em}
 .imprint:before{content:"";background:var(--pop);border-radius:50%;width:1em;height:1em;align-self:center;box-shadow:var(--rim)}
@@ -130,7 +136,11 @@ footer>a{white-space:nowrap}
 @media(max-width:680px){
  .book{width:calc(100% - 1rem)}
  header{border-radius:16px 36px 22px 22px}
- .dial{width:17%;top:5%;right:5%}
+ .dial{grid-area:1 / 2 / 2 / 3}
+ header{grid-template-columns:minmax(0,1fr) 20%}
+ .wordmark{grid-column:1}
+ header h1,header p{grid-column:1/-1}
+ h1{font-size:clamp(1.8rem,9vw,3.7rem);margin-top:.52em}
  header p{font-size:1em}
  .imprint{font-size:.65em}
  .keys>*{padding:0 .82em;font-size:.77rem}

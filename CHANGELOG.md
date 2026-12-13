@@ -20,7 +20,7 @@ Choose Glitch or Deadass in Settings. Roll the die for a surprise lesson on Fire
 
 - Six Settings tabs cover appearance, workspace, controls, export defaults, learning and updates. Set a default for new photos without changing an open edit.
 - The local Guide, Studio tutorials, Shortcuts and What’s New stay in the editor. Compare treatments and pin practice steps beside your photo.
-- Browse samples without reloading. Take the handbook offline with larger text, dark paper and a print layout.
+- Browse samples without reloading. Take the handbook offline with larger text, dark paper and a print layout. Cover checks at phone, tablet and desktop widths keep the aperture clear of the title.
 - Choose automatic or manual update checks. Future updates show download progress and let you cancel before verification.
 
 ### 2026-12-14 · Silvergrain for Mac with twelve Dock icons

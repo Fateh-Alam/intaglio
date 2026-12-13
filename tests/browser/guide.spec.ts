@@ -72,6 +72,12 @@ test("download the full offline handbook and reach a linked lesson", async ({ pa
   const html = await readFile(path, "utf8");
   expect(html).not.toContain("<script");
   await page.setContent(html);
+  for (const width of [1440, 768, 390]) {
+    await page.setViewportSize({ width, height: 850 });
+    const title = await page.locator("header h1").boundingBox();
+    const dial = await page.locator("header .dial").boundingBox();
+    expect(title && dial && (title.x + title.width <= dial.x || dial.y + dial.height <= title.y)).toBe(true);
+  }
   const contents = page.getByRole("navigation");
   await contents.getByRole("link", { name: "Your first edit" }).click();
   await expect(page.locator("article#first-edit")).toContainText("wheel");
