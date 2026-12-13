@@ -51,6 +51,15 @@ next-env.d.ts
 !.env.example
 
 # generated runtime + test output
+/public/engine/photo-worker.js
+/public/engine/display.wgsl
+/public/engine/detail.wgsl
+/public/engine/develop.wgsl
+/public/engine/mips.wgsl
+/public/engine/film.wgsl
+/public/engine/post.wgsl
+/public/engine/creative.generated.wgsl
+/public/engine/creative_vertex.wgsl
 /public/libraw
 /test-results
 /playwright-report

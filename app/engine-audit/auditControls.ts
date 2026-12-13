@@ -1,6 +1,7 @@
 import type { EditorSettings } from "../types/editor";
 import { DEFAULT_SETTINGS } from "../editor/pageTypes";
 import { EFFECTS } from "../editor/effects/catalog";
+import { adjustDial, PHOTO_FAMILIES } from "../editor/effects/photography";
 import { createEffect } from "../editor/effects/settings";
 import { FILM_EMULATIONS } from "../lib/filmEmulations";
 
@@ -52,6 +53,7 @@ export function auditControls(): AuditControl[] {
     slider("Presence", "dehaze", "Dehaze", -1, 1, "free"),
     slider("Presence", "vibrance", "Vibrance", -1, 1, "chroma+", true),
     slider("Presence", "saturation", "Saturation", -1, 1, "chroma+", true),
+    slider("Detail", "noiseReduction", "Noise reduction", 0, 1, "free", true),
     slider("Detail", "sharpness", "Sharpening", 0, 1, "detail", true),
     slider("Film physics", "filmToeStrength", "Toe", 0, 1, "luma+", true),
     slider("Film physics", "filmShoulderStrength", "Shoulder", 0, 1, "luma-", true),
@@ -76,6 +78,7 @@ export function auditControls(): AuditControl[] {
   // Dependent sliders are audited with their parent switched on.
   const withParent = (control: AuditControl, parent: Partial<EditorSettings>): AuditControl => ({ ...control, neutralAtInitial: false, patch: (value) => ({ ...parent, ...control.patch(value) }) });
   controls.push(
+    withParent(slider("Optics", "filmBorderStrength", "Border opacity", 0, 1, "free"), { filmBorder: true }),
     withParent(slider("Optics", "halationThreshold", "Halation threshold", 0, 1, "free"), { halation: 1 }),
     withParent(slider("Optics", "halationRadius", "Halation spread", 0, 3, "free"), { halation: 1 }),
     withParent(slider("Optics", "bloomThreshold", "Bloom threshold", 0, 1, "free"), { bloom: 0.8 }),
@@ -111,6 +114,12 @@ export function auditControls(): AuditControl[] {
 
   for (const effect of EFFECTS) {
     controls.push({ id: `fx.${effect.id}.opacity`, group: `Effects · ${effect.group}`, label: `${effect.name} amount`, min: 0, max: 1, initial: 0, expect: "look", patch: (opacity) => ({ creativeEffects: [{ ...createEffect(effect.id, "audit"), opacity }] }) });
+    PHOTO_FAMILIES[effect.id]?.dials.forEach(({ label, min }, index) => {
+      const layer = createEffect(effect.id, "audit");
+      controls.push({ id: `fx.${effect.id}.tuning.${index}`, group: "Effects · Photography",
+        label: `${effect.name} · ${label}`, neutralAtInitial: false, min, max: 1, initial: 0, expect: "free",
+        patch: value => ({ creativeEffects: [{ ...layer, tuning: adjustDial(layer, index, value) }] }) });
+    });
     for (const control of effect.controls) {
       const min = control.key === "size" ? 1 : control.key === "angle" ? -180 : 0;
       const max = control.key === "size" ? 120 : control.key === "angle" ? 180 : 1;

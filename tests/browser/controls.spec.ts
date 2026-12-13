@@ -120,13 +120,17 @@ async function flushFrames(page: Page, count = 2): Promise<void> {
   );
 }
 
-async function waitForDiffAbove(page: Page, baseline: FrameSample, minDiff: number, label: string): Promise<FrameSample> {
+async function waitForDiffAbove(page: Page, baseline: FrameSample, minDiff: number, label: string, previous?: FrameSample): Promise<FrameSample> {
   let latest = baseline;
   await expect
     .poll(
       async () => {
         await flushFrames(page, 2);
         latest = await samplePhotoFrame(page);
+        // While WebGPU is drawing, the canvas retains the last completed edit.
+        // On an End → Home reversal that frame already differs from neutral.
+        // Require a new response as well as the original baseline threshold.
+        if (previous && meanAbsDiff(latest, previous) <= 0.05) return 0;
         return meanAbsDiff(latest, baseline);
       },
       { message: `${label} should change pixels by > ${minDiff}`, timeout: 6_000, intervals: [50, 100, 150] },
@@ -182,7 +186,10 @@ async function openCalibrationChart(page: Page): Promise<void> {
     ctx.fillRect(15, 95, 60, 50);
     for (let y = 80; y < 160; y += 6) {
       for (let x = 90; x < 180; x += 6) {
-        ctx.fillStyle = ((x / 6 + y / 6) & 1) === 0 ? "#101010" : "#f0f0f0";
+        // Keep the sharp black/white edge for peaking and add moderate
+        // texture inside the radial mask for the edge-aware detail filter.
+        const dark = ((x / 6 + y / 6) & 1) === 0;
+        ctx.fillStyle = x < 138 ? (dark ? "#101010" : "#f0f0f0") : (dark ? "#606060" : "#a0a0a0");
         ctx.fillRect(x, y, 6, 6);
       }
     }
@@ -298,7 +305,7 @@ test.describe("control honesty regression contract", () => {
     expect(Math.abs(luma(warmGrey) - luma(baseGrey)), `Temperature +1 luma preservation ${warmGrey}`).toBeLessThan(8);
 
     await temp.press("Home");
-    const tempCool = await waitForDiffAbove(page, baseline, 2, "Temperature -1");
+    const tempCool = await waitForDiffAbove(page, baseline, 2, "Temperature -1", tempWarm);
     const coolGrey = regionMeanRgb(tempCool, 0.08, 0.06, 0.42, 0.26);
     expect(coolGrey[2] - coolGrey[0], `Temperature -1 cool grey ${coolGrey}`).toBeGreaterThan(10);
     expect(Math.abs(luma(coolGrey) - luma(baseGrey)), `Temperature -1 luma preservation ${coolGrey}`).toBeLessThan(8);
@@ -315,7 +322,7 @@ test.describe("control honesty regression contract", () => {
     expect(magGrey[2] - magGrey[1], `Tint +1 magenta ${magGrey}`).toBeGreaterThan(8);
 
     await tint.press("Home");
-    const tintGreen = await waitForDiffAbove(page, baseline, 2, "Tint -1");
+    const tintGreen = await waitForDiffAbove(page, baseline, 2, "Tint -1", tintMag);
     const greenGrey = regionMeanRgb(tintGreen, 0.08, 0.06, 0.42, 0.26);
     expect(greenGrey[1] - greenGrey[0], `Tint -1 green ${greenGrey}`).toBeGreaterThan(8);
     expect(greenGrey[1] - greenGrey[2], `Tint -1 green ${greenGrey}`).toBeGreaterThan(8);
@@ -330,7 +337,7 @@ test.describe("control honesty regression contract", () => {
       const up = await waitForDiffAbove(page, baseline, 0.8, `${name} +1`);
       expect(luma(regionMeanRgb(up, 0.56, 0.06, 0.94, 0.26)), `${name} +1 brightens highlights`).toBeGreaterThan(luma(baseHi) + 3);
       await slider.press("Home");
-      const down = await waitForDiffAbove(page, baseline, 0.8, `${name} -1`);
+      const down = await waitForDiffAbove(page, baseline, 0.8, `${name} -1`, up);
       expect(luma(regionMeanRgb(down, 0.56, 0.06, 0.94, 0.26)), `${name} -1 recovers highlights`).toBeLessThan(luma(baseHi) - 3);
       await slider.dblclick();
       await waitForReset(page, baseline, name);
@@ -344,14 +351,28 @@ test.describe("control honesty regression contract", () => {
       const up = await waitForDiffAbove(page, baseline, 0.8, `${name} +1`);
       expect(luma(regionMeanRgb(up, 0.04, 0.38, 0.22, 0.6)), `${name} +1 lifts shadows`).toBeGreaterThan(luma(baseShadow) + 3);
       await slider.press("Home");
-      const down = await waitForDiffAbove(page, baseline, 0.5, `${name} -1`);
+      const down = await waitForDiffAbove(page, baseline, 0.5, `${name} -1`, up);
       expect(luma(regionMeanRgb(down, 0.04, 0.38, 0.22, 0.6)), `${name} -1 deepens shadows`).toBeLessThan(luma(baseShadow) - 3);
       await slider.dblclick();
       await waitForReset(page, baseline, name);
     }
 
     // 6. Contrast, Clarity, Dehaze, Vibrance, Saturation
-    for (const name of ["Contrast", "Clarity", "Dehaze", "Vibrance", "Saturation"] as const) {
+    // Clarity is a local contrast operation. The checkerboard occupies
+    // only 1/12 of the chart. Require a visible response on that texture
+    // and stable flat patches, including after a double-click reset.
+    const clarity = page.getByRole("slider", { name: "Clarity", exact: true });
+    const textureDiff = (sample: FrameSample) => regionAbsDiff(sample, baseline, 0.26, 0.35, 0.49, 0.65);
+    await clarity.press("End");
+    await expect.poll(async () => textureDiff(await samplePhotoFrame(page))).toBeGreaterThan(1);
+    const textured = await samplePhotoFrame(page);
+    expect(regionAbsDiff(textured, baseline, 0.08, 0.06, 0.42, 0.26)).toBeLessThan(0.5);
+    expect(regionAbsDiff(textured, baseline, 0.08, 0.43, 0.18, 0.57)).toBeLessThan(0.5);
+    await clarity.dblclick();
+    await expect(clarity).toHaveAttribute("aria-valuenow", "0");
+    await expect.poll(async () => textureDiff(await samplePhotoFrame(page))).toBeLessThan(0.1);
+
+    for (const name of ["Contrast", "Dehaze", "Vibrance", "Saturation"] as const) {
       await testSliderLiveAndReset(page, page.getByRole("slider", { name, exact: true }), baseline, name, { minDiff: 1.0 });
     }
 
@@ -547,7 +568,7 @@ test.describe("control honesty regression contract", () => {
     const denseFrame = await waitForDiffAbove(page, baseline, 5.0, "Density > 1");
     expect(luma(regionMeanRgb(denseFrame, 0.08, 0.06, 0.42, 0.26)), "Density > 1 is denser/darker").toBeLessThan(baseMidLuma - 10);
     await density.press("Home");
-    const lightFrame = await waitForDiffAbove(page, baseline, 5.0, "Density < 1");
+    const lightFrame = await waitForDiffAbove(page, baseline, 5.0, "Density < 1", denseFrame);
     expect(luma(regionMeanRgb(lightFrame, 0.08, 0.06, 0.42, 0.26)), "Density < 1 is lighter/brighter").toBeGreaterThan(baseMidLuma + 10);
     await density.dblclick();
     await waitForReset(page, baseline, "Density reset");
@@ -584,12 +605,14 @@ test.describe("control honesty regression contract", () => {
     await expect(page.getByRole("radio", { name: "Film stocks", exact: true })).toBeVisible();
     const looksPanel = page.locator("aside").filter({ has: page.getByRole("radio", { name: "Film stocks", exact: true }) });
 
+    let previousLook = baseline;
     for (const film of FILM_EMULATIONS) {
       if (film.id === "none") continue;
       const btn = looksPanel.locator("button").filter({ has: page.getByText(film.name, { exact: true }) }).first();
       await btn.scrollIntoViewIfNeeded();
       await btn.click();
-      const sample = await waitForDiffAbove(page, baseline, 1.0, `Film look "${film.name}" (${film.id})`);
+      const sample = await waitForDiffAbove(page, baseline, 1.0, `Film look "${film.name}" (${film.id})`, previousLook);
+      previousLook = sample;
       if (film.type === "bw") {
         const chroma = meanChroma(sample);
         expect(chroma.mean, `B&W film "${film.name}" must be monochrome (mean chroma=${chroma.mean.toFixed(3)}, max=${chroma.max})`).toBeLessThan(1.0);
@@ -739,4 +762,52 @@ test.describe("control honesty regression contract", () => {
 
     expect(errors).toEqual([]);
   });
+});
+
+test("Detail controls stay local and focus peaking follows only the edited view", async ({ page }) => {
+  await openCalibrationChart(page);
+  const base = await samplePhotoFrame(page);
+  await openSection(page, "Detail");
+  const peaking = page.getByRole("switch", { name: "Focus peaking" });
+  await peaking.click();
+  await expect(peaking).toHaveAttribute("aria-checked", "true");
+  const marked = await waitForDiffAbove(page, base, 0.3, "Focus peaking");
+  expect(regionAbsDiff(marked, base, 0.08, 0.08, 0.3, 0.2)).toBeLessThan(0.5);
+  expect(regionAbsDiff(marked, base, 0.28, 0.37, 0.47, 0.62)).toBeGreaterThan(3);
+  // The original texture is resampled independently of the fitted preview.
+  // Compare the same split with and without peaking, so only the overlay changes.
+  await page.keyboard.press("y");
+  await expect(page.getByRole("slider", { name: "Before and after divider" })).toBeVisible();
+  await flushFrames(page, 4);
+  const split = await samplePhotoFrame(page);
+  await page.keyboard.press("p");
+  await expect(peaking).toHaveAttribute("aria-checked", "false");
+  await flushFrames(page, 4);
+  const plainSplit = await samplePhotoFrame(page);
+  expect(regionAbsDiff(split, plainSplit, 0.28, 0.37, 0.47, 0.62)).toBeLessThan(0.5);
+  expect(regionAbsDiff(split, plainSplit, 0.52, 0.25, 0.96, 0.85)).toBeGreaterThan(0.1);
+  await page.keyboard.press("y");
+  await waitForReset(page, base, "Peaking off");
+  await page.getByRole("radio", { name: "Masks", exact: true }).click();
+  await page.getByRole("button", { name: /^Radial/ }).click();
+  await page.keyboard.press("o");
+  await openSection(page, "Detail");
+  const amount = page.getByRole("slider", { name: "Amount", exact: true });
+  await expect(amount).toHaveAttribute("aria-disabled", "true");
+  for (const name of ["Noise reduction", "Sharpening", "Clarity", "Dehaze"]) {
+    const slider = page.getByRole("slider", { name, exact: true });
+    await expect(slider).toBeVisible();
+    await slider.press("End");
+    await expect(amount).not.toHaveAttribute("aria-disabled", "true");
+    if (name === "Clarity") {
+      await expect.poll(async () => regionAbsDiff(await samplePhotoFrame(page), base, 0.41, 0.43, 0.49, 0.57))
+        .toBeGreaterThan(1);
+      const changed = await samplePhotoFrame(page);
+      expect(meanAbsDiff(changed, base)).toBeGreaterThan(0.1);
+      expect(regionAbsDiff(changed, base, 0.01, 0.02, 0.09, 0.96)).toBeLessThan(0.5);
+    }
+    await slider.dblclick();
+    await expect(amount).toHaveAttribute("aria-disabled", "true");
+  }
+  await waitForReset(page, base, "Local detail reset");
 });

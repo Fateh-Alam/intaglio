@@ -12,7 +12,7 @@ export function nativeGradePath(graph?: GradeGraph): GradeNode[] | null {
   if (!graph) return null;
   const nodes = compileGradeGraph(graph);
   if (nodes.length === canonical.length && nodes.every((node, index) =>
-    node.kind === canonical[index] && node.enabled && node.opacity === 1 && Object.keys(node.params).length === 0)) return null;
+    node.kind === canonical[index] && node.enabled && !node.maskPlateId && !node.mixWithPrevious && node.opacity === 1 && Object.keys(node.params).length === 0)) return null;
   return nodes.filter((node) => node.enabled && node.opacity > 0 && !fixed.has(node.kind));
 }
 
@@ -25,6 +25,6 @@ export function nativeGradeNodes(settings: EditorSettings, path: GradeNode[] | n
       ...effective, lutTexture: undefined, compareTexture: undefined,
       masks: undefined, adjustmentLayers: undefined, creativeEffects: undefined,
     };
-    return { kind: node.kind, opacity: node.opacity, settings: overrides };
+    return { kind: node.kind, opacity: node.opacity, ...(node.maskPlateId ? {maskPlateId:node.maskPlateId}:{}), ...(node.mixWithPrevious ? {mixWithPrevious:node.mixWithPrevious}:{}), settings: overrides };
   });
 }

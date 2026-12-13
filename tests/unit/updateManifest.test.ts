@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { buildUpdateManifest, releaseAssetUrl } from "../../scripts/lib/updateManifest.mjs";
 
@@ -24,4 +25,16 @@ describe("Mac updater manifest", () => {
     expect(manifest.version).toBe("1.0.0-rc.1");
     expect(manifest.platforms["darwin-aarch64"].url).toContain("/v1.0.0-rc.1/");
   });
+});
+
+it("keeps the Silvergrain RC isolated from the published app and its updater", () => {
+  const json = (path: string) => JSON.parse(readFileSync(path, "utf8"));
+  const candidate = json("src-tauri/tauri.rc.conf.json");
+  expect(candidate.version).toEqual(json("package.json").version);
+  expect(candidate.identifier).toBe("com.fatehalam.silvergrain.rc");
+  expect(candidate.identifier).not.toBe(json("src-tauri/tauri.conf.json").identifier);
+  expect(candidate.app.windows[0].url).toBe("editor/");
+  expect(candidate.plugins.updater.endpoints).toEqual([]);
+  expect(candidate.bundle.fileAssociations).toEqual([]);
+  expect(candidate.bundle.createUpdaterArtifacts).toBe(false);
 });

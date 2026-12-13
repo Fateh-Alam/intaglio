@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { BrushMaskLayer, BrushStroke, MaskLayer } from "../../types/editor";
+import { selectionPixels, type Selection } from "../../lib/selection";
 import { paintStroke } from "../../lib/brushMaskRaster";
 
 const LONG_EDGE = 1536;
@@ -23,6 +24,7 @@ export function onBrushTexturesChanged(listener: () => void): () => void {
 }
 
 interface Entry {
+  selection?: Selection;
   context: CanvasRenderingContext2D;
   texture: THREE.CanvasTexture;
   strokes: readonly BrushStroke[];
@@ -57,15 +59,20 @@ export class BrushTextureCache {
       this.entries.set(mask.id, entry);
     }
 
-    const strokes = mask.params.strokes;
+    const {strokes, selection} = mask.params;
     const live = includeLive ? liveStrokes.get(mask.id) : undefined;
-    if (entry.strokes === strokes && entry.live === live && entry.livePointCount === (live?.points.length ?? 0)) return entry.texture;
+    if (entry.selection === selection && entry.strokes === strokes && entry.live === live && entry.livePointCount === (live?.points.length ?? 0)) return entry.texture;
 
     const appendOnly = entry.strokes.every((stroke, i) => strokes[i] === stroke);
     const committedLive = entry.live && strokes[entry.strokes.length] === entry.live;
     const continuingLive = entry.live === live && entry.strokes.length === strokes.length;
-    if (!appendOnly || (entry.live && !committedLive && !continuingLive)) {
+    if (entry.selection !== selection || !appendOnly || (entry.live && !committedLive && !continuingLive)) {
       entry.context.clearRect(0, 0, width, height);
+      entry.selection = selection;
+      if (selection) {
+        const image = new ImageData(selectionPixels(selection,width,height),width,height);
+        entry.context.putImageData(image,0,0);
+      }
       entry.strokes = [];
       entry.live = undefined;
       entry.livePointCount = 0;

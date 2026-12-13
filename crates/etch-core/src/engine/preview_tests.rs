@@ -14,6 +14,7 @@ struct PreviewFlags<'a> {
     mask: Option<&'a str>,
     pick: bool,
     clip: bool,
+    peaking: bool,
     comparison: Option<PreviewComparison<'a>>,
 }
 
@@ -61,6 +62,7 @@ fn preview(
                 mask_plate: flags.mask,
                 pick_mask_color: flags.pick,
                 show_clipping: flags.clip,
+                focus_peaking: flags.peaking,
                 comparison: flags.comparison,
             },
         )
@@ -364,4 +366,57 @@ fn clipping_warnings_follow_the_output_and_keep_transparent_pixels_clear() {
     assert_eq!(rgba[80], [0, 0, 0, 255]);
     let export = engine.render_to_rgba8(&photo, &edit).unwrap();
     assert_eq!(export[80 * 4 + 3], 0);
+}
+
+#[test]
+fn peaking_marks_only_edited_edges_and_never_contaminates_samples() {
+    let Some(mut engine) = engine() else { return };
+    let bytes: Vec<_> = (0..64 * 32).flat_map(|i| {
+        let v = if (i % 64 / 16) % 2 == 0 { 50 } else { 210 };
+        [v, v, v, 255]
+    }).collect();
+    let photo = engine.upload(64, 32, &bytes);
+    let settings = serde_json::from_value::<DevelopSettings>(json!({
+        "adjustmentLayers": [{ "id": "detail", "params": { "sharpness": 0.1, "noiseReduction": 0.75 } }]
+    })).unwrap();
+    let edit = PreparedEdit::from(&settings);
+    let export = engine.render_to_rgba8(&photo, &edit).unwrap();
+    let marked = preview(
+        &mut engine, &photo, &edit, PreviewCamera { inset: 1.0, ..Default::default() }, (64, 32),
+        PreviewFlags { peaking: true, comparison: Some(PreviewComparison { split: 0.5, snapshot: None }), ..Default::default() },
+    );
+    let pixel = |x: usize| &marked[x * 4..x * 4 + 3];
+    assert!(pixel(16)[0].abs_diff(210) <= 1, "original side has no peaking");
+    assert_eq!(pixel(40), &export[160..163], "flat area has no peaking");
+    assert!(pixel(48)[0] < 4 && pixel(48)[1] > 250 && pixel(48)[2] > 210, "edited edge is mint");
+    assert_eq!(engine.render_sample(&photo, &edit, 64, 32).unwrap(), export);
+    assert_eq!(engine.render_to_rgba8(&photo, &edit).unwrap(), export);
+}
+
+#[test]
+fn repeated_local_detail_at_one_to_one_matches_full_frame() {
+    let Some(mut engine) = engine() else { return };
+    let bytes: Vec<_> = (0..512 * 64).flat_map(|i| {
+        let v = 66 + ((i * 7) % 96) as u8;
+        [v, v, v, 255]
+    }).collect();
+    let photo = engine.upload(512, 64, &bytes);
+    let settings = serde_json::from_value::<DevelopSettings>(json!({
+        "adjustmentLayers": [
+            { "id": "first", "params": { "structure": -0.35, "noiseReduction": 0.8 } },
+            { "id": "second", "params": { "structure": 0.3, "sharpness": 0.2 } }
+        ]
+    })).unwrap();
+    let edit = PreparedEdit::from(&settings);
+    assert_eq!(edit.preview_effects().relative_reach, [0.01, 0.01]);
+    let export = engine.render_to_rgba8(&photo, &edit).unwrap();
+    let view = preview(
+        &mut engine, &photo, &edit, PreviewCamera { zoom: 4.0, inset: 1.0, ..Default::default() },
+        (128, 64), PreviewFlags::default(),
+    );
+    for y in 0..64 {
+        let start = 4 * (512 * y + 192);
+        let row = &view[512 * y..512 * (y + 1)];
+        assert!(row.iter().zip(&export[start..]).all(|(a,b)| a.abs_diff(*b) <= 1), "row {y}");
+    }
 }

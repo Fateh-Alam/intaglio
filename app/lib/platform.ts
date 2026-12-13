@@ -123,3 +123,22 @@ export async function onDesktopOpenFiles(handler: (files: File[]) => void): Prom
 export async function pickDesktopFile(kind: "photo" | "project" | "look"): Promise<boolean> {
   return invokeDesktop<boolean>("pick_file", { kind });
 }
+
+export async function syncInterfaceMenu(tactile: boolean): Promise<void> {
+  if (!isDesktopApp()) return;
+  try {
+    await invokeDesktop<void>("interface_menu", { tactile });
+  } catch {
+    // Older desktop shells do not have the interface menu.
+  }
+}
+
+/** A best-effort alignment tick. AppKit decides whether a capable trackpad is in use. */
+export async function playAlignmentFeedback(): Promise<void> {
+  if (!isDesktopApp()) return;
+  try {
+    await invokeDesktop<void>("control_detent");
+  } catch {
+    // Also safe in older desktop builds without this command.
+  }
+}

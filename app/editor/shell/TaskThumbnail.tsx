@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode }
 import * as THREE from "three";
 import type { GradeGraph } from "../../types/document";
 import type { EditorSettings } from "../../types/editor";
+import { FeedbackContext } from "../../ui/Interface";
 import { useEditorState } from "../hooks/useEditorState";
 import { IntaglioRenderer } from "../render/IntaglioRenderer";
 import { loadRenderSource, type LinearSourceBuffer } from "../render/sourceTexture";
@@ -12,6 +13,7 @@ type Sample = {
   canvas: HTMLCanvasElement;
   settings: EditorSettings;
   graph: GradeGraph;
+  plateId?: string;
 };
 
 /** One small source and graph per open tool. Never capture or alter the live canvas. */
@@ -20,6 +22,7 @@ class ThumbnailQueue {
   private source?: Promise<THREE.Texture>;
   private renderer?: THREE.WebGLRenderer;
   private engine?: IntaglioRenderer;
+  private coverage?: THREE.WebGLRenderTarget;
   private frame = 0;
   private disposed = false;
   private unavailable = false;
@@ -67,12 +70,12 @@ class ThumbnailQueue {
     this.frame = this.waiting.size ? requestAnimationFrame(this.next) : 0;
   };
 
-  private draw({ canvas, settings, graph }: Sample, sourceTexture: THREE.Texture) {
+  private draw({ canvas, settings, graph, plateId }: Sample, sourceTexture: THREE.Texture) {
     const context = canvas.getContext("2d");
     if (!context) return;
     const image = sourceTexture.image as { width: number; height: number };
     const aspect = (image.width * settings.crop.width) / (image.height * settings.crop.height);
-    const longEdge = 240;
+    const longEdge = plateId ? 112 : 240;
     const width = Math.max(1, Math.round(longEdge * Math.min(1, aspect)));
     const height = Math.max(1, Math.round(longEdge * Math.min(1, 1 / aspect)));
     const renderer = this.renderer ??= new THREE.WebGLRenderer({ alpha: true, antialias: false, preserveDrawingBuffer: true });
@@ -81,8 +84,29 @@ class ThumbnailQueue {
     const request = { renderer, sourceTexture, gradeGraph: graph, settings, target: null, width, height };
     canvas.width = width;
     canvas.height = height;
-    engine.render(request);
-    context.drawImage(renderer.domElement, 0, 0);
+    if (plateId) {
+      // MaskBlendPass writes the actual composite coverage in alpha. Read the
+      // plate before opacity, downstream effects, overlays and display tint.
+      if (!graph.nodes.some(node => node.kind === "plate-composite" && node.enabled && node.opacity > 0)) return;
+      const target = this.coverage ??= new THREE.WebGLRenderTarget(width, height, { depthBuffer: false });
+      target.setSize(width, height);
+      engine.render({ ...request, settings: { ...settings, creativeEffects: [], secondExposure: null }, maskOverlay: { plateId, target } });
+      const pixels = new Uint8Array(width * height * 4);
+      renderer.readRenderTargetPixels(target, 0, 0, width, height, pixels);
+      const matte = context.createImageData(width, height);
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const offset = (y * width + x) * 4;
+          const alpha = pixels[((height - y - 1) * width + x) * 4 + 3];
+          matte.data[offset] = matte.data[offset + 1] = matte.data[offset + 2] = alpha;
+          matte.data[offset + 3] = 255;
+        }
+      }
+      context.putImageData(matte, 0, 0);
+    } else {
+      engine.render(request);
+      context.drawImage(renderer.domElement, 0, 0);
+    }
     if (!renderer.getContext().isContextLost()) canvas.dataset.ready = "true";
   }
 
@@ -90,6 +114,7 @@ class ThumbnailQueue {
     this.disposed = true;
     this.waiting.clear();
     cancelAnimationFrame(this.frame);
+    this.coverage?.dispose();
     this.engine?.dispose();
     this.renderer?.dispose();
     this.renderer?.forceContextLoss();
@@ -97,41 +122,58 @@ class ThumbnailQueue {
   }
 }
 
-type Enqueue = (sample: Pick<Sample, "canvas" | "settings">) => () => void;
+type Enqueue = (sample: Pick<Sample, "canvas" | "settings" | "plateId">) => () => void;
 const QueueContext = createContext<Enqueue | null>(null);
 
-export function TaskThumbnails({ children }: { children: ReactNode }) {
+export function TaskThumbnails({ children, bothInterfaces = false }: { children: ReactNode; bothInterfaces?: boolean }) {
+  const enabled = useContext(FeedbackContext) || bothInterfaces;
   const { imageSrc, rawSource, gradeGraph } = useEditorState();
   const queue = useRef<ThumbnailQueue | null>(null);
   const enqueue = useMemo<Enqueue | null>(() => {
-    if (!imageSrc) return null;
+    if (!enabled || !imageSrc) return null;
     return sample => {
       queue.current ??= new ThumbnailQueue(imageSrc, rawSource);
       return queue.current.add({ ...sample, graph: gradeGraph });
     };
-  }, [imageSrc, rawSource, gradeGraph]);
+  }, [enabled, imageSrc, rawSource, gradeGraph]);
   useEffect(() => () => {
     queue.current?.dispose();
     queue.current = null;
-  }, [imageSrc, rawSource]);
+  }, [enabled, imageSrc, rawSource]);
   return <QueueContext.Provider value={enqueue}>{children}</QueueContext.Provider>;
 }
 
-export function TaskThumbnail({ settings }: { settings: EditorSettings }) {
+export function TaskThumbnail({ settings, plateId, fallback, eager = false }: {
+  settings: EditorSettings; plateId?: string; fallback?: ReactNode; eager?: boolean;
+}) {
   const ref = useRef<HTMLCanvasElement>(null);
   const enqueue = useContext(QueueContext);
   useEffect(() => {
     const canvas = ref.current;
     if (!enqueue || !canvas) return;
-    // Opening the drawer temporarily clips the strip. Schedule all four
-    // samples directly and coalesce rapid slider movements.
     let cancel: (() => void) | undefined;
-    const timer = window.setTimeout(() => { cancel = enqueue({ canvas, settings }); }, 125);
+    let timer: number | undefined;
+    const schedule = (visible: boolean) => {
+      clearTimeout(timer);
+      cancel?.();
+      if (visible && !canvas.dataset.ready) {
+        timer = window.setTimeout(() => { cancel = enqueue({ canvas, settings, plateId }); }, 125);
+      }
+    };
+    // Only the expanded style strip mounts its four small samples. Its drawer
+    // animates through a clipped region while opening. Queue these directly.
+    const observer = eager ? null : new IntersectionObserver(([entry]) => schedule(entry.isIntersecting));
+    if (observer) observer.observe(canvas);
+    else schedule(true);
     return () => {
       clearTimeout(timer);
+      observer?.disconnect();
       cancel?.();
       delete canvas.dataset.ready;
     };
-  }, [enqueue, settings]);
-  return <span className="sg-sample" aria-hidden><canvas ref={ref} /></span>;
+  }, [enqueue, settings, plateId, eager]);
+  return <span className="sg-sample" data-coverage={Boolean(plateId)} aria-hidden>
+    <canvas ref={ref} />
+    {fallback}
+  </span>;
 }

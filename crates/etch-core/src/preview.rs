@@ -78,6 +78,7 @@ pub struct PreviewStyle<'a> {
     pub mask_plate: Option<&'a str>,
     pub pick_mask_color: bool,
     pub show_clipping: bool,
+    pub focus_peaking: bool,
     pub comparison: Option<PreviewComparison<'a>>,
 }
 

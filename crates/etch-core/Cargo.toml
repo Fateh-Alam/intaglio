@@ -9,6 +9,7 @@ publish = false
 path = "src/lib.rs"
 
 [dependencies]
+base64 = "0.21"
 bytemuck = { version = "1.25.2", features = ["derive"] }
 half = { version = "2", features = ["bytemuck"] }
 moxcms = "0.8.1"

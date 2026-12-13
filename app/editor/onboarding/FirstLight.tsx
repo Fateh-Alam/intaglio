@@ -1,568 +1,395 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useLayoutEffect, useRef, useState, type KeyboardEvent, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
-import * as THREE from "three";
-import { DEFAULT_SETTINGS } from "../pageTypes";
-import { IntaglioRenderer } from "../render/IntaglioRenderer";
-import { markPhotoTexture } from "../render/sourceTexture";
-import type { EditorSettings } from "../../types/editor";
-import { SilvergrainLockup, SilvergrainWordmark } from "../../components/brand/SilvergrainMark";
-import { BRAND } from "../../lib/brand";
-import { buildChapters, type IntroChapter, type IntroDestination, type Pointer, type Readout } from "./chapters";
-import { GrainField, type Rect } from "./grainField";
-import { forgetPhrase, loadSeal, openSeal, type Keepsake } from "./keepsake";
-import "./firstLight.css";
+import { IconArrowRight, IconPlayerPlayFilled, IconPlayerPauseFilled, IconRotateClockwise, IconVolume, IconVolumeOff, IconPhoto, IconAperture, IconChevronRight, IconAdjustmentsHorizontal } from "@tabler/icons-react";
+import { SilvergrainLockup } from "../../components/brand/SilvergrainMark";
+import { savedInterface, type InterfaceMode } from "../../ui/Interface";
+import { readPreference, writePreference } from "../../ui/storage";
+import { irisTransition } from "../../ui/irisTransition";
+import { DevSlider } from "../../ui/DevSlider";
+import { EV, formatSliderValue } from "../../ui/sliderValues";
+import { PrintStudio } from "./PrintStudio";
+import { Aperture } from "./Aperture";
+import { PLAYBACK_RATE } from "./tempo";
+import { PaperBurst } from "./PaperBurst";
+import { Negative } from "./Negative";
+import { transition } from "./Emulsion";
+import { negativeSettings, posterGrade, type Look } from "./looks";
+import { Overture } from "./Overture";
+import { sequence, LEAD, BEAT, END, duration, Contents, Caption, Illustration, type Frame } from "./Projection";
+import { shotSettings } from "./shots";
+import { OpeningScore } from "./score";
+import { loadSeal, openSeal, forgetPhrase, type Keepsake } from "./keepsake";
+import {camera} from "./camera";
+import { prepareSelections } from "./SelectionFilm";
+import {OnNegative, Ribbon, Super, Table} from "./Tracking";
+import "./opening.css";
+import "./tracking.css";
+import "./studio.css";
 
-const PHOTO = "/demo.jpg";
-const PHOTO_ASPECT = 2000 / 2500;
-const GRAINS = 42_000;
-const RENDER_PASSES = 16;
-const MARK_HOLD_MS = 1600;
+export type IntroExit = {mode?: InterfaceMode} & (
+  {kind:"sample"; settings:ReturnType<typeof negativeSettings>} | {kind:"close"|"open"}
+);
+type Props = {exit:(result:IntroExit)=>void; linkPhrase:string|null; hasPhoto:boolean};
+type Scene = "opening"|"light"|"colour"|"style";
+// The dimensional studies cover the live surface. Keep a single, stable
+// original behind them. Redrawing hidden WebGL buffers queues work until the
+// next visible frame and can stall the entire camera on slower renderers.
+const originalFrame = negativeSettings(0,"clean");
+const CUT=5000, SOUND="silvergrain:first-light:score";
+const ease=(n:number)=> { const t=Math.max(0,Math.min(1,n));return t*t*(3-2*t); };
 
-export type IntroExit = { kind: "sample"; destination?: IntroDestination } | { kind: "open" } | { kind: "close" };
-
-interface Layout { photo: Rect; word: Rect; wide: boolean; width: number; height: number }
-
-function computeLayout(width: number, height: number): Layout {
-  const wide = width >= 960;
-  if (wide) {
-    const top = 76, bottom = 112;
-    const availableHeight = height - top - bottom;
-    const availableWidth = width * 0.56 - 72;
-    const photoHeight = Math.min(availableHeight, availableWidth / PHOTO_ASPECT);
-    const photoWidth = photoHeight * PHOTO_ASPECT;
-    const photo = { x: Math.max(48, width * 0.56 - photoWidth - 24), y: top + (availableHeight - photoHeight) / 2, width: photoWidth, height: photoHeight };
-    return { photo, word: { x: width * 0.1, y: height * 0.34, width: width * 0.8, height: Math.min(220, height * 0.24) }, wide, width, height };
-  }
-  const photoHeight = Math.min(height * 0.4, Math.max(height * 0.23, height - 460), (width - 32) / PHOTO_ASPECT);
-  const photoWidth = photoHeight * PHOTO_ASPECT;
-  const photo = { x: (width - photoWidth) / 2, y: 64, width: photoWidth, height: photoHeight };
-  return { photo, word: { x: 16, y: height * 0.3, width: width - 32, height: Math.min(140, height * 0.18) }, wide, width, height };
-}
-
-/** Moves numbers toward the target each frame; anything else switches at once. */
-function approach(current: Partial<EditorSettings>, target: Partial<EditorSettings>, alpha: number): Partial<EditorSettings> {
-  const fallback = DEFAULT_SETTINGS as unknown as Record<string, unknown>;
-  const out: Record<string, unknown> = {};
-  for (const key of new Set([...Object.keys(current), ...Object.keys(target)])) {
-    const a = key in current ? (current as Record<string, unknown>)[key] : fallback[key];
-    const b = key in target ? (target as Record<string, unknown>)[key] : fallback[key];
-    out[key] = glide(a, b, alpha);
-  }
-  return out as Partial<EditorSettings>;
-}
-
-function glide(a: unknown, b: unknown, alpha: number): unknown {
-  if (typeof a === "number" && typeof b === "number") return Math.abs(b - a) < 1e-4 ? b : a + (b - a) * alpha;
-  if (a && b && typeof a === "object" && typeof b === "object" && !Array.isArray(a) && !Array.isArray(b) && Object.getPrototypeOf(a) === Object.prototype) {
-    const out: Record<string, unknown> = {};
-    for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) out[key] = glide((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key], alpha);
-    return out;
-  }
-  if (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((item) => item && typeof item === "object" && "x" in item && "y" in item && !("id" in item))) {
-    return a.map((item, index) => glide(item, b[index], alpha));
-  }
-  return b;
-}
-
-const easeInOut = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
-
-function drawHistogram(source: HTMLCanvasElement, sample: HTMLCanvasElement, target: HTMLCanvasElement) {
-  const sampleContext = sample.getContext("2d", { willReadFrequently: true });
-  const context = target.getContext("2d");
-  if (!sampleContext || !context) return;
-  sampleContext.drawImage(source, 0, 0, sample.width, sample.height);
-  const pixels = sampleContext.getImageData(0, 0, sample.width, sample.height).data;
-  const bins = 64;
-  const channels = [new Float32Array(bins), new Float32Array(bins), new Float32Array(bins)];
-  for (let i = 0; i < pixels.length; i += 4) for (let c = 0; c < 3; c++) channels[c][pixels[i + c] >> 2]++;
-  const peak = Math.max(1, ...channels.flatMap((channel) => Array.from(channel).slice(1, bins - 1)));
-  const { width, height } = target;
-  context.clearRect(0, 0, width, height);
-  context.globalCompositeOperation = "lighter";
-  ["rgba(255,90,80,0.55)", "rgba(90,220,120,0.5)", "rgba(90,140,255,0.6)"].forEach((color, c) => {
-    context.beginPath();
-    context.moveTo(0, height);
-    for (let b = 0; b < bins; b++) context.lineTo((b / (bins - 1)) * width, height - Math.min(1, channels[c][b] / peak) * (height - 2));
-    context.lineTo(width, height);
-    context.closePath();
-    context.fillStyle = color;
-    context.fill();
-  });
-  context.globalCompositeOperation = "source-over";
-}
-
-export function FirstLight({ exit, studio, linkPhrase }: { exit: (choice: IntroExit) => void; studio: boolean; linkPhrase: string | null }) {
-  const chapters = useMemo<IntroChapter[]>(() => buildChapters({ studio }), [studio]);
-  const last = chapters.length;
-  const dialog = useRef<HTMLDialogElement>(null);
-  const rail = useRef<HTMLElement>(null);
-  const grainCanvas = useRef<HTMLCanvasElement>(null);
-  const engineCanvas = useRef<HTMLCanvasElement>(null);
-  const histogram = useRef<HTMLCanvasElement>(null);
-  const [layout, setLayout] = useState<Layout | null>(null);
-  const [index, setIndex] = useState(0);
-  const [developed, setDeveloped] = useState(false);
-  const [engineReady, setEngineReady] = useState(false);
-  const [engineFailed, setEngineFailed] = useState(false);
-  const [grainFailed, setGrainFailed] = useState(false);
-  const [readouts, setReadouts] = useState<Readout[]>([]);
-  const [caption, setCaption] = useState<string | undefined>();
-  const [fps, setFps] = useState(0);
-  const [stats, setStats] = useState({ frames: 0, megapixels: 0, requests: 0 });
-  const [keepsake, setKeepsake] = useState<Keepsake | null>(null);
-  const [keepsakeStage, setKeepsakeStage] = useState<"none" | "words" | "photo">("none");
-  const [phraseOpen, setPhraseOpen] = useState(false);
-  const phraseInput = useRef<HTMLInputElement>(null);
-  const markStart = useRef<number | null>(null);
-  const markTimer = useRef<number | undefined>(undefined);
-  const [reducedMotion, setReducedMotion] = useState(() => typeof window !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches);
-
-  const developedRef = useRef(false);
-  const keepsakeRef = useRef<Keepsake | null>(null);
-  const goRef = useRef<(next: number) => void>(() => {});
-  const linkPhraseRef = useRef(false);
-  const [keepsakePhotoUrl, setKeepsakePhotoUrl] = useState<string | null>(null);
-  const keepsakeImage = useRef<HTMLImageElement | null>(null);
-  const state = useRef({
-    index: 0, chapterStart: 0, developAt: -1, arrivedAt: 0,
-    pointer: { x: 0.5, y: 0.5, live: false } as Pointer, lastMove: -Infinity, screenPointer: { x: -9999, y: -9999 },
-    displayed: {} as Partial<EditorSettings>, effectStep: 0,
-    frames: 0, pixels: 0, startedAt: 0, photoLoadedAt: Infinity,
-    typed: "", keepsakeAt: -1,
-  });
-
-  const go = useCallback((next: number) => {
-    const clamped = Math.max(0, Math.min(last, next));
-    const s = state.current;
-    if (clamped === s.index) return;
-    if (clamped === 0) {
-      s.arrivedAt = performance.now();
-      s.developAt = -1;
-      developedRef.current = false;
-      setDeveloped(false);
-    }
-    if (s.index === 0 && clamped > 0 && s.developAt < 0) s.developAt = performance.now();
-    s.index = clamped;
-    s.chapterStart = performance.now();
-    s.effectStep = 0;
-    setIndex(clamped);
-  }, [last]);
-
-  useEffect(() => { goRef.current = go; }, [go]);
-  const cancelMarkHold = useCallback(() => {
-    window.clearTimeout(markTimer.current);
-    markStart.current = null;
-  }, []);
-  useEffect(() => cancelMarkHold, [cancelMarkHold]);
+export default function FirstLight({exit, linkPhrase, hasPhoto}:Props) {
+  const dialog=useRef<HTMLDialogElement>(null);
+  const lockup=useMemo(()=><SilvergrainLockup size={36}/>,[]);
+  const [music]=useState(()=>new Overture());
+  const [index,setIndex]=useState(false);
+  const [extra,setExtra]=useState<Frame|null>(null);
+  const [score]=useState(()=>new OpeningScore());
+  const [sound,setSound]=useState(()=>readPreference(SOUND,true,(v):v is boolean=>typeof v==="boolean"));
+  const [mode,setMode]=useState<InterfaceMode>(()=>savedInterface()??"tactile");
+  const [scene,setScene]=useState<Scene>("opening");
+  const [paused,setPaused]=useState(false);
+  const [ev,setEv]=useState(.65);
+  const [look,setLook]=useState<Look>("amber");
+  const [original,setOriginal]=useState(false);
+  const [keepsake,setKeepsake]=useState<Keepsake|null>(null);
+  const [entry,setEntry]=useState(false);
+  const press=useRef<number|undefined>(undefined);
+  const [time,setTime]=useState(0);
+  const [reward,setReward]=useState(false);
+  const [peel,setPeel]=useState(false);
+  const [stamp,setStamp]=useState(0);
+  const [hoverTime,setHoverTime]=useState<number|null>(null);
+  const clock=useRef(0);
+  const [seek,setSeek]=useState(0);
+  const [preroll,setPreroll]=useState(true);
+  const wasPlaying=useRef(false);
+  const scrubbing=useRef(false);
+  const pausedBeforeMenu=useRef(false);
+  const [still,setStill]=useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const playing=scene==="light"||scene==="colour";
+  const final=scene==="style";
+  const opening=scene==="opening";
+  const plain=final&&mode==="classic";
+  const style=final?mode:undefined;
+  const position=(time-LEAD)/BEAT;
+  const current=playing?(extra??sequence[Math.floor(position)]):undefined;
+  const fraction=(extra||still) ? .82 : position-Math.floor(position);
+  // Prepare the two sample masks while the grading instruments are in view.
+  // The negative and its masks belong only to this mounted tour.
+  const needsSelections = playing && time >= 64_000 && time < 100_000;
   useEffect(() => {
-    const preference = matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReducedMotion(preference.matches);
-    preference.addEventListener("change", update);
-    return () => preference.removeEventListener("change", update);
-  }, []);
+    if (needsSelections) return prepareSelections();
+  }, [needsSelections]);
+  const previewEV=playing?(still?.65:Math.round(100*(-.87+1.52*ease((time-660)/4100)))/100):ev;
+  const previewLook=playing?(time<CUT?"clean":time<7750?"silver":"amber"):look;
 
-  useEffect(() => {
-    const strip = rail.current;
-    const selected = strip?.querySelector<HTMLElement>("[aria-current]");
-    if (strip && selected && strip.scrollWidth > strip.clientWidth) {
-      strip.scrollLeft = selected.offsetLeft - (strip.clientWidth - selected.offsetWidth) / 2;
-    }
-  }, [index, layout]);
-
-  useEffect(() => {
-    if (!keepsake?.photo) return;
-    const bytes = Uint8Array.from(atob(keepsake.photo), (c) => c.charCodeAt(0));
-    const url = URL.createObjectURL(new Blob([bytes], { type: bytes[0] === 0x89 ? "image/png" : "image/jpeg" }));
-    const photo = new Image();
-    photo.onload = () => { keepsakeImage.current = photo; setKeepsakePhotoUrl(url); };
-    photo.src = url;
-    return () => { photo.onload = null; keepsakeImage.current = null; URL.revokeObjectURL(url); };
-  }, [keepsake]);
-
-  // Layout follows the window.
-  useEffect(() => {
-    const update = () => setLayout(computeLayout(window.innerWidth, window.innerHeight));
-    update();
-    window.addEventListener("resize", update);
-    return () => window.removeEventListener("resize", update);
-  }, []);
-
-  useEffect(() => {
-    const element = dialog.current;
-    element?.showModal();
-    // Start focus on the stage, not the first button, so typing never presses Skip.
-    element?.focus({ preventScroll: true });
-    return () => element?.close();
-  }, []);
-
-  // The render loop: grains, the engine, the histogram and the live readouts.
-  useEffect(() => {
-    if (!layout) return;
-    const s = state.current;
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    let grains: GrainField | null = null;
-    let renderer: THREE.WebGLRenderer | null = null;
-    let engine: IntaglioRenderer | null = null;
-    let texture: THREE.Texture | null = null;
-    let disposed = false;
-    let frame = 0;
-    let wordsSet = false, photoSet = false, revealed = false;
-    let lastReducedFrame = "";
-    let lastUi = 0, fpsFrames = 0, fpsSince = performance.now();
-    const sample = document.createElement("canvas");
-    sample.width = 96; sample.height = 120;
-    s.startedAt = performance.now();
-    s.arrivedAt = performance.now();
-    if (!reducedMotion) {
-      try {
-        grains = new GrainField(grainCanvas.current!, GRAINS);
-        grains.resize(layout.width, layout.height, ratio);
-        grains.scatter();
-        setGrainFailed(false);
-      } catch { setGrainFailed(true); }
-    }
-
-    const image = new Image();
-    image.decoding = "async";
-    image.src = PHOTO;
-    image.onload = () => {
-      if (disposed) return;
-      s.photoLoadedAt = performance.now();
-      if (grains) {
-        grains.setPhoto(image, layout.photo);
-        grains.setWordmark(layout.word);
-      }
-      try {
-        const canvas = engineCanvas.current!;
-        const scale = Math.min(ratio, 1.5, 1500 / Math.max(layout.photo.width, layout.photo.height));
-        canvas.width = Math.round(layout.photo.width * scale);
-        canvas.height = Math.round(layout.photo.height * scale);
-        renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, preserveDrawingBuffer: true });
-        renderer.outputColorSpace = THREE.SRGBColorSpace;
-        renderer.setSize(canvas.width, canvas.height, false);
-        texture = markPhotoTexture(new THREE.Texture(image));
-        texture.needsUpdate = true;
-        engine = new IntaglioRenderer();
-        setEngineFailed(false);
-        setEngineReady(true);
-      } catch { setEngineFailed(true); }
+  useLayoutEffect(()=>{
+    const node=dialog.current!;
+    node.showModal();
+    node.focus();
+    const motion=matchMedia("(prefers-reduced-motion: reduce)");
+    const change=()=>setStill(motion.matches);
+    const hide=()=>{
+      if(!document.hidden)return;
+      score.dispose();music.dispose();
+      setPaused(true);
+      setOriginal(false);
     };
-
-    const tick = () => {
-      if (disposed) return;
-      frame = requestAnimationFrame(tick);
-      const now = performance.now();
-      const seconds = (now - s.startedAt) / 1000;
-
-      // Pointer: live while the person has moved recently.
-      s.pointer.live = reducedMotion ? Number.isFinite(s.lastMove) : now - s.lastMove < 2400;
-
-      if (grains && !revealed && (s.keepsakeAt >= 0 || !developedRef.current || now - s.developAt < 3800)) {
-        const u = grains.uniforms;
-        u.uTime.value = seconds;
-        u.uPointer.value.set(s.screenPointer.x, s.screenPointer.y);
-        u.uPush.value += ((now - s.lastMove < 600 ? 1 : 0) - u.uPush.value) * 0.08;
-        const sinceArrive = (now - s.arrivedAt) / 1000;
-        if (s.keepsakeAt < 0) {
-          u.uWord.value = easeInOut((sinceArrive - 0.9) / 2.6);
-          u.uDevelop.value = s.developAt < 0 ? 0 : easeInOut((now - s.developAt) / 2800);
-          // Nobody scrolled: develop on our own after a while.
-          if (s.developAt < 0 && sinceArrive > 9.5 && s.index === 0 && !linkPhraseRef.current) goRef.current(1);
-        } else {
-          const k = (now - s.keepsakeAt) / 1000;
-          // Photo returns to grain, grain to dust, dust to their words, then to their photograph.
-          u.uDevelop.value = k < 2.2 ? 1 - easeInOut(k / 2.2) : photoSet ? easeInOut((k - 12) / 3.4) : 0;
-          u.uWord.value = k < 2.2 ? 1 : k < 3.6 ? 1 - easeInOut((k - 2.2) / 1.4) : easeInOut((k - 3.9) / 2.8);
-        }
-        const develop = u.uDevelop.value;
-        if (develop >= 1 && !developedRef.current && s.keepsakeAt < 0) { developedRef.current = true; setDeveloped(true); }
-        grains.render();
-      }
-
-      const gift = keepsakeRef.current;
-      if (gift && !revealed) {
-        const elapsed = (now - s.keepsakeAt) / 1000;
-        if (grains && !wordsSet && elapsed >= 3.6) {
-          const family = getComputedStyle(document.documentElement).getPropertyValue("--font-brand-serif").trim() || "Georgia";
-          grains.setWords(gift.lines, family, { x: layout.width * 0.08, y: layout.height * 0.18, width: layout.width * 0.84, height: layout.height * 0.6 }, 300);
-          wordsSet = true;
-          setKeepsakeStage("words");
-        }
-        const photo = keepsakeImage.current;
-        if (grains && photo && !photoSet && wordsSet) {
-          const aspect = photo.naturalWidth / photo.naturalHeight;
-          const height = Math.min(layout.height - 160, (layout.width - 96) / aspect);
-          grains.setPhoto(photo, { x: (layout.width - height * aspect) / 2, y: (layout.height - height) / 2, width: height * aspect, height });
-          photoSet = true;
-        }
-        if (!grains || elapsed >= (gift.photo ? 15.8 : 12.6)) {
-          revealed = true;
-          setKeepsakeStage("photo");
-        }
-      }
-
-      if (renderer && engine && texture && s.index > 0 && !gift) {
-        const chapter = chapters[s.index - 1];
-        if (reducedMotion) {
-          const key = [s.index, s.effectStep, s.pointer.live, s.pointer.x, s.pointer.y].join("/");
-          if (lastReducedFrame === key) return;
-          lastReducedFrame = key;
-        }
-        const t = reducedMotion ? 2.2 : (now - s.chapterStart) / 1000;
-        const target = chapter.frame(t + (chapter.id === "effects" ? s.effectStep * 1.9 : 0), s.pointer);
-        const alpha = now - s.chapterStart < 1200 ? 0.07 : s.pointer.live ? 0.22 : 0.12;
-        s.displayed = reducedMotion ? target.settings : approach(s.displayed, target.settings, alpha);
-        engine.render({ renderer, sourceTexture: texture, settings: { ...DEFAULT_SETTINGS, ...s.displayed } as EditorSettings, target: null, width: renderer.domElement.width, height: renderer.domElement.height });
-        s.frames++;
-        s.pixels += renderer.domElement.width * renderer.domElement.height;
-        fpsFrames++;
-        if (histogram.current && (reducedMotion || s.frames % 4 === 0)) drawHistogram(renderer.domElement, sample, histogram.current);
-        if (reducedMotion || now - lastUi > 120) {
-          lastUi = now;
-          setReadouts(target.readouts);
-          setCaption(target.caption);
-          if (now - fpsSince > 800) { setFps(Math.round((fpsFrames * 1000) / (now - fpsSince))); fpsFrames = 0; fpsSince = now; }
-          if (s.index === last) {
-            const requests = performance.getEntriesByType("resource").filter((entry) => entry.startTime > s.photoLoadedAt).length;
-            setStats({ frames: s.frames, megapixels: s.pixels / 1e6, requests });
-          }
-        }
-      }
+    document.addEventListener("visibilitychange",hide);
+    motion.addEventListener("change",change);
+    return ()=>{
+      clearTimeout(press.current);
+      document.removeEventListener("visibilitychange",hide);
+      motion.removeEventListener("change",change);
+      node.close();
+      score.dispose();music.dispose();
     };
-    frame = requestAnimationFrame(tick);
-    return () => {
-      disposed = true;
-      cancelAnimationFrame(frame);
-      grains?.dispose();
-      engine?.dispose();
-      texture?.dispose();
-      renderer?.dispose();
-    };
-    // The loop reads live values from refs; it restarts only on layout changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [layout, chapters, reducedMotion]);
+  },[score,music]);
 
-  const unlock = useCallback(async (phrase: string) => {
-    const seal = await loadSeal();
-    if (!seal) return false;
-    const opened = await openSeal(seal, phrase);
-    if (!opened) return false;
-    forgetPhrase();
-    keepsakeRef.current = opened;
-    setKeepsake(opened);
-    setPhraseOpen(false);
-    const s = state.current;
-    s.keepsakeAt = performance.now();
-    s.typed = "";
-    return true;
-  }, []);
+  useEffect(()=>{
+    // A nested modal makes its parent inert until the chapter list unmounts.
+    if(!index && !entry && !keepsake)dialog.current?.focus({preventScroll:true});
+  },[index,entry,keepsake]);
 
-  useEffect(() => {
-    linkPhraseRef.current = Boolean(linkPhrase);
-    if (!linkPhrase) return;
-    const timer = window.setTimeout(() => void unlock(linkPhrase), reducedMotion ? 0 : 4200);
-    return () => window.clearTimeout(timer);
-  }, [linkPhrase, reducedMotion, unlock]);
+  const unlock=useCallback(async (phrase:string)=>{
+    const buffer=await loadSeal();
+    const opened=buffer&&await openSeal(buffer,phrase);
+    if(opened&&dialog.current?.open){
+      forgetPhrase();setKeepsake(opened);setEntry(false);setPaused(true);score.dispose();music.dispose();
+    }
+  },[score,music]);
+  useEffect(()=>{
+    if(!linkPhrase)return;
+    const reveal=window.setTimeout(()=>void unlock(linkPhrase),0);
+    return ()=>clearTimeout(reveal);
+  },[linkPhrase,unlock]);
 
-  // Keyboard, wheel and swipe navigation.
-  useEffect(() => {
-    const s = state.current;
-    let wheelSum = 0, wheelLock = 0;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.target instanceof HTMLInputElement) return;
-      if (event.key === "Escape") { event.preventDefault(); exit({ kind: "close" }); return; }
-      if (["ArrowRight", "ArrowDown", "PageDown"].includes(event.key)) { event.preventDefault(); go(s.index + 1); return; }
-      if (["ArrowLeft", "ArrowUp", "PageUp"].includes(event.key)) { event.preventDefault(); go(s.index - 1); return; }
-      if (event.key === "Home") { go(0); return; }
-      if (event.key === "End") { go(last); return; }
-      if (event.key === "Enter") {
-        const phrase = s.typed;
-        s.typed = "";
-        if (phrase.trim()) {
-          event.preventDefault();
-          void unlock(phrase);
-        }
+  // The film clock is idle before playback and after the final cut.
+  useEffect(()=>{
+    if(!playing||paused)return;
+    const start=performance.now()-clock.current/PLAYBACK_RATE;
+    let pending=0, lastBeat=-1;
+    const frame=(now:number)=>{
+      const t=(now-start)*PLAYBACK_RATE;
+      if(t>=END){
+        clock.current=END;setReward(true);setPeel(!still);
+        setTime(END);setScene("style");music.dispose();
+        if(sound)score.play("style");
         return;
       }
-      if (event.key === " " && s.typed) event.preventDefault();
-      if (event.key.length === 1 && !event.metaKey && !event.ctrlKey) s.typed += event.key;
-      if (event.key === "Backspace") s.typed = s.typed.slice(0, -1);
-    };
-    const onWheel = (event: WheelEvent) => {
-      if (event.ctrlKey || event.metaKey) return;
-      if (event.target instanceof Element) {
-        const scroll = event.target.closest<HTMLElement>(".fl-scroll");
-        if (scroll && (scroll.scrollHeight > scroll.clientHeight || scroll.scrollWidth > scroll.clientWidth)) return;
+      if(clock.current<CUT&&t>=CUT){
+        setScene("colour");
+        if(sound)score.play("colour");
       }
-      if (event.cancelable) event.preventDefault();
-      const now = performance.now();
-      if (now < wheelLock) return;
-      const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY;
-      wheelSum += delta * (event.deltaMode === 1 ? 16 : 1);
-      if (Math.abs(wheelSum) > 70) {
-        go(s.index + Math.sign(wheelSum));
-        wheelSum = 0;
-        wheelLock = now + 850;
+      // Sample an absolute frame number. Waiting for a fresh 16.67ms
+      // after each update throws away every other slightly early vsync.
+      const beat=Math.floor((now-start)*.06+.08);
+      if(t>=clock.current&&(beat>lastBeat||clock.current<CUT&&t>=CUT)){
+        lastBeat=beat;
+        clock.current=t;setTime(t);
       }
+      pending=requestAnimationFrame(frame);
     };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("wheel", onWheel, { passive: false, capture: true });
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("wheel", onWheel, { capture: true });
+    pending=requestAnimationFrame(frame);
+    return ()=>cancelAnimationFrame(pending);
+  },[playing,paused,score,sound,music,seek,still]);
+
+  function play(){
+    setPreroll(true);
+    setSeek(s=>s+1);clock.current=0;setExtra(null);setIndex(false);
+    setTime(0);setPeel(false);setReward(false);setPaused(false);setOriginal(false);setScene("light");
+    setEv(.65);setLook("amber");
+    if(sound){score.play("open");music.start(0);}
+    dialog.current?.focus();
+  }
+  function stop(){
+    setExtra(null);
+    if(paused&&sound)music.start(clock.current/1000);
+    else {score.dispose();music.dispose();}
+    setPaused(!paused);
+  }
+  function jump(ms:number,hold=false){
+    setPreroll(false);
+    const next=Math.max(0,Math.min(END,ms));
+    if(next===END){skip();return;}
+    setIndex(false);setExtra(null);
+    if(!next&&!hold){play();return;}
+    setSeek(s=>s+1);
+    clock.current=next;
+    setScene(next<CUT?"light":"colour");
+    setPaused(hold);setTime(next);
+    score.dispose();music.dispose();
+    if(!hold&&sound)music.start(next/1000);
+    if(!hold)dialog.current?.focus();
+  }
+  function chapters(){
+    pausedBeforeMenu.current=paused;
+    score.dispose();music.dispose();
+    setPaused(true);setIndex(true);
+  }
+  function preview(shot:Frame){
+    if(!playing){setScene("colour");clock.current=LEAD;setTime(LEAD);}
+    setIndex(false);setPaused(true);setExtra(shot);
+    dialog.current?.focus();
+  }
+  function skip(){
+    setPeel(false);
+    setExtra(null);setIndex(false);music.dispose();
+    if(sound)score.play("style");
+    setTime(END);setScene("style");setPaused(false);
+    dialog.current?.focus();
+  }
+  function toggleSound(){
+    if(sound){score.dispose();music.dispose();}
+    else if(!paused){if(playing)music.start(clock.current/1000);else score.play("tick");}
+    setSound(!sound);writePreference(SOUND,!sound);
+  }
+  function swap(next:InterfaceMode){
+    if(next===mode)return;
+    if(sound)score.play(next==="tactile"?"personality":"deadass");
+    setOriginal(false);
+    irisTransition(next,()=>{if(dialog.current?.open)flushSync(()=>setMode(next));});
+  }
+  function keys(e:KeyboardEvent<HTMLDialogElement>){
+    e.stopPropagation();
+    if(!index&&!keepsake&&!entry&&playing&&!(e.target instanceof HTMLInputElement)){
+      if(e.key==="ArrowRight"||e.key==="ArrowLeft"){
+        e.preventDefault();jump((Math.floor(time/BEAT)+(e.key==="ArrowRight"?1:-1))*BEAT,paused);return;
+      }
+      if(e.key===" "){e.preventDefault();if(!e.repeat)stop();return;}
+    }
+    if(e.key==="Escape"){
+      e.preventDefault();
+      if(keepsake||entry){setKeepsake(null);setEntry(false);}
+      else if(final)exit({kind:"close"});
+      else skip();
+    }else if(!entry&&!keepsake&&e.target===e.currentTarget&&(e.key===" "||e.key==="Enter")){
+      e.preventDefault();
+      if(!e.repeat){if(opening)play();else if(playing)stop();}
+    }
+  }
+
+  const shotId=current?.id;
+  const values=useMemo(()=>shotId==="local"?posterGrade:
+    shotId&&["portable","archive","engine"].includes(shotId)?originalFrame:
+    shotId?shotSettings(shotId,fraction):undefined,[shotId,fraction]);
+  const travel=playing&&!paused&&!still;
+  const seconds=time/1000;
+  const cue=current?.id??(time<CUT?"first":previewLook);
+  const progressInShot=current?fraction:time<CUT?time/CUT:time<7750?(time-CUT)/2750:(time-7750)/2250;
+  // Developing the three proof textures already happens on the strip.
+  // Leave the covered negative at the first stock until the live recipe.
+  const behindRibbon=travel&&cue==="film";
+  const firstStock=useMemo(()=>shotSettings("film",0),[]);
+  const [visible,setVisible]=useState(true);
+  useEffect(()=>{
+    if(!travel)return;
+    let id=0;
+    function wake(){
+      setVisible(true);
+      clearTimeout(id);
+      id=window.setTimeout(()=>setVisible(false),2400);
+    }
+    wake();
+    document.addEventListener("pointermove",wake);
+    document.addEventListener("keydown",wake);
+    return ()=>{
+      clearTimeout(id);
+      document.removeEventListener("pointermove",wake);
+      document.removeEventListener("keydown",wake);
     };
-  }, [exit, go, last, unlock]);
-
-  const swipe = useRef<{ x: number; y: number } | null>(null);
-  const onStagePointer = (event: ReactPointerEvent) => {
-    const s = state.current;
-    s.screenPointer = { x: event.clientX, y: event.clientY };
-    s.lastMove = performance.now();
-    if (!layout) return;
-    const { photo } = layout;
-    const x = (event.clientX - photo.x) / photo.width;
-    const y = (event.clientY - photo.y) / photo.height;
-    if (x > -0.08 && x < 1.08 && y > -0.08 && y < 1.08) {
-      s.pointer.x = Math.max(0, Math.min(1, x));
-      s.pointer.y = Math.max(0, Math.min(1, y));
-    } else s.lastMove = -Infinity;
-  };
-
-  const chapter = index > 0 ? chapters[index - 1] : null;
-  const finale = index === last;
-  const staticArrival = reducedMotion || grainFailed;
-  const showEngine = index > 0 && (developed || staticArrival) && engineReady && !engineFailed && !keepsake;
-  const panelTop = layout && !layout.wide ? layout.photo.y + layout.photo.height + 16 : undefined;
-  const photoStyle = layout ? { left: layout.photo.x, top: layout.photo.y, width: layout.photo.width, height: layout.photo.height } : undefined;
-
-  return (
-    <dialog ref={dialog} tabIndex={-1} aria-label={`${BRAND.name} introduction`} className="fl-root" onCancel={(event) => { event.preventDefault(); exit({ kind: "close" }); }}
-      onPointerMove={onStagePointer} onPointerDown={(event) => {
-        onStagePointer(event);
-        swipe.current = { x: event.clientX, y: event.clientY };
-        if (phraseOpen && event.target instanceof Element && !event.target.closest(".fl-phrase, .fl-mark-press")) setPhraseOpen(false);
-      }}
-      onPointerUp={(event) => {
-        const start = swipe.current;
-        swipe.current = null;
-        if (!start || event.pointerType !== "touch" || !layout) return;
-        const dx = event.clientX - start.x, dy = event.clientY - start.y;
-        const onPhoto = event.clientY > layout.photo.y && event.clientY < layout.photo.y + layout.photo.height;
-        const target = event.target instanceof Element ? event.target : null;
-        if (target?.closest("button, input, .fl-rail") || (onPhoto && index > 0)) return;
-        const panel = target?.closest(".fl-panel");
-        if (panel && panel.scrollHeight > panel.clientHeight && Math.abs(dy) >= Math.abs(dx)) return;
-        if (Math.max(Math.abs(dx), Math.abs(dy)) > 60) go(index + ((Math.abs(dx) > Math.abs(dy) ? -dx : -dy) > 0 ? 1 : -1));
-      }}>
-      <div className="fl-grain-bg" aria-hidden />
-      <canvas ref={grainCanvas} className="fl-grains" data-testid="first-light-grains" aria-hidden style={{ opacity: showEngine || reducedMotion || keepsakeStage === "photo" ? 0 : 1 }} />
-
-      <div className="fl-photo" style={photoStyle} data-visible={showEngine || (index > 0 && engineFailed && !keepsake) || undefined}
-        onClick={() => { if (chapter?.id === "effects") state.current.effectStep++; }}>
-        <canvas ref={engineCanvas} className="fl-engine" hidden={engineFailed} data-testid="first-light-engine" aria-label="The sample photograph, rendered live" />
-        {engineFailed && <img src={PHOTO} alt="The sample photograph" />}
-        {caption && showEngine && <span className="fl-caption" key={caption}>{caption}</span>}
-        {showEngine && chapter && ["light", "color", "grade"].includes(chapter.id) && <canvas ref={histogram} className="fl-histogram" width={176} height={56} aria-hidden />}
-        {showEngine && !reducedMotion && <span className="fl-live" aria-hidden><i />Live · {fps || "—"} fps</span>}
-      </div>
-
-      <header className="fl-top">
-        <span className="fl-brand"><SilvergrainLockup /></span>
-        <span className="fl-top-actions">
-          <button type="button" className="fl-ghost" onClick={() => exit({ kind: "close" })}>Skip</button>
-        </span>
+  },[travel]);
+  const wide=!travel&&current&&["workspace","object","depth","grunge","local","monochrome","glow","grain","fx:ascii-studio","fx:risograph","exposure","video"].includes(current.id);
+  const progress={  "--relief":current?.id==="engine"?Math.max(0,1-fraction*3):1,"--played":(100*time/END)+"%", "--zoom":still||current?1:1.62-.62*ease(time/6100),
+    "--drift":travel||still||current?"0%":(-8+8*ease(time/6100))+"%" } as CSSProperties;
+  return <dialog ref={dialog} aria-label="First Light" className="op" data-scene={scene} data-travel={travel||undefined} data-release={travel&&time<1280||undefined} data-theatre={travel&&!visible||undefined}
+    data-extra={extra?true:undefined} data-frame={current?.id} data-wide={wide||undefined} data-presentation={style} data-paused={paused||undefined} style={progress}
+    onKeyDown={keys} onCancel={e=>e.preventDefault()}>
+    <div className="op-stage">
+      <header className="op-head">
+        <div className="op-sign" onPointerDown={()=>{press.current=window.setTimeout(()=>setEntry(true),1600);}}
+          onPointerUp={()=>clearTimeout(press.current)} onPointerCancel={()=>clearTimeout(press.current)}
+          onPointerLeave={()=>clearTimeout(press.current)}>{lockup}</div>
+        {!final&&<button type="button" onClick={chapters}>Chapters</button>}
+        <button type="button" className="op-sound" aria-label="Sound" aria-pressed={sound} onClick={toggleSound}>
+          {sound?<IconVolume size={19}/>:<IconVolumeOff size={19}/>}<span>Sound {sound?"on":"off"}</span>
+        </button>
+        {final?<button type="button" onClick={play}><IconRotateClockwise size={18}/>Replay film</button>:
+          <button type="button" onClick={skip}>Skip film <IconChevronRight size={16}/></button>}
       </header>
 
-      {index === 0 && keepsakeStage === "none" && !keepsake && (
-        <section className="fl-arrival" aria-live="polite">
-          <h1 className={staticArrival ? "fl-static-wordmark" : "fl-sr"}><SilvergrainWordmark /></h1>
-          <p className="fl-tagline" data-shown={!developed || staticArrival || undefined}>{BRAND.tagline}</p>
-          <button type="button" className="fl-develop" onClick={() => go(1)}>
-            <span>Develop the photograph</span>
-            <small>scroll · swipe · →</small>
+      <div className="op-scene" data-release={travel&&time<1280||undefined}>
+        {travel?<Table time={seconds} frame={current}/>:null}
+        <div key="negative" className="op-photo" aria-hidden={opening} style={travel?camera(seconds):undefined}>
+          <Negative mix={travel?transition(cue,progressInShot):undefined} shot={behindRibbon?firstStock:values} ev={previewEV} look={previewLook} original={original} setEv={final?setEv:undefined}/>
+          {current&&(!travel||!["proofs","history","batch","raw","draft","layout","titles","watermark","video","motion","workspace","geometry","export","curves"].includes(current.id))&&
+            <Illustration key={current.id} id={current.id} t={fraction}/>}
+          {travel&&<OnNegative id={cue} time={seconds} t={progressInShot} values={values??{}}/>}
+          {final&&peel&&!original&&<div className="fl-peel" aria-hidden onAnimationEnd={()=>setPeel(false)}>
+            <PrintStudio id="export" t={1}/>
+          </div>}
+          {final&&reward&&!plain&&<button className="op-sticker" aria-label="Celebrate again" style={{visibility:original?"hidden":undefined}}
+            onClick={()=>{setStamp(s=>s+1);if(sound)score.play("style");}}>
+            <svg viewBox="-70 -70 140 140" aria-hidden>
+              <defs><path id="stamp-line" d="M-48 0a48 48 0 0 1 96 0"/></defs>
+              <text textAnchor="middle"><textPath href="#stamp-line" startOffset="50%">SILVERGRAIN</textPath></text>
+              <path d="M-20 28Q0 50 20 28" fill="none" stroke="currentColor" strokeWidth="3.6" strokeLinecap="round"/>
+              <circle cx="-11" cy="25" r="2.8" fill="currentColor"/>
+              <path d="M6 24q3-5 8 0" stroke="currentColor" fill="none" strokeWidth="2.6" strokeLinecap="round"/>
+            </svg>
+            <span>Noice!</span>
+          </button>}
+          {final&&<div className="op-compare">
+            <button onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);setOriginal(true);}}
+            onPointerUp={()=>setOriginal(false)} onLostPointerCapture={()=>setOriginal(false)}
+            onKeyDown={e=>{if(e.key===" "||e.key==="Enter")setOriginal(true);}}
+            onKeyUp={()=>setOriginal(false)} onBlur={()=>setOriginal(false)}>Hold for original</button>
+          </div>}
+          {final&&<div className="op-printline" aria-hidden><b>Firebird</b><span>{original?"Original":look}　{formatSliderValue(original?0:ev,EV)} EV</span></div>}
+        </div>
+        {opening&&<div className="op-titles">
+          <h1>First<br/>Light</h1>
+          <p>Follow one photograph from the first stop of light to the final print.</p>
+          <button type="button" className="op-main" aria-label="Play film" onClick={play}>
+            <i><IconPlayerPlayFilled size={19}/></i>Play film<span className="op-length">{duration(END)}</span>
           </button>
-        </section>
-      )}
-
-      {chapter && keepsakeStage === "none" && !keepsake && (
-        <section className="fl-panel fl-scroll" data-finale={finale || undefined} style={{ top: panelTop }} key={chapter.id} aria-live="polite">
-          <p className="fl-kicker"><span>{chapter.number}</span>{chapter.label}</p>
-          <h2 className="fl-title">{chapter.title}</h2>
-          <p className="fl-body">{engineFailed && finale ? "The still photograph is shown on this device. Live preview needs WebGL." : chapter.body}</p>
-          {!finale && <p className="fl-gesture"><span className="fl-gesture-dot" aria-hidden />{chapter.gesture}</p>}
-          {readouts.length > 0 && !finale && (
-            <dl className="fl-readouts">
-              {readouts.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}
-            </dl>
-          )}
-          {finale && !engineFailed && (
-            <dl className="fl-proof" data-testid="first-light-proof">
-              <div><dt>Frames rendered live</dt><dd>{stats.frames.toLocaleString()}</dd></div>
-              <div><dt>Megapixels processed</dt><dd>{stats.megapixels.toLocaleString(undefined, { maximumFractionDigits: stats.megapixels < 1 ? 2 : 0 })}</dd></div>
-              <div><dt>Passes in the render graph</dt><dd>{RENDER_PASSES}</dd></div>
-              <div><dt>Network requests while you explored</dt><dd>{stats.requests}</dd></div>
-            </dl>
-          )}
-          <ul className="fl-capabilities fl-scroll">{chapter.capabilities.map((item) => <li key={item}>{item}</li>)}</ul>
-          {finale ? (
-            <div className="fl-cta">
-              <button type="button" className="fl-primary" onClick={() => exit({ kind: "open" })}>Open a photograph</button>
-              <button type="button" className="fl-secondary" onClick={() => exit({ kind: "sample" })}>Edit this one</button>
+        </div>}
+        {time<1300&&!final&&<Aperture depart={!opening}/>}
+        {!final&&!still&&(preroll||seconds>=119)&&seconds<150&&
+          <Ribbon time={seconds} paused={!travel||seconds<124.35}/>}
+        {travel&&<Super time={seconds} frame={current} values={values??{}} ev={previewEV}/>}
+        {playing&&!travel&&<div className="op-film">
+          <div className="op-negative" data-look={previewLook}/>
+          <div className="op-cut" key={"cut-"+(current?.id??previewLook)}/>
+          {current&&values?<Caption values={values} expanded={paused} shot={current} key={"caption-"+current.id}/>:scene==="light"?<div className="op-caption" key="light">
+            <h1>Out of<br/>the dark<span>.</span></h1>
+            <div className="op-meter"><i style={{left:(previewEV+2)*25+"%"}}/></div>
+            <p>{formatSliderValue(previewEV,EV)} EV</p>
+          </div>:<div className="op-caption" key={previewLook}>
+            <h1>{previewLook==="amber"?<>Into<br/>colour<span>.</span></>:<>Down to<br/>silver<span>.</span></>}</h1>
+          </div>}
+        </div>}
+        {final&&<div className="op-final">
+          <h1>Choose your controls</h1>
+          <p>Both have every tool. Switch anytime.</p>
+          <div className="op-pick" role="group" aria-label="Interface">
+            <button type="button" aria-label="Personality" aria-pressed={!plain} onClick={()=>swap("tactile")}><IconAperture/><span>Personality<small>Tactile and playful</small></span></button>
+            <button type="button" aria-label="Deadass" aria-pressed={plain} onClick={()=>swap("classic")}><IconAdjustmentsHorizontal/><span>Deadass<small>Flat and quiet</small></span></button>
+          </div>
+          <div className="op-tool ui-root" data-personality={plain?undefined:""}>
+            <div className="sg-basic">
+              <DevSlider label="Exposure" min={-2} max={2} step={.05} exposureScale display={EV} value={ev} onChange={setEv}/>
             </div>
-          ) : chapter.destination && (
-            <button type="button" className="fl-try" onClick={() => exit({ kind: "sample", destination: chapter.destination })}>Try {chapter.label.toLowerCase()} on this photo →</button>
-          )}
-        </section>
-      )}
-
-      {keepsakePhotoUrl && keepsakeStage === "photo" && (
-        <img className="fl-keepsake-photo" src={keepsakePhotoUrl} alt="" />
-      )}
-      {keepsake && keepsakeStage === "photo" && (
-        <section className="fl-keepsake" data-photo={keepsakePhotoUrl ? "" : undefined} aria-live="polite">
-          {keepsake.lines.map((line, i) => <p key={i} style={{ animationDelay: `${0.4 + i * 0.5}s` }}>{line}</p>)}
-          {keepsake.closing && <p className="fl-keepsake-closing" style={{ animationDelay: `${0.6 + keepsake.lines.length * 0.5}s` }}>{keepsake.closing}</p>}
-          {keepsake.dedication?.map((paragraph, i) => <p className="fl-personal-note" key={i}>{paragraph}</p>)}
-          <button type="button" className="fl-secondary" onClick={() => exit({ kind: "close" })}>Keep it</button>
-        </section>
-      )}
-
-      {keepsakeStage === "none" && !keepsake && (
-        <nav ref={rail} className="fl-rail fl-scroll" aria-label="Introduction chapters">
-          <button type="button" aria-current={index === 0 ? "step" : undefined} onClick={() => go(0)}><span>00</span>{BRAND.name}</button>
-          {chapters.map((item, i) => (
-            <button type="button" key={item.id} aria-current={index === i + 1 ? "step" : undefined} onClick={() => go(i + 1)}><span>{item.number}</span>{item.label}</button>
-          ))}
-        </nav>
-      )}
-
-      {/* Long-pressing the mark opens a quiet field, for keyboards that are not there. */}
-      <button type="button" className="fl-mark-press" aria-hidden tabIndex={-1}
-        onContextMenu={(event) => event.preventDefault()}
-        onPointerDown={(event) => {
-          if (!event.isPrimary || event.button !== 0) return;
-          event.preventDefault();
-          cancelMarkHold();
-          markStart.current = performance.now();
-          markTimer.current = window.setTimeout(() => setPhraseOpen(true), MARK_HOLD_MS);
-        }}
-        onPointerUp={(event) => {
-          const held = markStart.current !== null && performance.now() - markStart.current >= MARK_HOLD_MS;
-          cancelMarkHold();
-          if (!held) return;
-          event.preventDefault();
-          flushSync(() => setPhraseOpen(true));
-          phraseInput.current?.focus({ preventScroll: true });
-        }}
-        onPointerCancel={cancelMarkHold} onPointerLeave={cancelMarkHold}
-        onClick={() => phraseInput.current?.focus({ preventScroll: true })} />
-      {phraseOpen && (
-        <form className="fl-phrase" onSubmit={(event) => { event.preventDefault(); const input = event.currentTarget.elements.namedItem("phrase") as HTMLInputElement; void unlock(input.value).then((ok) => { if (!ok) input.value = ""; }); }}>
-          <input ref={phraseInput} type="password" name="phrase" autoComplete="off" autoCapitalize="none" spellCheck={false} aria-label="Passphrase" />
-        </form>
-      )}
-    </dialog>
-  );
+            <div className="op-try">Try a look</div>
+            <div className="op-looks" role="group" aria-label="Look">
+              {(["clean","silver","amber"] as const).map(l=><button type="button" key={l} aria-pressed={l===look}
+                onClick={()=>{setLook(l);if(sound)score.play("tick");}}><i data-colour={l}/>{l[0].toUpperCase()+l.slice(1)}</button>)}
+            </div>
+          </div>
+          <div className="op-actions">
+            {hasPhoto?<button className="op-main" onClick={()=>exit({kind:"close",mode})}>Return to photo <IconArrowRight/></button>:<>
+              <button className="op-main" onClick={()=>exit({kind:"open",mode})}><IconPhoto size={21}/>Open a photo</button>
+              <button onClick={()=>exit({kind:"sample",mode,settings:negativeSettings(ev,look)})}>Edit this photo <IconArrowRight size={17}/></button>
+            </>}
+          </div>
+        </div>}
+      </div>
+      {final&&!plain&&!still&&<PaperBurst key={stamp} completed={reward}/>}
+      <footer className="op-foot">
+        {playing?<><button onClick={stop} aria-label={paused?"Resume film":"Pause film"}>
+          {paused?<IconPlayerPlayFilled size={17}/>:<IconPlayerPauseFilled size={17}/>}<span>{paused?"Resume":current?"Pause for tools":"Pause"}</span></button>
+          {extra?<button onClick={chapters}>Explore the catalogue</button>:<div className="op-progress" onPointerLeave={()=>setHoverTime(null)}
+            onPointerMove={e=>{const r=e.currentTarget.getBoundingClientRect();setHoverTime(END*Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)));}}>
+            {hoverTime!==null&&<span className="op-seek" style={{left:"clamp(6rem, "+100*hoverTime/END+"%, 100% - 6rem)"}}>
+              {hoverTime<LEAD?"Opening":sequence[Math.min(sequence.length-1,Math.floor((hoverTime-LEAD)/BEAT))].title} <time>{duration(hoverTime)}</time>
+            </span>}
+            <i style={{transform:"scaleX("+time/END+")"}}/>{sequence.map((s,i)=>s.reel!==sequence[i-1]?.reel?<b key={s.reel} style={{left:100*(LEAD+i*BEAT)/END+"%"}}/>:null)}
+            <input type="range" aria-label="Film position" min={0} max={END} value={Math.round(time)} step={100}
+              aria-valuetext={duration(time)} onChange={e=>jump(e.currentTarget.valueAsNumber,true)}
+              onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);scrubbing.current=true;wasPlaying.current=!paused;}}
+              onLostPointerCapture={()=>{if(scrubbing.current&&wasPlaying.current&&clock.current<END)jump(clock.current);scrubbing.current=false;}}
+              onKeyUp={()=>{if(!scrubbing.current&&wasPlaying.current)jump(clock.current);}}/>
+          </div>}
+          <span>{duration(time)} / {duration(END)}</span>
+        </>:final?<>
+          {!hasPhoto&&<button onClick={()=>exit({kind:"close",mode})}>Start empty <IconArrowRight size={16}/></button>}
+        </>:null}
+      </footer>
+      {index&&<Contents at={time} currentFrame={current} jump={jump} preview={preview} close={()=>{setIndex(false);if(playing&&!extra&&!pausedBeforeMenu.current)stop();else if(!playing)setPaused(false);}}/>}
+      {entry&&<form className="op-secret" onSubmit={e=>{e.preventDefault();const i=e.currentTarget.elements.namedItem("phrase") as HTMLInputElement;void unlock(i.value);i.value="";}}>
+        <input autoFocus type="password" name="phrase" autoComplete="off" aria-label="Passphrase"/>
+        <button type="button" onClick={()=>setEntry(false)}>Close</button>
+      </form>}
+      {keepsake&&<article className="op-gift">
+        {keepsake.lines.map((line,i)=><p key={i}>{line}</p>)}
+        {keepsake.closing&&<p>{keepsake.closing}</p>}
+        {keepsake.photo&&<div className="op-print" style={{backgroundImage:"url(data:image/jpeg;base64,"+keepsake.photo+")"}}/>}
+        {keepsake.dedication?.map((line,i)=><p key={i}>{line}</p>)}
+        <button type="button" onClick={()=>setKeepsake(null)}>Close</button>
+      </article>}
+    </div>
+  </dialog>;
 }

@@ -1,4 +1,5 @@
 "use client";
+import { ANGLE } from "../../ui/sliderValues";
 
 import React, { useState } from "react";
 import {
@@ -15,6 +16,9 @@ import { Button, IconButton, Segmented, Switch } from "../../ui/Controls";
 import { DevSlider } from "../../ui/DevSlider";
 import { MenuItem, Popover } from "../../ui/Popover";
 import { oklchCss } from "../../utils/oklab";
+import { SelectionTools, DepthRange } from "./SelectionTools";
+import { FeedbackContext } from "../../ui/Interface";
+import { TaskThumbnail, TaskThumbnails } from "../shell/TaskThumbnail";
 import { useMasks } from "./useMasks";
 
 const KINDS: ReadonlyArray<{ kind: MaskKind; icon: React.ReactNode; detail: string }> = [
@@ -29,7 +33,6 @@ const kindIcon = (kind: MaskKind) => KINDS.find((item) => item.kind === kind)?.i
 
 const MODE_LABEL: Record<MaskLayer["blendMode"], string> = { ADD: "Add", SUBTRACT: "Subtract", INTERSECT: "Intersect" };
 
-const percent = (value: number) => `${Math.round(value * 100)}`;
 
 function KindMenu({ label, icon, onPick, align = "start", disabled = false, brushLimit = false }: {
   label: string; icon: React.ReactNode; onPick: (kind: MaskKind) => void;
@@ -90,8 +93,32 @@ function RangeBar({ label, background, target, range, onPick }: { label: string;
 const HUE_STRIP = `linear-gradient(90deg, ${Array.from({ length: 13 }, (_, i) => `${oklchCss(0.7, 0.14, i * 30)} ${(i / 12) * 100}%`).join(", ")})`;
 const LEGACY_HUE_STRIP = `linear-gradient(90deg, ${Array.from({ length: 13 }, (_, i) => `hsl(${i * 30} 88% 55%)`).join(", ")})`;
 
+/** The picker illustrates each tool. Once placed, the actual coverage replaces the drawing. */
+function MaskDrawing({ kind }: { kind: MaskKind }) {
+  return <span className="sg-mask-drawing" data-kind={kind} aria-hidden>
+    {kind === "brush" && (
+      <svg viewBox="0 0 120 60" width="120" height="60">
+        <path d="M22 35 Q78 -3 50 25 T72 34 T97 31" stroke="currentColor" strokeLinecap="round" fill="none" strokeWidth="14" />
+      </svg>
+    )}
+    {kind === "colorRange" && <span style={{ background: HUE_STRIP }} />}
+  </span>;
+}
+
+function BrushSample({ size, feather, erase }: { size: number; feather: number; erase: boolean }) {
+  // The canonical brush radius is proportional to the short edge times size.
+  // The maximum size (3) fits the well, at full pressure.
+  return <span className="sg-brush-sample" aria-hidden data-erase={erase}>
+    <span style={{
+      width: (size / 3 * 92) + "%",
+      background: "radial-gradient(closest-side, currentColor " + (1 - feather) * 100 + "%, transparent 100%)",
+    }} />
+  </span>;
+}
+
 function ComponentEditor({ mask }: { mask: MaskLayer }) {
   const { updateComponent } = useMasks();
+  const personality = React.useContext(FeedbackContext);
   const { brushSize, setBrushSize, brushFeather, setBrushFeather, brushErasing, setBrushErasing, imageInfo } = useEditorState();
   const shell = useShell();
   const set = <T extends MaskLayer>(patch: Partial<T["params"]>, label: string) =>
@@ -112,15 +139,17 @@ function ComponentEditor({ mask }: { mask: MaskLayer }) {
     case "brush":
       return (
         <>
+          {mask.params.selection && <DepthRange value={mask.params.selection} onChange={selection=>set({selection},"Adjust selection")}/>}
           <Segmented
             className="mb-2"
             value={brushErasing ? "erase" : "paint"}
             onChange={(mode) => setBrushErasing(mode === "erase")}
             options={[{ id: "paint", label: "Paint", hint: "Paint the adjustment in" }, { id: "erase", label: "Erase", hint: "Hold Alt or Option while painting to erase" }]}
           />
-          <DevSlider label="Size" value={brushSize} defaultValue={0.3} min={0.05} max={3} step={0.01} onChange={setBrushSize} format={(value) => `${Math.round(value * 100)}`}
+          {personality && <BrushSample size={brushSize} feather={brushFeather} erase={brushErasing} />}
+          <DevSlider label="Size" value={brushSize} defaultValue={0.3} min={0.05} max={3} step={0.01} onChange={setBrushSize} display={{ scale: 100 }}
             hint="Brush size for new strokes. Press [ and ] to change it while painting." />
-          <DevSlider label="Feather" value={brushFeather} defaultValue={0.5} min={0} max={1} onChange={setBrushFeather} format={percent}
+          <DevSlider label="Feather" value={brushFeather} defaultValue={0.5} min={0} max={1} onChange={setBrushFeather} display={{ scale: 100 }}
             hint="Edge softness for new strokes. Shift+[ and Shift+] change it." />
           <p className="mt-2 text-[11px] leading-relaxed text-[var(--ui-text-2)]">Paint on the photo. Size and feather apply to new strokes. Hold Alt or Option to erase.</p>
         </>
@@ -133,11 +162,11 @@ function ComponentEditor({ mask }: { mask: MaskLayer }) {
       }, label);
       return (
         <>
-          <DevSlider label="Feather" value={g.feather} defaultValue={0.5} min={0} max={1} format={percent} onChange={(feather) => change({ feather }, "Mask Feather")}
+          <DevSlider label="Feather" value={g.feather} defaultValue={0.5} min={0} max={1} display={{ scale: 100 }} onChange={(feather) => change({ feather }, "Mask Feather")}
             hint="How gradually the effect fades toward the edge." />
-          <DevSlider label="Width" value={g.rx} defaultValue={0.3} min={0.02} max={1.5} format={percent} onChange={(radiusX) => change({ radiusX }, "Mask Size")} />
-          <DevSlider label="Height" value={g.ry} defaultValue={0.3} min={0.02} max={1.5} format={percent} onChange={(radiusY) => change({ radiusY }, "Mask Size")} />
-          <DevSlider label="Rotation" value={p.angle ?? 0} defaultValue={0} min={-180} max={180} step={0.5} format={(value) => `${Math.round(value)}°`} onChange={(angle) => change({ angle }, "Mask Rotation")} />
+          <DevSlider label="Width" value={g.rx} defaultValue={0.3} min={0.02} max={1.5} display={{ scale: 100 }} onChange={(radiusX) => change({ radiusX }, "Mask Size")} />
+          <DevSlider label="Height" value={g.ry} defaultValue={0.3} min={0.02} max={1.5} display={{ scale: 100 }} onChange={(radiusY) => change({ radiusY }, "Mask Size")} />
+          <DevSlider label="Rotation" value={p.angle ?? 0} defaultValue={0} min={-180} max={180} step={0.5} display={ANGLE} onChange={(angle) => change({ angle }, "Mask Rotation")} />
           <Switch label="Invert" checked={p.invert} onChange={(invert) => set({ invert }, "Invert Mask")} hint="Affect everything outside the shape instead." />
           <p className="mt-1 text-[11px] leading-relaxed text-[var(--ui-text-3)]">Drag the center to move, the edge dots to resize.</p>
         </>
@@ -155,11 +184,11 @@ function ComponentEditor({ mask }: { mask: MaskLayer }) {
       return (
         <>
           <RangeBar label="Brightness target" background="linear-gradient(90deg, #000, #fff)" target={p.target} range={p.range} onPick={(target) => set({ target }, "Luminance Target")} />
-          <DevSlider label="Brightness" value={p.target} defaultValue={0.75} min={0} max={1} format={percent} onChange={(target) => set({ target }, "Luminance Target")}
+          <DevSlider label="Brightness" value={p.target} defaultValue={0.75} min={0} max={1} display={{ scale: 100 }} onChange={(target) => set({ target }, "Luminance Target")}
             hint="Which tones to select: 0 is black, 100 is white." />
-          <DevSlider label="Range" value={p.range} defaultValue={0.2} min={0.01} max={0.6} format={percent} onChange={(range) => set({ range }, "Luminance Range")}
+          <DevSlider label="Range" value={p.range} defaultValue={0.2} min={0.01} max={0.6} display={{ scale: 100 }} onChange={(range) => set({ range }, "Luminance Range")}
             hint="How many neighbouring tones are included." />
-          <DevSlider label="Smoothness" value={p.feather} defaultValue={0.12} min={0} max={0.5} format={percent} onChange={(feather) => set({ feather }, "Luminance Smoothness")} />
+          <DevSlider label="Smoothness" value={p.feather} defaultValue={0.12} min={0} max={0.5} display={{ scale: 100 }} onChange={(feather) => set({ feather }, "Luminance Smoothness")} />
           {picker("luminosity")}
         </>
       );
@@ -170,7 +199,7 @@ function ComponentEditor({ mask }: { mask: MaskLayer }) {
       return (
         <>
           <RangeBar label="Hue target" background={p.colorSpace ? HUE_STRIP : LEGACY_HUE_STRIP} target={hue} range={p.hueWidth} onPick={(targetHue) => set({ targetHue }, "Color Target")} />
-          <DevSlider label="Range" value={p.hueWidth} defaultValue={0.08} min={0.01} max={0.3} format={(value) => `${Math.round(value * 360)}°`} onChange={(hueWidth) => set({ hueWidth }, "Color Range")}
+          <DevSlider label="Range" value={p.hueWidth} defaultValue={0.08} min={0.01} max={0.3} display={{ ...ANGLE, scale: 360 }} onChange={(hueWidth) => set({ hueWidth }, "Color Range")}
             hint="How many neighbouring hues are included." />
           {picker("colorRange")}
         </>
@@ -182,17 +211,20 @@ function ComponentEditor({ mask }: { mask: MaskLayer }) {
 /** Lightroom-style masks: create, combine, place on the photo, then adjust below. */
 export function MasksPanel() {
   const masks = useMasks();
+  const personality = React.useContext(FeedbackContext);
+  const { settings } = useEditorState();
   const shell = useShell();
   const [renaming, setRenaming] = useState<string | null>(null);
 
   if (masks.plates.length === 0) {
     return (
-      <div className="ui-scroll h-full overflow-y-auto px-4 py-6">
+      <div className="sg-mask-picker ui-scroll h-full overflow-y-auto px-4 py-6">
         <div className="mb-5 text-center">
-          <div className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-[12px] bg-white/[0.05] text-[var(--ui-text-2)]"><IconBrush size={20} stroke={1.5} /></div>
-          <div className="text-[13.5px] font-semibold">Adjust part of your photo</div>
+          {personality ? <h2 className="sg-task-title">Masks</h2> : <div className="mx-auto mb-3 grid h-11 w-11 place-items-center rounded-[12px] bg-white/[0.05] text-[var(--ui-text-2)]"><IconBrush size={20} stroke={1.5} /></div>}
+          {!personality && <div className="text-[13.5px] font-semibold">Adjust part of your photo</div>}
           <p className="mx-auto mt-1 max-w-[240px] text-[12px] leading-relaxed text-[var(--ui-text-3)]">Make a mask, then use the usual sliders. Only the masked area changes.</p>
         </div>
+        <SelectionTools />
         <div className="grid grid-cols-2 gap-2">
           {KINDS.map((item) => (
             <button
@@ -201,7 +233,7 @@ export function MasksPanel() {
               onClick={() => masks.createMask(item.kind)}
               className="ui-focus flex flex-col items-start gap-2 rounded-[12px] bg-white/[0.035] p-3 text-left ring-1 ring-inset ring-[var(--ui-line)] transition-colors hover:bg-white/[0.07] last:col-span-2"
             >
-              <span className="text-[var(--ui-text-2)]">{item.icon}</span>
+              {personality ? <MaskDrawing kind={item.kind} /> : <span className="text-[var(--ui-text-2)]">{item.icon}</span>}
               <span>
                 <span className="block text-[12.5px] font-medium">{MASK_KIND_LABEL[item.kind]}</span>
                 <span className="block text-[11px] text-[var(--ui-text-3)]">{item.detail}</span>
@@ -227,21 +259,23 @@ export function MasksPanel() {
   const amountDisabled = plate ? !plateHasAdjustments && plate.opacity === 1 : true;
 
   return (
-    <div className="ui-scroll h-full overflow-y-auto">
+    <div className="sg-masks ui-scroll h-full overflow-y-auto">
       <div className="sticky top-0 z-20 border-b border-[var(--ui-line)] bg-[var(--ui-panel)] px-4 py-2">
         <div className="flex items-center justify-between">
-          <span className="text-[12.5px] font-semibold">Masks</span>
+          {personality ? <h2 className="sg-task-title">Masks</h2> : <span className="text-[12.5px] font-semibold">Masks</span>}
           <KindMenu label="New mask" icon={<IconPlus size={14} />} onPick={masks.createMask} align="end" />
         </div>
         {plate && <Switch label="Show overlay" checked={shell.showMaskOverlay} onChange={shell.setShowMaskOverlay} hint="Tint the masked area red" shortcut="O" />}
+        <SelectionTools />
       </div>
       <div className="border-b border-[var(--ui-line)] px-3 py-3">
-        <ul className="space-y-1">
+        <TaskThumbnails>
+        <ul className="sg-mask-list space-y-1">
           {masks.plates.map((item) => {
             const active = item.id === plate?.id;
             const hidden = item.enabled === false;
             return (
-              <li key={item.id} className={`rounded-[10px] transition-colors ${active ? "bg-white/[0.07] ring-1 ring-inset ring-white/10" : "hover:bg-white/[0.04]"}`}>
+              <li key={item.id} data-selected={active || undefined} className={`rounded-[10px] transition-colors ${active ? "bg-white/[0.07] ring-1 ring-inset ring-white/10" : "hover:bg-white/[0.04]"}`}>
                 <div className="group/plate flex items-center gap-1 py-1 pl-2.5 pr-1">
                   {renaming === item.id ? (
                     <input
@@ -257,12 +291,16 @@ export function MasksPanel() {
                   ) : (
                     <button
                       type="button"
+                      aria-pressed={personality ? active : undefined}
                       onClick={() => masks.selectPlate(item.id)}
                       onDoubleClick={() => setRenaming(item.id)}
                       title="Double-click to rename"
-                      className={`ui-focus h-7 min-w-0 flex-1 truncate text-left text-[12.5px] ${active ? "font-medium text-[var(--ui-text)]" : "text-[var(--ui-text-2)]"} ${hidden ? "opacity-50" : ""}`}
+                      className={`sg-mask-name ui-focus h-7 min-w-0 flex-1 truncate text-left text-[12.5px] ${active ? "font-medium text-[var(--ui-text)]" : "text-[var(--ui-text-2)]"} ${hidden ? "opacity-50" : ""}`}
                     >
-                      {item.name}
+                      {personality ? <>
+                        <TaskThumbnail settings={settings} plateId={item.id} fallback={kindIcon(masks.componentsOf(item)[0]?.type)} />
+                        <span className="truncate">{item.name}</span>
+                      </> : item.name}
                     </button>
                   )}
                   <IconButton label={hidden ? "Show mask effect" : "Hide mask effect"} size="sm" onClick={() => masks.updatePlate(item.id, { enabled: hidden }, hidden ? "Show Mask" : "Hide Mask")}>
@@ -280,16 +318,19 @@ export function MasksPanel() {
                         <div key={part.id} className={`group/part flex items-center gap-2 rounded-[8px] px-2 py-1 ${selected ? "bg-[var(--ui-accent-soft)]" : "hover:bg-white/[0.04]"}`}>
                           <button type="button" aria-pressed={selected} onClick={() => masks.selectComponent(item.id, part.id)} className="ui-focus flex min-w-0 flex-1 items-center gap-2 py-0.5 text-left">
                             <span className={selected ? "text-[var(--ui-accent-strong)]" : "text-[var(--ui-text-3)]"}>{kindIcon(part.type)}</span>
-                            <span className="truncate text-[12px] text-[var(--ui-text)]">{MASK_KIND_LABEL[part.type]}</span>
+                            <span className="truncate text-[12px] text-[var(--ui-text)]">{part.type === "brush" && part.params.selection ? (part.params.selection.kind==="depth"?"Depth mask":"Object mask") : MASK_KIND_LABEL[part.type]}</span>
                           </button>
-                          {index > 0 && <span className="rounded-full bg-white/[0.06] px-1.5 py-0.5 text-[10px] text-[var(--ui-text-2)]">{MODE_LABEL[part.blendMode]}</span>}
+                          {index > 0 && <select aria-label={"Combine part "+(index+1)} className="rounded-lg bg-[var(--ui-control)] p-1 text-[11px]" value={part.blendMode}
+                            onChange={event => {const mode=event.currentTarget.value as MaskLayer["blendMode"];masks.updateComponent(part.id,current=>({...current,blendMode:mode}),"Combine mask parts");}}>
+                            {Object.entries(MODE_LABEL).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+                          </select>}
                           <IconButton label="Remove this part" size="sm" onClick={() => masks.removeComponent(item.id, part.id)}>
                             <IconTrash size={13} />
                           </IconButton>
                         </div>
                       );
                     })}
-                    <div className="mt-1 flex gap-0.5 px-0.5">
+                    <div className="sg-mask-operations mt-1 flex gap-0.5 px-0.5">
                       <KindMenu label="Add" icon={<IconPlus size={13} />} disabled={partLimit} brushLimit={brushLimit} onPick={(kind) => masks.addComponent(item.id, kind, "ADD")} />
                       <KindMenu label="Subtract" icon={<span className="text-[13px] leading-none">−</span>} disabled={partLimit} brushLimit={brushLimit} onPick={(kind) => masks.addComponent(item.id, kind, "SUBTRACT")} />
                       <KindMenu label="Intersect" icon={<span className="text-[12px] leading-none">∩</span>} align="end" disabled={partLimit} brushLimit={brushLimit} onPick={(kind) => masks.addComponent(item.id, kind, "INTERSECT")} />
@@ -301,14 +342,15 @@ export function MasksPanel() {
             );
           })}
         </ul>
+        </TaskThumbnails>
       </div>
 
       {plate && (
         <>
           {component && (
-            <div className="border-b border-[var(--ui-line)] px-4 py-3">
+            <div className="sg-mask-editor border-b border-[var(--ui-line)] px-4 py-3" data-kind={component.type}>
               <div className="mb-1 flex items-center justify-between">
-                <span className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-[var(--ui-text-3)]">{MASK_KIND_LABEL[component.type]}</span>
+                <span className="sg-task-label text-[10.5px] font-medium uppercase tracking-[0.08em] text-[var(--ui-text-3)]">{MASK_KIND_LABEL[component.type]}</span>
               </div>
               <ComponentEditor mask={component} />
             </div>
@@ -320,14 +362,14 @@ export function MasksPanel() {
               defaultValue={1}
               min={0}
               max={1}
-              format={percent}
+              display={{ scale: 100 }}
               disabled={amountDisabled}
               disabledHint="Adjust a slider below first"
               onChange={(opacity) => masks.updatePlate(plate.id, { opacity }, "Mask Amount")}
               hint="How strongly this mask's adjustments apply."
             />
           </div>
-          <div className="px-4 pb-1 pt-3 text-[10.5px] font-medium uppercase tracking-[0.08em] text-[var(--ui-text-3)]">Adjustments in {plate.name}</div>
+          <div className="sg-task-label px-4 pb-1 pt-3 text-[10.5px] font-medium uppercase tracking-[0.08em] text-[var(--ui-text-3)]">Adjustments in {plate.name}</div>
           <DevelopSections />
         </>
       )}

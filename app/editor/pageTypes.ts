@@ -28,12 +28,14 @@ export const DEFAULT_SETTINGS: EditorSettings = {
   grain: 0.0,
   vignette: 0.0,
   sharpness: 0.0,
+  noiseReduction: 0,
   dehaze: 0.0,
   aberration: 0.0,
 
   // Pro
   structure: 0,
   filmBorder: false,
+  filmBorderStrength: 1,
   filmToeStrength: 0,
   filmToeLength: 0.1,
   filmShoulderStrength: 0,
@@ -43,6 +45,7 @@ export const DEFAULT_SETTINGS: EditorSettings = {
   lumaDesat: 0,
 
   // Tone Curve
+  lightCurve: false,
   curvePoints: {
     master: [
       { x: 0, y: 0 },

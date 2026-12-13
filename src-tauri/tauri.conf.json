@@ -50,6 +50,7 @@
     "fileAssociations": [
       {
         "ext": [
+          "silvergrain",
           "etch"
         ],
         "name": "Silvergrain Project",
@@ -67,6 +68,7 @@
       },
       {
         "ext": [
+          "slvr",
           "etchlook"
         ],
         "name": "Silvergrain Look",

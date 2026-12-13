@@ -26,6 +26,7 @@ export const createRuntimeAssetStore = (): RuntimeAssetStore => ({
   fontFiles: new Map(),
   comparisonFiles: new Map(),
   exposureFiles: new Map(),
+  photoFiles: new Map(),
 });
 
 export interface DocumentAdapterInput {
@@ -39,6 +40,7 @@ export interface DocumentAdapterInput {
   watermark: WatermarkSettings;
   metadata: AssetMetadataSettings;
   exportFormat: ExportFormat;
+  exportProfile?: "srgb" | "p3" | "pq";
   exportQuality: number;
   exportScale: number;
   exportRecipeId: ExportRecipeId | null;
@@ -65,7 +67,7 @@ const positionForWatermark = (watermark: WatermarkSettings): { x: number; y: num
 
 // Blobs are immutable. Slider edits can reuse the fingerprint of the same original.
 const sourceHashes = new WeakMap<Blob, Promise<string>>();
-function sourceHash(source: Blob) {
+export function sourceHash(source: Blob) {
   let value = sourceHashes.get(source);
   if (!value) {
     value = sha256Hex(source).catch((error) => { sourceHashes.delete(source); throw error; });
@@ -170,6 +172,7 @@ export async function createIntaglioDocument(input: DocumentAdapterInput): Promi
       id: input.exportRecipeId ?? "custom",
       name: input.exportRecipeId ?? "Custom Delivery",
       format: input.exportFormat,
+      colorProfile: input.exportFormat === "image/png" ? input.exportProfile ?? "srgb" : "srgb",
       width: null,
       height: null,
       scale: input.exportScale,

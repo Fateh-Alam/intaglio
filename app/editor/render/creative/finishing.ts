@@ -116,21 +116,32 @@ export const finishing = {
     return base+(1.0-base)*glow*0.65*halo*lift;
   `,
   "character-bloom": `
-    vec3 glow=blurDisk(width*1.7,detail*0.7);
-    return max(base,base*mix(vec3(1),uLight,0.38)+uLight*gray(glow)*1.38);
+    vec3 glow=blurDisk(width*1.7,mix(0.92,0.12,detail));
+    return base+(1.0-base)*uLight*(1.0-exp(-1.75*gray(glow)));
   `,
   "character-chroma": `
     vec2 d=rot(vec2(width,0),a);
     return max(base*0.74,vec3(gray(displaced(d)),lum*0.73,gray(displaced(-d))));
   `,
   "film-grain": `
-    vec2 fr=floor(p/width)+floor(phase*81.0);
-    float weight=0.08+0.15*sin(lum*PI);
-    float n=(hash(fr)+hash(fr+29.0)-1.0)*weight;
-    return base+mix(vec3(n),(vec3(hash(fr),hash(fr+93.0),hash(fr+180.0))-0.5)*weight,detail);
+    // Grain size represents area. Integrate the pixel footprint into the
+    // pitch, so coarser settings grow continuously from fine emulsion.
+    float scale=unit/720.0;
+    float pitch=sqrt(0.32+0.34*uSizePx*scale*scale);
+    vec2 q=rot(p/pitch,0.37)+vec2(19.3,31.7)*phase;
+    // Two interleaved scales break up the lattice. Keep a common density
+    // component even when the colour grain control is all the way up.
+    float fine=noise(rot(q,0.84)*1.79+29.0);
+    float mono=noise(q)+fine-1.0;
+    vec3 dyes=vec3(noise(q+67.0),noise(q+139.0),noise(q+211.0));
+    vec3 variation=vec3(mono)*(1.0-0.38*detail)+(dyes-vec3(gray(dyes)))*detail;
+    float density=sqrt(max(0.0,4.0*lum*(1.0-lum)));
+    vec3 delta=variation*(0.19*density);
+    vec3 room=mix(base,vec3(1.0)-base,step(vec3(0.0),delta));
+    return base+delta*room/(room+abs(delta)+vec3(0.0001));
   `,
   "film-dust": `
-    vec2 q=p/(width*8.0),id=floor(q),f=fract(q);
+    vec2 q=stableCell(p/(width*8.0)),id=floor(q),f=fract(q);
     float seed=hash(id+floor(phase*16.0));
     vec2 spot=0.1+hash2(id+floor(phase*16.0))*0.8;
     float speck=circle((f-spot)*vec2(1.0,1.3),0.012+seed*0.07)*step(1.0-detail*0.83,seed);
@@ -140,25 +151,36 @@ export const finishing = {
     return mix(base,vec3(step(0.46,hash(id+3.0))),sat(speck*0.84+stroke*0.49));
   `,
   "digital-noise": `
-    vec2 f=floor(p/width)+phase*128.0;
+    vec2 f=floor(stableCell(p/width))+phase*128.0;
     vec3 n=vec3(hash(f),hash(f+31.0),hash(f+70.0)) - 0.5;
     return base+mix(vec3(n.r),n,detail)*0.46;
   `,
   pixelate: `return pixelSrc(grid(width));`,
-  sharpen: `return base+(base-blurDisk(width*1.3,-1.0))*(1.1+detail*3.8);`,
+  sharpen: `
+    // A soft noise floor and a bounded luma residual prevent colour halos.
+    float residual=lum-gray(blurDisk(width*1.3,-1.0));
+    float signal=smoothstep(0.001,0.012,abs(residual));
+    float gain=detail*3.4*signal/(1.0+abs(residual)*14.0);
+    return relight(lum+residual*gain*4.0*lum*(1.0-lum),1.0);
+  `,
   "reduce-noise": `
-    vec3 acc=base*2.2;
-    float normalizer=2.2;
-    for(int i=0;i<8;i++){
-      vec3 value=displaced(rot(vec2(width,0),float(i)*TAU/8.0));
-      float weight=exp(-abs(lum-gray(value))*(1.0+detail*27.0));
+    // Two-scale bilateral smoothing protects chromatic boundaries even
+    // where both sides have identical luminance.
+    vec3 acc=base*2.0;
+    float normalizer=2.0;
+    float sigma=mix(0.36,0.035,detail);
+    for(int i=0;i<16;i++){
+      float r=0.24+float(i)/21.0;
+      vec3 value=displaced(rot(vec2(width*r,0),float(i)*2.399963));
+      vec3 delta=base-value;
+      float weight=exp(-1.5*r*r-dot(delta,delta)/(3.0*sigma*sigma));
       acc+=value*weight;
       normalizer+=weight;
     }
     return acc/normalizer;
   `,
   diffuse: `
-    vec2 coord=floor(p/max(1.0,width*detail))+phase*54.0;
+    vec2 coord=floor(stableCell(p/max(1.0,width*detail)))+phase*54.0;
     return displaced((hash2(coord)-0.5)*width*2.5);
   `,
   threshold: `

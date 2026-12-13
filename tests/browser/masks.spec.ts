@@ -141,3 +141,91 @@ test("range pickers use the photo's colors and keyboard controls reach the overl
   await expect.poll(async () => Number(await lightness.getAttribute("aria-valuenow"))).toBeLessThan(65);
   expect(Number(await lightness.getAttribute("aria-valuenow"))).toBeGreaterThan(45);
 });
+
+test("object selection accepts depth intersections and a light-only curve", async ({ page },info) => {
+  const errors:string[]=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  await page.setViewportSize({width:1410,height:950});
+  await openFixture(page,["#435164","#ad8536"]);
+  await page.getByRole("button",{name:"Object mask",exact:true}).click();
+  const dialog=page.getByRole("dialog",{name:"Object mask"});
+  await expect(dialog).toBeVisible();
+  const c=dialog.locator("canvas");
+  await expect(c).toHaveAttribute("width","360");
+  await c.click({position:{x:50,y:45}});
+  await dialog.getByRole("button",{name:"Apply mask"}).click();
+  const display=page.getByTestId("mask-brush-surface");
+  await expect(display).toBeVisible();
+  const rect=(await display.boundingBox())!;
+  const sample=(x:number,y:number)=>readPreview(page,rect.x+x*rect.width,rect.y+y*rect.height);
+  await expect.poll(async()=> (await sample(.25,.25))[0]).toBeGreaterThan(120);
+  const depth=await page.evaluate(()=>{
+    const canvas=document.createElement("canvas");canvas.width=360;canvas.height=240;
+    const ctx=canvas.getContext("2d")!;
+    ctx.fillStyle="#fff";ctx.fillRect(0,0,360,120);ctx.fillStyle="#000";ctx.fillRect(0,120,360,120);
+    return canvas.toDataURL().split(",")[1];
+  });
+  await page.getByRole("button",{name:"Depth mask",exact:true}).click();
+  const panel=page.getByRole("dialog",{name:"Depth mask"});
+  await panel.getByLabel("Depth map").setInputFiles({name:"depth.png",mimeType:"image/png",buffer:Buffer.from(depth,"base64")});
+  await panel.getByLabel("Combine selection").selectOption("INTERSECT");
+  await expect(panel.getByRole("button",{name:"Apply mask"})).toBeEnabled();
+  await page.screenshot({path:info.outputPath("depth.png")});
+  await panel.getByRole("button",{name:"Apply mask"}).click();
+  await expect(page.getByLabel("Combine part 2")).toHaveValue("INTERSECT");
+  await expect.poll(async()=> (await sample(.25,.75))[0]).toBeLessThan(90);
+  await expect.poll(async()=> (await sample(.25,.25))[0]).toBeGreaterThan(120);
+  await page.getByRole("switch",{name:"Show overlay"}).click();
+  await page.getByRole("slider",{name:"Exposure",exact:true}).press("End");
+  await expect.poll(async()=> (await sample(.25,.25))[0]).toBeGreaterThan(120);
+  expect((await sample(.25,.75))[0]).toBeLessThan(90);
+  const curve=page.getByRole("button",{name:/^Tone Curve/}).first();
+  if(await curve.getAttribute("aria-expanded")==="false") await curve.click();
+  await page.getByRole("switch",{name:"Light only"}).click();
+  await expect(page.getByRole("switch",{name:"Light only"})).toHaveAttribute("aria-checked","true");
+  await page.screenshot({path:info.outputPath("light.png")});
+  expect(errors).toEqual([]);
+});
+
+test("full-resolution scopes count every pixel and expose RGB parade",async ({page},info)=>{
+  await openFixture(page,["#ff0000","#000000"]);
+  await page.getByRole("radio",{name:"Grade",exact:true}).click();
+  await page.getByRole("radio",{name:"Scopes",exact:true}).click();
+  await page.getByLabel("Scope type").selectOption("parade");
+  await page.getByRole("button",{name:"Check every pixel"}).click();
+  await expect(page.locator("[data-scope-engine]")).toContainText("Full image");
+  await expect(page.locator("[data-scope-engine]")).toContainText(/86.400 pixels/);
+  console.log("Full image analysis",await page.locator("[data-scope-engine]").textContent());
+  const region=page.getByRole("region",{name:"Color scopes"});
+  const counters = await region.locator("div > span:last-child").allTextContents();
+  const values = counters.map(x => Number(x.replace(/\D/g,"")));
+  await page.screenshot({path:info.outputPath("rgb-parade.png")});
+  // Quantization and dithering change endpoint counts. Verify against the
+  // downloaded grade independently of either scope implementation.
+  await page.getByRole("button",{name:"Export",exact:true}).click();
+  await page.getByRole("button",{name:"PNG",exact:true}).click();
+  const saved=page.waitForEvent("download");
+  await page.getByRole("button",{name:"Export Single"}).click();
+  const file=await readFile((await (await saved).path())!);
+  const actual=await page.evaluate(async bytes=>{
+    const bitmap=await createImageBitmap(new Blob([new Uint8Array(bytes)],{type:"image/png"}));
+    const canvas=document.createElement("canvas");
+    canvas.width=bitmap.width;canvas.height=bitmap.height;
+    const ctx=canvas.getContext("2d")!;
+    ctx.drawImage(bitmap,0,0);
+    bitmap.close();
+    const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;
+    let clipped=0,black=0,white=0;
+    for(let i=0;i<data.length;i+=4){
+      if(data[i+3]===0)continue;
+      const hi=Math.max(data[i],data[i+1],data[i+2]);
+      if(hi===255)clipped++;
+      if(hi===0)black++;
+      if(Math.min(data[i],data[i+1],data[i+2])===255)white++;
+    }
+    return [clipped,black,white];
+  },Array.from(file));
+  expect(actual[0]).toBeGreaterThan(30000);
+  expect(actual[1]).toBeGreaterThan(40000);
+  expect(values).toEqual(actual);
+});

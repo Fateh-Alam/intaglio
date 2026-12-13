@@ -99,7 +99,7 @@ export function IconButton({ label, shortcut, active, tooltipSide = "bottom", si
         type="button"
         aria-label={label}
         aria-pressed={active}
-        className={`ui-focus grid ${dimension} place-items-center rounded-[8px] transition-colors disabled:pointer-events-none disabled:opacity-30 ${active ? "bg-white/[0.1] text-[var(--ui-text)]" : "text-[var(--ui-text-2)] hover:bg-white/[0.06] hover:text-[var(--ui-text)]"} ${className}`}
+        className={`sg-key ui-focus grid ${dimension} place-items-center rounded-[8px] transition-colors disabled:pointer-events-none disabled:opacity-30 ${active ? "bg-white/[0.1] text-[var(--ui-text)]" : "text-[var(--ui-text-2)] hover:bg-white/[0.06] hover:text-[var(--ui-text)]"} ${className}`}
         {...rest}
       >
         {children}
@@ -116,6 +116,7 @@ export function Switch({
   shortcut,
   disabled,
   disabledHint,
+  reserveHint,
 }: {
   checked: boolean;
   onChange: (value: boolean) => void;
@@ -124,6 +125,7 @@ export function Switch({
   shortcut?: string;
   disabled?: boolean;
   disabledHint?: string;
+  reserveHint?: boolean;
 }) {
   const id = useId();
   const effectiveHint = disabled && disabledHint ? disabledHint : hint;
@@ -137,12 +139,13 @@ export function Switch({
   );
   return (
     <div>
-      <div className={`flex h-8 items-center justify-between ${disabled ? "opacity-45" : ""}`}>
+      <div className={`sg-switch flex h-8 items-center justify-between ${disabled ? "opacity-45" : ""}`}>
         {effectiveHint ? <Tooltip content={effectiveHint} shortcut={shortcut} side="left">{text}</Tooltip> : text}
         <button
           id={id}
           type="button"
           role="switch"
+          data-rocker=""
           disabled={disabled}
           aria-checked={checked}
           aria-disabled={disabled ? "true" : undefined}
@@ -157,8 +160,8 @@ export function Switch({
           />
         </button>
       </div>
-      {disabled && disabledHint && (
-        <p className="-mt-1 pb-1 text-[10.5px] leading-tight text-[var(--ui-text-3)]">{disabledHint}</p>
+      {(disabled || reserveHint) && disabledHint && (
+        <p className={`${disabled ? "" : "invisible"} -mt-1 pb-1 text-[10.5px] leading-tight text-[var(--ui-text-3)]`}>{disabledHint}</p>
       )}
     </div>
   );
@@ -178,6 +181,7 @@ export function Button({ variant = "secondary", icon, className = "", children, 
   return (
     <button
       type="button"
+      data-key={variant}
       className={`ui-focus inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] px-3 text-[12px] font-medium transition-colors disabled:pointer-events-none disabled:opacity-40 ${styles} ${className}`}
       {...rest}
     >

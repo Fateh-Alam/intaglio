@@ -27,13 +27,7 @@ export function CommandBar({ isOpen, commands, onClose }: CommandBarProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (!isOpen) return;
-
-    const timer = window.setTimeout(() => {
-      setQuery("");
-      inputRef.current?.focus();
-    }, 50);
-    return () => window.clearTimeout(timer);
+    if (isOpen) inputRef.current?.focus();
   }, [isOpen]);
 
   const filteredCommands = useMemo(() => {
@@ -55,7 +49,7 @@ export function CommandBar({ isOpen, commands, onClose }: CommandBarProps) {
   }, [commands, query]);
 
   return (
-    <AnimatePresence>
+    <AnimatePresence onExitComplete={() => setQuery("")}>
       {isOpen && (
         <motion.div
           initial={{ opacity: 0 }}

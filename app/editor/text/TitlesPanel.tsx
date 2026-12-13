@@ -1,4 +1,5 @@
 "use client";
+import { PERCENT } from "../../ui/sliderValues";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -6,11 +7,12 @@ import {
 } from "@tabler/icons-react";
 import { useEditorState } from "../hooks/useEditorState";
 import { useShell } from "../shell/useShell";
+import { FeedbackContext } from "../../ui/Interface";
 import { Segmented, Switch } from "../../ui/Controls";
 import { DevSlider } from "../../ui/DevSlider";
 import { SubHeading } from "../../ui/Section";
 import { WATERMARK_POSITIONS } from "../pageTypes";
-import { ensureOverlayFonts } from "../render/overlayCompositor";
+import { ensureOverlayFonts, type OverlayRenderInput } from "../render/overlayCompositor";
 import { CAPTION_MAX_CHARS, CAPTION_MAX_LINES, captionReport, drawLayer, drawTitles, layoutLayer, type Measure } from "./titleEngine";
 import {
   findLook, frameTone, looksFor, resolveStyle, resolveTitles, TITLE_CARDS, type FontKey, type FrameTone, type LayerOverrides, type MatteRatio, type TextCase,
@@ -153,8 +155,43 @@ function ColorField({ label, value, onChange }: { label: string; value: string; 
   );
 }
 
+/** Lay out at the current crop aspect first, then zoom into the exact type. */
+function TypeSpecimen({ layer, aspect, text }: {
+  layer: TitleLayer; aspect: number; text: OverlayRenderInput["text"];
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    if (!canvas) return;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+    let cancelled = false;
+    void ensureOverlayFonts({ text, watermark: NO_WATERMARK }).then(() => {
+      if (cancelled) return;
+      const measure: Measure = (value, font) => { context.font = font; return context.measureText(value).width; };
+      const width = 1024;
+      const layout = layoutLayer(layer, width, width / aspect, measure);
+      const { box, px, style } = layout;
+      const fit = Math.min((canvas.width - 48) / (box.width + px), (canvas.height - 28) / (box.height + px * .65));
+      const rgb = /^#[a-f0-9]{6}$/i.test(style.color) ? parseInt(style.color.slice(1), 16) : 0xffffff;
+      const lightInk = ((rgb >> 16) * .2126 + ((rgb >> 8) & 255) * .7152 + (rgb & 255) * .0722) > 142;
+      context.fillStyle = lightInk || style.plate > .5 ? "#191b26" : "#fffaf1";
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.save();
+      context.translate(canvas.width / 2, canvas.height / 2);
+      context.scale(fit, fit);
+      context.translate(-box.x - box.width / 2, -box.y - box.height / 2);
+      drawLayer(context, layer, layout);
+      context.restore();
+    });
+    return () => { cancelled = true; };
+  }, [layer, aspect, text]);
+  return <canvas ref={ref} width={720} height={192} className="sg-type-specimen" aria-hidden />;
+}
+
 export function TitlesPanel() {
-  const { textOverlay, setTextOverlay, handleFontUpload, watermark, setWatermark, imageInfo, imageSrc, histogram } = useEditorState();
+  const { textOverlay, setTextOverlay, handleFontUpload, watermark, setWatermark, imageInfo, imageSrc, histogram, settings } = useEditorState();
+  const personality = React.useContext(FeedbackContext);
   const shell = useShell();
   const titles = useMemo(() => resolveTitles(textOverlay), [textOverlay]);
   const aspect = imageInfo && imageInfo.height > 0 ? imageInfo.width / imageInfo.height : 0.8;
@@ -228,12 +265,13 @@ export function TitlesPanel() {
   const singleWeight = style?.font === "condensed" || style?.font === "serif";
 
   return (
-    <div className="ui-scroll h-full overflow-y-auto">
+    <div className="sg-titles ui-scroll h-full overflow-y-auto">
+      {personality && <h2 className="sg-task-title">Text</h2>}
       {/* ── Title cards ──────────────────────────────────── */}
       <div className="border-b border-[var(--ui-line)] px-2.5 pb-2.5 pt-3">
-        <p className="mb-1 px-1.5 text-[12.5px] font-semibold text-[var(--ui-text)]">Title cards</p>
+        <p className="sg-task-label mb-1 px-1.5 text-[12.5px] font-semibold text-[var(--ui-text)]">Title cards</p>
         <p className="mb-2 px-1.5 text-[11px] text-[var(--ui-text-3)]">One tap for a finished frame. Your words are kept.</p>
-        <div className="grid grid-cols-2 gap-0.5">
+        <div className="sg-title-cards grid grid-cols-2 gap-0.5">
           {TITLE_CARDS.map((card) => (
             <CardTile
               key={card.id}
@@ -255,8 +293,8 @@ export function TitlesPanel() {
       {/* ── Layers ───────────────────────────────────────── */}
       <div className="border-b border-[var(--ui-line)] px-3 pb-3 pt-3">
         <div className="mb-2 flex items-center justify-between px-1">
-          <span className="text-[12.5px] font-semibold text-[var(--ui-text)]">Titles & captions</span>
-          <button type="button" onClick={addText} className="ui-focus flex h-7 items-center gap-1 rounded-[7px] px-2 text-[11.5px] font-medium text-[var(--ui-text-2)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ui-text)]">
+          <span className="sg-task-label text-[12.5px] font-semibold text-[var(--ui-text)]">Titles & captions</span>
+          <button type="button" onClick={addText} className="sg-add-text ui-focus flex h-7 items-center gap-1 rounded-[7px] px-2 text-[11.5px] font-medium text-[var(--ui-text-2)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ui-text)]">
             <IconPlus size={13} stroke={2} /> Add text
           </button>
         </div>
@@ -305,6 +343,7 @@ export function TitlesPanel() {
                 {report.longest}/{CAPTION_MAX_CHARS} per line · {report.lines} {report.lines === 1 ? "line" : "lines"}
               </span>
             ) : undefined}>{layerName(selected)}</SubHeading>
+            {personality && selected.text.trim() && <TypeSpecimen layer={selected} text={textOverlay} aspect={aspect * settings.crop.width / settings.crop.height} />}
             <textarea
               ref={textRef}
               aria-label={`${layerName(selected)} text`}
@@ -324,7 +363,7 @@ export function TitlesPanel() {
           {/* Looks */}
           <div>
             <SubHeading>{selected.kind === "caption" ? "Caption style" : "Look"}</SubHeading>
-            <div className="grid grid-cols-2 gap-1.5">
+            <div className="sg-type-looks grid grid-cols-2 gap-1.5">
               {looksFor(selected.kind).map((item) => (
                 <LookTile key={item.id} look={item} kind={selected.kind} selected={findLook(selected.look, selected.kind).id === item.id} onSelect={() => updateLayer(selected.id, { look: item.id, overrides: {}, enabled: true })} />
               ))}
@@ -380,10 +419,10 @@ export function TitlesPanel() {
             {style.font !== "condensed" && style.font !== "mono" && (
               <Switch label="Italic" checked={style.italic} onChange={(italic) => override(selected.id, { italic })} />
             )}
-            <DevSlider label="Size" value={selected.size} defaultValue={0.05} min={0.008} max={0.2} step={0.001} onChange={(size) => updateLayer(selected.id, { size })} format={(value) => `${(value * 100).toFixed(1)}%`} hint="Font size as a share of the photo's shorter edge" />
-            <DevSlider label="Weight" value={style.weight} defaultValue={findLook(selected.look, selected.kind).weight} min={100} max={900} step={100} onChange={(weight) => override(selected.id, { weight })} format={(value) => String(Math.round(value))} disabled={singleWeight} disabledHint="This typeface has one weight" />
-            <DevSlider label="Tracking" value={style.tracking} defaultValue={findLook(selected.look, selected.kind).tracking} min={-0.05} max={0.6} step={0.005} onChange={(tracking) => override(selected.id, { tracking })} format={(value) => `${Math.round(value * 1000)}`} hint="Space between letters, in thousandths of an em" />
-            <DevSlider label="Leading" value={style.leading} defaultValue={findLook(selected.look, selected.kind).leading} min={0.8} max={2} step={0.01} onChange={(leading) => override(selected.id, { leading })} format={(value) => value.toFixed(2)} hint="Space between lines" />
+            <DevSlider label="Size" value={selected.size} defaultValue={0.05} min={0.008} max={0.2} step={0.001} onChange={(size) => updateLayer(selected.id, { size })} display={{ ...PERCENT, minDigits: 1 }} hint="Font size as a share of the photo's shorter edge" />
+            <DevSlider label="Weight" value={style.weight} defaultValue={findLook(selected.look, selected.kind).weight} min={100} max={900} step={100} onChange={(weight) => override(selected.id, { weight })} display={{ digits: 0 }} disabled={singleWeight} disabledHint="This typeface has one weight" />
+            <DevSlider label="Tracking" value={style.tracking} defaultValue={findLook(selected.look, selected.kind).tracking} min={-0.05} max={0.6} step={0.005} onChange={(tracking) => override(selected.id, { tracking })} display={{ scale: 1000 }} hint="Space between letters, in thousandths of an em" />
+            <DevSlider label="Leading" value={style.leading} defaultValue={findLook(selected.look, selected.kind).leading} min={0.8} max={2} step={0.01} onChange={(leading) => override(selected.id, { leading })} hint="Space between lines" />
             <ColorField label="Color" value={style.color} onChange={(color) => override(selected.id, { color })} />
           </div>
 
@@ -392,7 +431,7 @@ export function TitlesPanel() {
             <SubHeading>Finish</SubHeading>
             <DevSlider label="Shadow" value={style.shadow} defaultValue={findLook(selected.look, selected.kind).shadow} min={0} max={1} step={0.01} onChange={(shadow) => override(selected.id, { shadow })} />
             <DevSlider label="Glow" value={style.glow} defaultValue={findLook(selected.look, selected.kind).glow} min={0} max={1} step={0.01} onChange={(glow) => override(selected.id, { glow })} />
-            <DevSlider label="Outline" value={style.outline} defaultValue={findLook(selected.look, selected.kind).outline} min={0} max={0.12} step={0.002} onChange={(outline) => override(selected.id, { outline })} format={(value) => `${Math.round(value * 1000)}`} />
+            <DevSlider label="Outline" value={style.outline} defaultValue={findLook(selected.look, selected.kind).outline} min={0} max={0.12} step={0.002} onChange={(outline) => override(selected.id, { outline })} display={{ scale: 1000 }} />
             <DevSlider label="Caption box" value={style.plate} defaultValue={findLook(selected.look, selected.kind).plate} min={0} max={1} step={0.01} onChange={(plate) => override(selected.id, { plate })} hint="A dark box behind each line for legibility" />
             <DevSlider label="Opacity" value={selected.opacity} defaultValue={1} min={0} max={1} step={0.01} onChange={(opacity) => updateLayer(selected.id, { opacity })} />
           </div>
@@ -450,7 +489,7 @@ export function TitlesPanel() {
               placeholder="© Your Name"
               className="my-2 h-8 w-full rounded-[8px] bg-black/30 px-2.5 text-[12px] outline-none ring-1 ring-inset ring-[var(--ui-line)] focus:ring-[var(--ui-accent)]"
             />
-            <div className="mb-2 grid grid-cols-3 gap-1">
+            <div className="sg-watermark-position mb-2 grid grid-cols-3 gap-1">
               {WATERMARK_POSITIONS.map((position) => (
                 <button
                   key={position.id}
@@ -463,8 +502,8 @@ export function TitlesPanel() {
                 </button>
               ))}
             </div>
-            <DevSlider label="Watermark opacity" value={watermark.opacity} defaultValue={0.62} min={0} max={1} onChange={(opacity) => setWatermark((current) => ({ ...current, opacity }))} format={(value) => `${Math.round(value * 100)}%`} />
-            <DevSlider label="Watermark size" value={watermark.size} defaultValue={0.32} min={0} max={1} onChange={(size) => setWatermark((current) => ({ ...current, size }))} format={(value) => `${Math.round(value * 100)}`} />
+            <DevSlider label="Watermark opacity" value={watermark.opacity} defaultValue={0.62} min={0} max={1} onChange={(opacity) => setWatermark((current) => ({ ...current, opacity }))} display={PERCENT} />
+            <DevSlider label="Watermark size" value={watermark.size} defaultValue={0.32} min={0} max={1} onChange={(size) => setWatermark((current) => ({ ...current, size }))} />
           </>
         )}
       </div>

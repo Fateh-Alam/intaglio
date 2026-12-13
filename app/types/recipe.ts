@@ -47,6 +47,7 @@ export type GrainParams = {
 
 export type FinishParams = {
   sharpness?: number;
+  noiseReduction?: number;
   structure?: number;
   dehaze?: number;
   skinProtect?: number;

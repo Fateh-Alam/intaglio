@@ -8,16 +8,40 @@ Dates follow development in Asia/Karachi. Only entries with a GitHub release lin
 
 <!-- Generated from docs/journal.json by pnpm changelog. -->
 
-## Unreleased
-
-Separate work in progress. These drafts are omitted from the website.
-
-- **Matte Develop controls.** Try tactile sliders and precise adjustments in a compact workspace. The experiment includes optional sound and reduced-motion behavior.
-- **Native processing and selections.** Work in progress covers Metal export for single photographs and batches, RAW development, selection tools, detail controls and scopes.
-
 [December 2026](#december-2026) · [November 2026](#november-2026) · [October 2026](#october-2026) · [July 2026](#july-2026) · [June 2026](#june-2026) · [December 2025](#december-2025)
 
 ## December 2026
+
+### 2026-12-14 · Personality and Deadass
+
+**Studio · Added**
+
+Follow Firebird from exposure to a signed print in First Light on Mac. Pick sculpted controls or a quieter workspace when the film ends.
+
+- Watch it straight through with the original score, pause to explore a tool or jump to a chapter. The filmstrip stays ready between scenes. The web editor opens directly.
+- Switch interfaces later without losing the photo, the grade or its history. Fine slider input, keyboard adjustments and reduced motion are available in both.
+- Try Blue hour, Firebird or Aurora. Open the Guide from the toolbar or the File menu on smaller screens.
+
+### 2026-12-14 · Keep an edit or share the look
+
+**Files · Changed**
+
+Save as Project keeps the original and editable work together in a .silvergrain file. Use a .slvr recipe to apply chosen settings to another photo.
+
+- Older Etch and Intaglio projects and looks still open. Projects keep Photo tools strokes, guides and extra frames. The save indicator stays clear of the File button.
+- The Mac update keeps the Etch bundle identity and signed update channel. Test builds use separate preferences, skip update checks and leave file associations alone.
+- Checks cover project and recipe round trips, switching interfaces, local fonts, update manifests and recovery.
+
+### 2026-12-14 · Native processing and selections
+
+**Editing · Added**
+
+Metal renders stills and batches on Mac. Supported browser edits use WebGPU. Preview the encoded export and inspect highlights with the scopes.
+
+- Adjust RAW white balance and highlight recovery. Work with 16-bit PNGs, Display P3 and HDR output. Bloom and halation stay aligned across tiles in large prints.
+- Paint a mask on a layer or grade node. Use Edit order to follow the grade, or View nodes to work on parallel branches. Find retouching, depth blur, frequency separation, guided perspective, negative development, focus stacking and exposure merging in Photo tools.
+- Photography brings 16 tools together, including Double Exposure on the web. Tune the film response, grain, border and halation. The character-based Noir recipe is now ASCII Noir.
+- The guide covers masks, RAW, HDR and combining photos. Image comparisons and export tests check the browser and Metal renderers.
 
 ### 2026-12-14 · Compare photographic effects on your own picture
 

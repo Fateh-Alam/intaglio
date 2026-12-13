@@ -1,12 +1,12 @@
 export const geometric = {
   cross: `
-    vec2 q=rot(p,a)/width, f=abs(fract(q)-0.5);
+    vec2 q=stableCell(rot(p,a)/width), f=abs(fract(q)-0.5);
     float value=lightAt(rotatedGrid(p,width,a));
     float arm=edge(max(f.x,f.y),0.44*sqrt(value))*edge(min(f.x,f.y),0.04+0.14*detail);
     return tone(arm);
   `,
   diamond: `
-    vec2 q=fract(rot(p,a)/width)-0.5;
+    vec2 q=fract(stableCell(rot(p,a)/width))-0.5;
     float v=lightAt(rotatedGrid(p,width,a));
     return tone(diamond(q,0.53*sqrt(v)*(0.55+0.65*detail)));
   `,
@@ -15,21 +15,22 @@ export const geometric = {
     return tone(line(rot(p,a).y/width,0.47*v*(0.58+0.65*detail)));
   `,
   diagonal: `
-    vec2 q=rot(p,a)/width;
+    vec2 q=stableCell(rot(p,a)/width);
     float v=lightAt(rotatedGrid(p,width,a));
     return tone(line(q.y+floor(q.x)*0.5,0.48*v*(0.58+0.65*detail)));
   `,
   specimen: `
-    vec2 q=p/width, f=fract(q)-0.5;
+    vec2 q=stableCell(p/width), f=fract(q)-0.5;
     vec3 c=pixelSrc(grid(width));
     float mark=rim(f,vec2(0.44),0.018)+box(f,vec2(0.23,0.009),0.0)+box(f,vec2(0.009,0.23),0.0);
     return mix(c*0.75+vec3(0.10),mix(c,vec3(0.91,0.93,0.85),0.72),sat(mark*(0.5+detail)));
   `,
   "low-poly": `
-    vec2 q=p/width, id=floor(q), f=fract(q);
+    vec2 q=stableCell(p/width), id=floor(q), f=fract(q);
     float flip=step(0.5,hash(id));
     f.x=mix(f.x,1.0-f.x,flip);
-    float face=step(1.0,f.x+f.y);
+    // The two triangles share a diagonal. Give ties to the upper face.
+    float face=step(1.0-0.00000048*max(q.x,q.y),f.x+f.y);
     vec2 c=mix(vec2(0.32),vec2(0.68),face);
     c.x=mix(c.x,1.0-c.x,flip);
     return pixelSrc((id+c)*width)*(0.92+detail*0.18*hash(id+face));
@@ -44,14 +45,14 @@ export const geometric = {
     return src(clamp(q+0.5,0.0,1.0));
   `,
   truchet: `
-    vec2 q=rot(p,a)/width,id=floor(q),f=fract(q);
+    vec2 q=stableCell(rot(p,a)/width),id=floor(q),f=fract(q);
     float v=lightAt(rotatedGrid(p,width,a));
     if(hash(id)>0.5)f.x=1.0-f.x;
     float arc=min(abs(length(f)-0.5),abs(length(1.0-f)-0.5));
     return tone(edge(arc,0.015+0.26*v*detail));
   `,
   "iso-extrude": `
-    vec2 q=p/width;
+    vec2 q=stableCell(p/width);
     q.x+=mod(floor(q.y),2.0)*0.5;
     vec2 id=floor(q), f=fract(q);
     vec2 pos=(id+0.5-vec2(mod(id.y,2.0)*0.5,0))*width;
@@ -62,7 +63,7 @@ export const geometric = {
     return mix(c*0.17,mix(c*(0.42+0.28*step(0.5,f.x)),c*1.16,top),max(top,sides));
   `,
   "flow-field": `
-    vec2 q=p/width;
+    vec2 q=stableCell(p/width);
     vec2 g=gradient(grid(width),width*0.6);
     float theta=atan(g.y,g.x+0.00001)+a+0.38*sin(lum*25.0);
     vec2 f=rot(fract(q)-0.5,theta);
@@ -70,11 +71,11 @@ export const geometric = {
     return tone(stroke*smoothstep(0.05,0.63,lightAt(grid(width))));
   `,
   lattice: `
-    vec2 f=fract(p/width)-0.5;
+    vec2 f=fract(stableCell(p/width))-0.5;
     vec3 c=pixelSrc(grid(width));
     float strand=(0.09+0.24*detail)*sqrt(gray(c));
     float v=edge(abs(f.x),strand), h=edge(abs(f.y),strand);
-    float twist=step(0.5,fract(dot(floor(p/width),vec2(0.5))));
+    float twist=step(0.5,fract(dot(floor(stableCell(p/width)),vec2(0.5))));
     return c*(0.18+0.88*max(h,v)+0.24*h*v*mix(sin(f.x*10.0),sin(f.y*10.0),twist));
   `,
   topography: `
@@ -83,7 +84,7 @@ export const geometric = {
     return mix(tone(softened*0.35),uLight,line(softened*bands,0.012+uSizePx*0.004));
   `,
   forms: `
-    vec2 q=rot(p,a)/width,id=floor(q),f=fract(q)-0.5;
+    vec2 q=stableCell(rot(p,a)/width),id=floor(q),f=fract(q)-0.5;
     vec3 c=pixelSrc(rotatedGrid(p,width,a));
     float r=0.50*sqrt(gray(c))*(0.62+0.54*detail);
     float choice=hash(id);
@@ -91,7 +92,7 @@ export const geometric = {
     return mix(vec3(0.05,0.06,0.08),c*1.18,shape);
   `,
   schematic: `
-    vec2 q=p/width, f=fract(q)-0.5;
+    vec2 q=stableCell(p/width), f=fract(q)-0.5;
     float v=lightAt(grid(width));
     float pins=circle(f,0.075+0.09*v);
     float trace=max(line(q.x,0.014+detail*0.036),line(q.y,0.014+detail*0.036));
@@ -99,7 +100,7 @@ export const geometric = {
     return tone(sat(pins*v+trace*step(0.45,v)*0.5+contours*0.8));
   `,
   "neon-grid": `
-    vec2 f=fract(p/width)-0.5;
+    vec2 f=fract(stableCell(p/width))-0.5;
     float wire=exp(-abs(abs(f.x)-0.45)*34.0)+exp(-abs(abs(f.y)-0.45)*34.0);
     vec3 c=pixelSrc(grid(width));
     return uShadow+c*0.19+(mix(uLight,c,0.48)*wire*gray(c)*(0.6+detail));
@@ -177,11 +178,13 @@ export const geometric = {
   "radial-blur": `
     vec2 q=center-rot(vec2(0.12,0),a);
     vec3 sum=vec3(0); float weight=0.0;
-    for(int i=-8;i<=8;i++){
-      float t=float(i)/8.0, w=1.0-abs(t)*0.55;
-      vec2 d=mix(q*t,rot(q,t)-q,detail)*width*2.6;
-      sum+=displaced(d)*w;
-      weight+=w;
+    float jitter=(hash(floor(p))-0.5)*smoothstep(6.0,20.0,length(q)*width);
+    for(int i=0;i<16;i++){
+      float t=(float(i)+0.5+jitter)/16.0, w=1.0-t*0.55;
+      vec2 d=mix(q*t,vec2(-q.y,q.x)*sin(t),detail);
+      vec2 bend=q*(cos(t)-1.0)*detail;
+      sum+=(displaced((bend+d)*width*2.6)+displaced((bend-d)*width*2.6))*w;
+      weight+=2.0*w;
     }
     return sum/weight;
   `,

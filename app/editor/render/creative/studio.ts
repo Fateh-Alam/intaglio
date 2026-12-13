@@ -119,7 +119,7 @@ export const studio = {
   `,
   "slit-scan": `
     vec2 q=rot(center,a);
-    float delay=noise(vec2(floor(q.y*unit/max(width*0.4,1.0)),phase*8.0));
+    float delay=noise(vec2(floor(stableCell(q*unit/max(width*0.4,1.0)).y),phase*8.0));
     float x=q.x*(1.0-detail*0.48)+(delay-0.5)*detail*width/unit*3.2;
     vec2 pos=rot(vec2(x,q.y),-a);
     return src(reflected(0.5+pos*unit/uSize));

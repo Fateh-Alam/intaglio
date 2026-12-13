@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useEditorState } from "../hooks/useEditorState";
+import { PhotoToolDialog } from "../develop/PhotoTools";
 import PresetCreatorModal from "../../components/PresetCreatorModal";
 import ReferenceViewer from "../../components/ReferenceViewer";
 import LUTCreatorModal from "../../components/LUTCreatorModal";
@@ -15,6 +16,7 @@ export function EditorModals() {
 
   return (
     <>
+      <PhotoToolDialog />
       <PresetCreatorModal
         isOpen={isPresetModalOpen}
         onClose={() => setIsPresetModalOpen(false)}

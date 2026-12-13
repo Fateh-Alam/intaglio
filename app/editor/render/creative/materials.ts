@@ -18,7 +18,7 @@ export const materials = {
     return glassSample(rot((v.xy-q)*slope*3.5,-a),exp(-v.w*90.0),slope,1.1);
   `,
   vitrine: `
-    vec2 q=rot(p,a)/width, f=fract(q)-0.5;
+    vec2 q=stableCell(rot(p,a)/width), f=fract(q)-0.5;
     float frame=min(abs(abs(f.x)-0.46),abs(abs(f.y)-0.46));
     float glint=pow(sat(0.5+0.5*sin((q.x+q.y*0.86)*2.0)),8.0);
     return glassSample(rot(f*abs(f)*2.8,-a),exp(-frame*58.0)*0.4+glint*0.42,0.24-f.y,0.62);
@@ -90,7 +90,7 @@ export const materials = {
     return mix(base,bubble,sat(shape+rimLight*0.34));
   `,
   "glass-pixel": `
-    vec2 q=rot(p,a)/width, f=fract(q)-0.5;
+    vec2 q=stableCell(rot(p,a)/width), f=fract(q)-0.5;
     vec2 c=rot((floor(q)+0.5)*width,-a);
     float rimLight=exp(-abs(max(abs(f.x),abs(f.y))-0.42)*37.0);
     vec3 pixel=pixelSrc(c+rot(f,-a)*width*(1.0-detail));
@@ -112,13 +112,21 @@ export const materials = {
   `,
   "oil-paint": `
     vec2 g=gradient(p,max(1.0,width*0.24));
-    float aStroke=atan(g.y,g.x+1e-6)+PI*0.5;
-    vec2 direction=vec2(cos(aStroke),sin(aStroke));
-    vec3 c=blurLine(uv,direction*width*0.86);
-    vec2 q=rot(p,aStroke)/width;
-    float brush=fbm(q*vec2(0.8,14.0));
-    float shade=(brush-0.5)*detail*0.31;
-    return mix(c,quantize(c,9.0),0.62)+shade;
+    // Orient short bristles locally. Rotating the absolute pixel position
+    // by the gradient angle magnifies tiny direction changes at the edges.
+    float strength=length(g);
+    vec2 tangent=vec2(-g.y,g.x)/max(strength,0.0001);
+    vec2 stroke=tangent*smoothstep(0.004,0.065,strength);
+    vec3 c=blurLine(uv,stroke*width*0.86);
+    vec2 q=p/max(1.0,width*0.19);
+    float brush=noise(q)*0.36;
+    brush+=(noise(q+stroke)+noise(q-stroke))*0.20;
+    brush+=(noise(q+stroke*2.0)+noise(q-stroke*2.0))*0.12;
+    vec3 scaled=c*8.0;
+    vec3 t=clamp((fract(scaled)-0.36)/0.28,0.0,1.0);
+    vec3 paint=(floor(scaled)+t*t*(3.0-2.0*t))/8.0;
+    float shade=(brush-0.5)*detail*0.23*sin(PI*gray(c));
+    return mix(c,paint,0.62)+shade;
   `,
   watercolor: `
     vec2 q=p/(width*1.6);

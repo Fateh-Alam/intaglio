@@ -81,7 +81,7 @@ test("title cards export exactly where they preview, move by dragging, and survi
   await page.getByRole("textbox", { name: "Title text" }).fill("Northern Lights");
   await page.getByRole("button", { name: "File", exact: true }).click();
   const saving = page.waitForEvent("download");
-  await page.getByRole("menuitem", { name: /^Save project/ }).click();
+  await page.getByRole("menuitem", { name: /^Save as Project/ }).click();
   const archive = await readFile((await (await saving).path())!);
   const { document: project } = JSON.parse(strFromU8(unzipSync(archive)["manifest.json"])) as { document: IntaglioDocumentV2 };
   const savedTitle = project.overlays.titles?.layers.find((layer) => layer.id === "title");
@@ -90,8 +90,8 @@ test("title cards export exactly where they preview, move by dragging, and survi
 
   await page.goto("/editor");
   const open = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: /^Open Silvergrain \.etch/ }).click();
-  await (await open).setFiles({ name: "titles.etch", mimeType: "application/zip", buffer: archive });
+  await page.getByRole("button", { name: /^Open Silvergrain \.silvergrain/ }).click();
+  await (await open).setFiles({ name: "titles.intaglio", mimeType: "application/zip", buffer: archive });
   await expect(page.getByRole("slider", { name: "Exposure", exact: true })).toBeVisible();
   await page.getByRole("radio", { name: /Text/ }).click();
   await expect(page.getByTestId("title-handle-title")).toHaveAccessibleName(/Northern Lights/);

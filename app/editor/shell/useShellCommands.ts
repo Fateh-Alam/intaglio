@@ -6,7 +6,7 @@ import { useSwitchRightMode } from "./useSwitchRightMode";
 import { useCrop } from "../crop/useCrop";
 
 /** View commands for the ⌘K palette; they mirror the shell's keyboard shortcuts. */
-export function useShellCommands(studio?: { open: () => void; intro: () => void; guide: () => void }): AppCommand[] {
+export function useShellCommands(choose: (mode: "tactile" | "classic") => void, studio?: { open: () => void; intro: () => void; guide: () => void }): AppCommand[] {
   const shell = useShell();
   const switchMode = useSwitchRightMode();
   const crop = useCrop();
@@ -17,14 +17,17 @@ export function useShellCommands(studio?: { open: () => void; intro: () => void;
     shell.setLeftOpen(true);
   };
   return [
+    { id: "interface-tactile", title: "Switch to Personality", section: "Interface", keywords: ["play", "tactile", "appearance"], run: () => choose("tactile") },
+    { id: "interface-classic", title: "Switch to Deadass", section: "Interface", keywords: ["focus", "classic", "appearance"], run: () => choose("classic") },
     ...(studio ? [
       { id: "open-studio", title: "Open Creative Studio", section: "Looks", run: studio.open },
-      { id: "studio-intro", title: "Silvergrain Walkthrough", section: "Help", run: studio.intro },
+      { id: "studio-intro", title: "Replay First Light", section: "Help", run: studio.intro },
       { id: "studio-guide", title: "Creative Studio Tutorials", section: "Help", run: studio.guide },
     ] : []),
     { id: "view-crop", title: crop.draft ? "Apply Crop" : "Crop & Straighten", section: "Develop", shortcut: "R", keywords: ["horizon", "aspect", "frame"], run: () => { if (crop.draft) crop.apply(); else crop.open(); } },
     { id: "view-before", title: "Show Before", section: "View", shortcut: "\\", keywords: ["compare", "original"], run: () => shell.setCompare(shell.compare === "before" ? "off" : "before") },
     { id: "view-split", title: "Before / After Split", section: "View", shortcut: "Y", keywords: ["compare", "wipe"], run: () => shell.setCompare(shell.compare === "split" ? "off" : "split") },
+    { id: "view-peaking", title: shell.focusPeaking ? "Hide Focus Peaking" : "Show Focus Peaking", section: "View", shortcut: "P", keywords: ["sharp", "edges", "detail", "focus"], run: () => shell.setFocusPeaking(!shell.focusPeaking) },
     { id: "view-clipping", title: shell.showClipping ? "Hide Clipping" : "Show Clipping", section: "View", shortcut: "J", keywords: ["highlights", "shadows", "blown"], run: () => shell.setShowClipping(!shell.showClipping) },
     { id: "view-histogram", title: shell.histogramVisible ? "Hide Histogram" : "Show Histogram", section: "View", shortcut: "H", keywords: ["histogram", "tones", "exposure", "scope", "rgb"], run: () => shell.setHistogramVisible(!shell.histogramVisible) },
     {

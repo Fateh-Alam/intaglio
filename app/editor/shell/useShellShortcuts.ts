@@ -33,6 +33,7 @@ export function useShellShortcuts(enabled: boolean) {
       }
       if (event.key === "\\") return run(() => shell.setCompare(shell.compare === "before" ? "off" : "before"));
       if (key === "y") return run(() => shell.setCompare(shell.compare === "split" ? "off" : "split"));
+      if (key === "p" && !event.repeat) return run(() => shell.setFocusPeaking(!shell.focusPeaking));
       if (key === "j") return run(() => shell.setShowClipping(!shell.showClipping));
       if (key === "h" && event.shiftKey) return run(() => {
         if (!shell.histogramVisible) {

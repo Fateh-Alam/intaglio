@@ -23,8 +23,9 @@ impl Engine {
         [self.develop_group(params, input, &curves), self.mask_group(&plate.mask_block(aspect), &plate.brushes())]
     }
 
-    fn grade_base(&mut self, (width, height): (u32, u32)) -> wgpu::TextureView {
-        if self.images.grade_base.as_ref().is_none_or(|(size, _)| *size != (width, height)) {
+    fn grade_base(&mut self, (width, height): (u32, u32), mixer: bool) -> wgpu::TextureView {
+        let slot=if mixer { &mut self.images.mixer } else { &mut self.images.grade_base };
+        if slot.as_ref().is_none_or(|(size, _)| *size != (width, height)) {
             let view = self.device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("grade node input"),
                 size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
@@ -35,9 +36,9 @@ impl Engine {
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
             }).create_view(&Default::default());
-            self.images.grade_base = Some(((width, height), view));
+            *slot = Some(((width, height), view));
         }
-        self.images.grade_base.as_ref().unwrap().1.clone()
+        slot.as_ref().unwrap().1.clone()
     }
 
     pub(super) fn draw_grade_graph(&mut self, encoder: &mut wgpu::CommandEncoder, edit: &PreparedEdit, nodes: &[GradeStep], draw_state: GradeDraw<'_>) -> usize {
@@ -56,13 +57,28 @@ impl Engine {
                 ..Default::default()
             });
         }
-        for node in nodes {
-            let before = (node.opacity < 1.0).then(|| {
-                let base = self.grade_base(working);
+        for (index,node) in nodes.iter().enumerate() {
+            let mix=node.mix.as_deref().filter(|_|index>0);
+            let plate=node.mask.as_ref().and_then(|id|edit.plates.iter().find(|p|&p.id==id&&!p.parts.is_empty()));
+            // The first node in a parallel group keeps its untouched input.
+            // Each later branch reads it while the accumulated result is parked.
+            let before = (node.opacity < 1.0 || mix.is_some() || node.mask.is_some() || nodes.get(index+1).is_some_and(|n|n.mix.is_some())).then(|| {
+                let base = self.grade_base(working, false);
+                if mix.is_some(){return base;}
                 let group = self.post_group(&copy_params, &views[current], None);
                 let pipeline = self.post_pipeline("fs_copy", WORKING_FORMAT);
                 draw(encoder, &base, CLEAR, &pipeline, &[&group]);
                 base
+            });
+            if node.mask.is_some() && plate.is_none(){continue;}
+            let previous = mix.map(|_|{
+                let saved=self.grade_base(working,true);
+                let group=self.post_group(&copy_params,&views[current],None);
+                let load=self.post_group(&copy_params,before.as_ref().unwrap(),None);
+                let pipeline=self.post_pipeline("fs_copy",WORKING_FORMAT);
+                draw(encoder,&saved,CLEAR,&pipeline,&[&group]);
+                draw(encoder,&views[current],CLEAR,&pipeline,&[&load]);
+                saved
             });
             match node.kind {
                 GradeKind::PlateComposite => {
@@ -113,12 +129,29 @@ impl Engine {
                 }
             }
             if let Some(before) = before {
+                let under=if mix==Some("layer"){previous.as_ref().unwrap()}else{&before};
+                if let Some(plate)=plate {
+                    let p=DevelopParams{rect:FULL,output_window:window,..plate.edit.params};
+                    let group=self.develop_group(&p,under,&views[current]);
+                    let mask=self.mask_group(&plate.mask_block(aspect),&plate.brushes());
+                    let pipeline=self.plate_pipeline("fs_node_mask",WORKING_FORMAT);
+                    draw(encoder,&views[1-current],CLEAR,&pipeline,&[&group,&mask]);
+                    current=1-current;
+                }
+                if mix.is_none() && node.opacity==1.0 {continue;}
                 let mut params = copy_params;
                 params.composite[3] = node.opacity;
-                let group = self.post_group(&params, &views[current], Some(&before));
-                let pipeline = self.post_pipeline("fs_node_opacity", WORKING_FORMAT);
+                let parallel=mix==Some("parallel");
+                let group = self.post_group(&params, &views[current], Some(under));
+                let pipeline = self.post_pipeline(if parallel {"fs_node_delta"}else{"fs_node_opacity"}, WORKING_FORMAT);
                 draw(encoder, &views[1 - current], CLEAR, &pipeline, &[&group]);
                 current = 1 - current;
+                if parallel {
+                    let group=self.post_group(&params,&views[current],previous.as_ref());
+                    let pipeline=self.post_pipeline("fs_node_sum",WORKING_FORMAT);
+                    draw(encoder,&views[1-current],CLEAR,&pipeline,&[&group]);
+                    current=1-current;
+                }
             }
         }
         current

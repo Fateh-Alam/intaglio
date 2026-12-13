@@ -50,6 +50,15 @@ vec3 spectrum(float t) {
 }
 vec2 reflected(vec2 q) { return 1.0 - abs(mod(q,2.0)-1.0); }
 vec3 src(vec2 q) { return texture2D(tInput, q).rgb; }
+// Dither and Pixel Sort use a nearest-neighbor logical grid. When a pixel
+// center lies on a cell boundary, choose the same texel on every backend.
+// Work in doubled y-up pixel coordinates to make the tie exact. The native
+// sampler performs the row flip after the cell has been chosen.
+vec3 rasterSample() {
+  ivec2 dims=textureSize(tPattern,0);
+  ivec2 cell=ivec2(p*2.0)*dims/(ivec2(uSize)*2);
+  return texture2D(tPattern,(vec2(cell)+0.5)/vec2(dims)).rgb;
+}
 vec3 pixelSrc(vec2 q) { return src(q/uSize); }
 float lightAt(vec2 q) { return gray(pixelSrc(q)); }
 vec3 displaced(vec2 offset) { return src(reflected(uv + offset/uSize)); }
@@ -68,14 +77,24 @@ float diamond(vec2 q, float radius) { return edge(abs(q.x)+abs(q.y),radius); }
 float rim(vec2 q, vec2 halfSize, float border) {
   return box(q,halfSize,0.0)-box(q,halfSize-border,0.0);
 }
-vec2 grid(float scale) { return (floor(p/scale)+0.5)*scale; }
+// A reciprocal multiply and a direct division can place the same pixel
+// on opposite sides of a cell. Resolve ties before floor and fract share
+// a coordinate. Include half cells for staggered rows and leave other
+// positions continuous, even on a large print.
+vec2 stableCell(vec2 q) {
+  vec2 nearest = floor(q*2.0+0.5)*0.5;
+  vec2 tolerance = max(abs(q),vec2(1.0))*0.00000048;
+  return mix(nearest,q,step(tolerance,abs(q-nearest)));
+}
+vec2 grid(float scale) { return (floor(stableCell(p/scale))+0.5)*scale; }
 vec2 rotatedGrid(vec2 coord, float scale, float theta) {
-  return rot((floor(rot(coord,theta)/scale)+0.5)*scale,-theta);
+  return rot((floor(stableCell(rot(coord,theta)/scale))+0.5)*scale,-theta);
 }
 vec2 hexCenter(vec2 q) {
   vec2 period=vec2(1.7320508,1.0);
-  vec2 ca=(floor(q/period)+0.5)*period;
-  vec2 cb=(floor((q-period*0.5)/period)+1.0)*period;
+  vec2 cell=stableCell(q/period);
+  vec2 ca=(floor(cell)+0.5)*period;
+  vec2 cb=(floor(cell-0.5)+1.0)*period;
   vec2 da=q-ca, db=q-cb;
   return dot(da,da)<dot(db,db) ? ca : cb;
 }
@@ -189,7 +208,7 @@ vec3 metal(float t) {
   return vec3(0.14,0.18,0.24) + 0.78*pow(vec3(0.5+0.5*sin(14.0*t+0.6)),vec3(2.1,1.8,1.5));
 }
 float glyph(vec2 local, float brightness) {
-  if (local.x<0.0 || local.x>=1.0 || local.y<0.0 || local.y>=1.0) return 0.0;
+  if (uGlyphCount<1.0 || local.x<0.0 || local.x>=1.0 || local.y<0.0 || local.y>=1.0) return 0.0;
   float i=floor(sat(brightness)*(uGlyphCount-1.0)+0.5);
   return texture2D(tPattern,vec2((i+local.x*0.964+0.018)/uGlyphCount,local.y)).r;
 }
@@ -226,8 +245,10 @@ vec3 renderEffect() {
   ${body}
 }
 void main(){
-  uv=vUv;
-  p=uv*uSize;
+  // Interpolated UVs can miss pixel centers by a few ULPs. At 1px
+  // spacing this can flip an entire row of hexagons or grain cells.
+  p=floor(vUv*uSize)+0.5;
+  uv=p/uSize;
   unit=min(uSize.x,uSize.y);
   // The control is measured relative to a 720px short edge, for the same
   // pattern density in a small preview and a high-resolution export.

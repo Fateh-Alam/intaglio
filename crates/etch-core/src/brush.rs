@@ -61,10 +61,39 @@ fn paint(alpha: &mut [f32], width: u32, height: u32, stroke: &BrushStroke) {
     }
 }
 
+fn seed_selection(alpha:&mut [f32],width:u32,height:u32,map:&crate::masks::Selection) {
+    use base64::Engine;
+    let (w,h)=(map.width,map.height);
+    if w==0 || h==0 || w>1536 || h>1536 || map.data.len()>3145728 {return;}
+    let Ok(bytes)=base64::engine::general_purpose::STANDARD.decode(&map.data) else {return};
+    if bytes.len()!=(w*h) as usize {return;}
+    let table:[f32;256]=std::array::from_fn(|i|{
+        let v=i as f32/255.0;
+        let t=((map.low-v).max(v-map.high)/map.falloff.max(0.00001)).clamp(0.0,1.0);
+        let coverage=if map.kind=="object" {v} else {1.0-t*t*(3.0-2.0*t)};
+        if map.invert {1.0-coverage} else {coverage}
+    });
+    let (s,c)=map.angle.to_radians().sin_cos();
+    let at=|x:i32,y:i32| table[bytes[(y.clamp(0,h as i32-1) as u32*w+x.clamp(0,w as i32-1) as u32) as usize] as usize];
+    for j in 0..height {for i in 0..width {
+        let dx=i as f32+0.5-width as f32/2.0;
+        let dy=j as f32+0.5-height as f32/2.0;
+        let (u,v)=((c*dx+s*dy)/width as f32+0.5,(c*dy-s*dx)/height as f32+0.5);
+        if !(0.0..=1.0).contains(&u) || !(0.0..=1.0).contains(&v){continue;}
+        let (x,y)=(u*w as f32-0.5,v*h as f32-0.5);
+        let (l,t)=(x.floor() as i32,y.floor() as i32);
+        let (a,b)=(x-l as f32,y-t as f32);
+        alpha[(j*width+i)as usize]=(at(l,t)*(1.0-a)+at(l+1,t)*a)*(1.0-b)+(at(l,t+1)*(1.0-a)+at(l+1,t+1)*a)*b;
+    }}
+}
+
 /// RGBA8 coverage (white, alpha = coverage), row 0 at the top of the photo.
 pub fn rasterize(brush: &BrushParams, aspect: f32) -> (u32, u32, Vec<u8>) {
     let (width, height) = coverage_size(aspect);
     let mut alpha = vec![0.0f32; (width * height) as usize];
+    if let Some(map) = &brush.selection {
+        seed_selection(&mut alpha,width,height,map);
+    }
     for stroke in &brush.strokes {
         paint(&mut alpha, width, height, stroke);
     }
@@ -89,11 +118,11 @@ mod tests {
 
     #[test]
     fn strokes_cover_their_path_and_erasing_removes_it() {
-        let painted = rasterize(&BrushParams { strokes: vec![stroke(&[(0.2, 0.5), (0.8, 0.5)], "paint")] }, 1.5);
+        let painted = rasterize(&BrushParams { selection: None, strokes: vec![stroke(&[(0.2, 0.5), (0.8, 0.5)], "paint")] }, 1.5);
         assert_eq!((painted.0, painted.1), (1536, 1024));
         assert_eq!(coverage(&painted, 0.5, 0.5), 255, "the middle of the stroke is fully covered");
         assert_eq!(coverage(&painted, 0.5, 0.1), 0, "far from the stroke is untouched");
-        let erased = rasterize(&BrushParams { strokes: vec![stroke(&[(0.2, 0.5), (0.8, 0.5)], "paint"), stroke(&[(0.5, 0.5)], "erase")] }, 1.5);
+        let erased = rasterize(&BrushParams { selection: None, strokes: vec![stroke(&[(0.2, 0.5), (0.8, 0.5)], "paint"), stroke(&[(0.5, 0.5)], "erase")] }, 1.5);
         assert_eq!(coverage(&erased, 0.5, 0.5), 0, "erasing over the stroke removes it");
         assert_eq!(coverage(&erased, 0.3, 0.5), 255, "the rest of the stroke stays");
     }

@@ -1,4 +1,5 @@
 "use client";
+import { ANGLE, PERCENT } from "../../ui/sliderValues";
 
 import { useEffect, useRef, useState, type Ref } from "react";
 import { motion, useReducedMotion } from "framer-motion";
@@ -14,7 +15,6 @@ import { EFFECT_BY_ID, type EffectDefinition } from "./catalog";
 import { DITHER_METHODS, DITHER_PALETTES, isDiffusionMethod, type CreativeEffect } from "./settings";
 
 const field = "ui-focus min-w-0 rounded-[7px] bg-[var(--ui-control)] px-2 text-[12px] text-[var(--ui-text)] ring-1 ring-inset ring-[var(--ui-line)]";
-const percent = (value: number) => `${Math.round(value * 100)}%`;
 
 function ColorControl({ name, value, onChange }: { name: string; value: string; onChange: (value: string) => void }) {
   return (
@@ -32,8 +32,8 @@ function LayerControls({ layer, definition, change, playing, togglePlayback }: {
   playing: boolean;
   togglePlayback: () => void;
 }) {
-  const { settings } = useEditorState();
-  const plates = settings.adjustmentLayers.filter(plate => plate.maskIds.length);
+  const {settings} = useEditorState();
+  const plates = settings.adjustmentLayers.filter(p => p.maskIds.length);
   const custom = layer.customPalette;
   const diffusion = Boolean(definition.palette && isDiffusionMethod(layer.dither));
   return (
@@ -46,7 +46,7 @@ function LayerControls({ layer, definition, change, playing, togglePlayback }: {
         </select>
       </label>
       <StyleStrip layer={layer} change={change} />
-      <DevSlider label="Opacity" min={0} max={1} step={0.01} value={layer.opacity} defaultValue={1} format={percent}
+      <DevSlider label="Opacity" min={0} max={1} step={0.01} value={layer.opacity} defaultValue={1} display={PERCENT}
         onChange={(opacity) => change({ opacity }, "Opacity")} />
       {definition.controls.map(({ key, label, initial }) => {
         if (diffusion && (key === "phase" || key === "angle")) return null;
@@ -61,9 +61,9 @@ function LayerControls({ layer, definition, change, playing, togglePlayback }: {
         );
         const min = key === "size" ? 1 : key === "angle" ? -180 : 0;
         const max = key === "size" ? 120 : key === "angle" ? 180 : 1;
-        const format = key === "angle" ? (value: number) => `${Math.round(value)}°` : key === "size" ? undefined : percent;
+        const display = key === "angle" ? ANGLE : key === "size" ? undefined : PERCENT;
         return (
-          <DevSlider key={key} label={label} min={min} max={max} step={max > 1 ? 1 : 0.01} value={layer[key]} defaultValue={initial} format={format}
+          <DevSlider key={key} label={label} min={min} max={max} step={max > 1 ? 1 : 0.01} value={layer[key]} defaultValue={initial} display={display}
             onChange={(value) => change({ [key]: value }, label)} />
         );
       })}

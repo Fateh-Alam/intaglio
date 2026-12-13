@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 
 interface PopoverProps {
   trigger: (props: { open: boolean; toggle: () => void }) => React.ReactNode;
@@ -14,6 +14,7 @@ interface PopoverProps {
 /** Lightweight anchored popover that closes on outside click or Escape. */
 export function Popover({ trigger, children, side = "top", align = "center", width = 220 }: PopoverProps) {
   const [open, setOpen] = useState(false);
+  const reduced = useReducedMotion();
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -22,7 +23,10 @@ export function Popover({ trigger, children, side = "top", align = "center", wid
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key === "Escape") {
+        setOpen(false);
+        rootRef.current?.querySelector("button")?.focus();
+      }
     };
     window.addEventListener("pointerdown", onPointer);
     window.addEventListener("keydown", onKey);
@@ -45,7 +49,7 @@ export function Popover({ trigger, children, side = "top", align = "center", wid
             initial={{ opacity: 0, y: side === "top" ? 6 : -6, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: side === "top" ? 4 : -4, scale: 0.98 }}
-            transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
+            transition={{ duration: reduced ? 0 : 0.16, ease: [0.2, 0.8, 0.2, 1] }}
             className="ui-glass absolute z-50 rounded-[12px] p-1.5"
             style={{ width, ...vertical, ...horizontal }}
           >

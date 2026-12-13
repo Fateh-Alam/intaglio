@@ -110,3 +110,39 @@ fn brush_masks_paint_where_the_stroke_went() {
     assert!(at(&out, 8, 16) > at(&original, 8, 16) + 40, "under the stroke is brighter");
     assert_eq!(at(&out, 8, 1), at(&original, 8, 1), "above the stroke is untouched");
 }
+
+#[test]
+fn detail_operates_only_inside_the_mask_and_preserves_edges() {
+    let Some(mut engine) = engine() else { return };
+    let input: Vec<_> = (0..W * H).flat_map(|i| {
+        let value = if i % W < W / 2 { 90 } else { 180 };
+        let v = if (i + i / W) % 2 == 0 { value + 4 } else { value - 4 };
+        [v, v, v, 255]
+    }).collect();
+    let photo = engine.upload(W, H, &input);
+    let run = |engine: &mut Engine, params, opacity| {
+        let settings = serde_json::from_value::<DevelopSettings>(json!({
+            "masks": [{"id": "top", "type": "linear", "params": {
+                "start": { "x": 0.5, "y": 0.4 }, "end": { "x": 0.5, "y": 0.6 }
+            }}],
+            "adjustmentLayers": [layer(&["top"], opacity, params)]
+        })).unwrap();
+        engine.render_to_rgba8(&photo, &PreparedEdit::from(&settings)).unwrap()
+    };
+    // A bypassed plate must match a photo with no layers. An enabled
+    // neutral plate still passes through half-float colour arithmetic.
+    let base = engine.render_to_rgba8(&photo, &PreparedEdit::from(&DevelopSettings::default())).unwrap();
+    let noise = run(&mut engine, json!({"noiseReduction": 1.0}), 1.0);
+    let sharpen = run(&mut engine, json!({"sharpness": 0.5}), 1.0);
+    let soften = run(&mut engine, json!({"structure": -1.0}), 1.0);
+    let muted = run(&mut engine, json!({"sharpness": 0.5}), 0.0);
+    let strength = |p: &[u8]| at(p, 4, 4).abs_diff(at(p, 5, 4));
+    assert!(strength(&noise) < strength(&base) / 2, "low-contrast noise is reduced");
+    assert!(at(&noise, 16, 4) - at(&noise, 15, 4) > 80, "strong boundary survives");
+    assert!(strength(&sharpen) > 2 * strength(&base));
+    assert!(strength(&soften) < strength(&base));
+    assert_eq!(muted, base);
+    for result in [&noise, &sharpen, &soften] {
+        assert_eq!(result[W as usize * 24 * 4..], base[W as usize * 24 * 4..]);
+    }
+}

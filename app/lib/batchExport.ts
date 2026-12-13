@@ -5,6 +5,8 @@ import type { ContainerAppId } from "../types/document";
 export interface BatchManifestItem {
   sourceName: string;
   sourceHash: string;
+  renderer?: "metal" | "webgpu" | "webgl";
+  profile?: "srgb" | "p3" | "pq";
   recipeHash: string;
   outputName: string | null;
   outputHash: string | null;

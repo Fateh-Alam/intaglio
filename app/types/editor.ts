@@ -89,6 +89,7 @@ export type ColorRangeMaskParams = {
 };
 
 export type BrushMaskParams = {
+  selection?: import("../lib/selection").Selection;
   strokes: BrushStroke[];
 };
 
@@ -184,10 +185,12 @@ export interface EditorSettings {
   grain: number;
   vignette: number;
   sharpness: number;
+  noiseReduction: number;
   dehaze: number;
   aberration: number;
   structure: number;
   filmBorder: boolean;
+  filmBorderStrength: number;
   filmToeStrength: number;
   filmToeLength: number;
   filmShoulderStrength: number;
@@ -195,6 +198,7 @@ export interface EditorSettings {
   filmGamma: number;
   colorCrossover: number;
   lumaDesat: number;
+  lightCurve?: boolean;
   curvePoints: CurvePoints;
   colorGrading: ColorGradingSettings;
   compareEnabled: boolean;
@@ -295,7 +299,7 @@ export interface WatermarkSettings {
 }
 
 export interface HistogramData {
-  scopeSample?: { pixels: Uint8Array; width: number; height: number };
+  scopeSample?: { metal?: boolean; pixels: Uint8Array; width: number; height: number };
   rgb: [number[], number[], number[]];
   luma: number[];
   shadowClipPct: number;

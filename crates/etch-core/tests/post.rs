@@ -199,3 +199,64 @@ fn out_of_gamut_colour_before_a_film_look_never_blacks_out_the_glow() {
     let black = out.chunks(4).filter(|p| p[..3] == [0, 0, 0]).count();
     assert!(black < (W * H / 20) as usize, "{black} black pixels");
 }
+
+#[test]
+fn border_opacity_and_beam_strength_are_continuous() {
+    let Some(mut engine) = engine() else { return };
+    let half = render_photo(&mut engine, &grey(), json!({ "filmBorder": true, "filmBorderStrength": 0.5 }));
+    // Half intensity in linear light encodes to ~92 in sRGB.
+    assert!(px(&half, 0, 32)[0].abs_diff(92) <= 2);
+    assert!(px(&half, 32, 32)[0].abs_diff(128) <= 1);
+    let faint = render_photo(&mut engine, &grey(), json!({
+        "godLightStrength": 0.0001, "godLightSpecular": 1, "godLightX": 0.5, "godLightY": 0.5
+    }));
+    assert!(faint.iter().zip(grey()).all(|(&a, b)| a.abs_diff(b) <= 2));
+}
+
+#[test]
+fn bloom_and_grain_keep_room_for_detail() {
+    let Some(mut engine) = engine() else { return };
+    let bright: Vec<u8> = (0..W * H).flat_map(|_| [224, 208, 192, 255]).collect();
+    let bloom = render_photo(&mut engine, &bright, json!({ "bloom": 1, "bloomThreshold": 0.4 }));
+    let [r, g, b] = px(&bloom, 32, 32);
+    assert!(r > 224 && r < 255 && r > g && g > b);
+    let dark: Vec<u8> = (0..W * H).flat_map(|_| [15, 21, 27, 255]).collect();
+    let grain = render_photo(&mut engine, &dark, json!({ "grain": 0.5 }));
+    assert!(grain.chunks_exact(4).all(|p| p[0] > 0 && p[2] < 48));
+}
+
+#[test]
+fn fringing_tracks_the_lens_axis() {
+    let Some(mut engine) = engine() else { return };
+    // An odd width puts a real sample on the lens axis. A 64 px image
+    // has two samples straddling it, each offset by half a pixel.
+    const SIDE: u32 = 65;
+    let bars: Vec<u8> = (0..SIDE * SIDE).flat_map(|i| {
+        let v = if i % SIDE % 8 < 4 { 36 } else { 200 };
+        [v, v, v, 255]
+    }).collect();
+    let photo = engine.upload(SIDE, SIDE, &bars);
+    let settings = DevelopSettings { aberration: 0.02, ..Default::default() };
+    let out = engine.render_to_rgba8(&photo, &PreparedEdit::from(&settings)).unwrap();
+    let difference = |x: usize| {
+        let i = ((SIDE as usize / 2) * SIDE as usize + x) * 4;
+        i16::from(out[i]) - i16::from(out[i + 2])
+    };
+    assert!(difference(32).abs() <= 1);
+    assert!(difference(8) > 30 && difference(56) < -30);
+}
+
+#[test]
+fn contrast_stocks_keep_dark_tones_distinct() {
+    let Some(mut engine) = engine() else { return };
+    let ramp: Vec<u8> = (0..W * H).flat_map(|i| {
+        let v = (i % W) as u8;
+        [v, v, v, 255]
+    }).collect();
+    for film in ["kodak_tri_x_400", "noir", "intaglio_obsidian", "fomapan_400"] {
+        let out = render_photo(&mut engine, &ramp, json!({ "filmEmulation": film }));
+        let lo = px(&out, 12, 32)[0];
+        let hi = px(&out, 54, 32)[0];
+        assert!(hi > lo + 8, "{film}: {lo} to {hi}");
+    }
+}

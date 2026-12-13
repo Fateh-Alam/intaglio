@@ -1,0 +1,67 @@
+.cover {
+  position: fixed;
+  inset: 0;
+  z-index: 105;
+  display: grid;
+  place-items: center;
+  background: #030405dc;
+  padding: clamp(6px, 2.4vw, 36px);
+}
+.panel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  color: #f6f5f2;
+  background: #191a1d;
+  width: min(1350px, 100%);
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 18px;
+  border: 1px solid #ffffff24;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.panel header, .panel footer, .panel button, .scale {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.panel header, .panel footer { justify-content: space-between; padding: 12px 16px; }
+.panel header h3 { font-size: 15px; font-weight: 600; }
+.panel footer span { display: block; font-size: 12px; color: #c1c1c5; }
+.panel footer p { color: #ffbfa5; }
+.panel button {
+  color: inherit;
+  background: #ffffff0e;
+  padding: 9px 13px;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.panel button:disabled { opacity: .45; cursor: default; }
+.panel button:not(:disabled):hover { background: #ffffff25; }
+.panel button[aria-pressed=true] { background: #ffffff30; }
+.panel button.save { color: #1b1715; background: #edb193; padding: 11px 18px; }
+.panel button.save:not(:disabled):hover { background: #fbc1a2; }
+.panel :focus-visible { outline: 2px solid #f6d7c2; outline-offset: -2px; }
+.viewport {
+  display: flex;
+  position: relative;
+  min-width: 0;
+  overflow: auto;
+  background: #0b0b0d;
+  overscroll-behavior: contain;
+}
+.viewport span { position: absolute; inset: 0; display: grid; place-items: center; }
+.viewport img { margin: auto; max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; }
+.viewport[data-zoom=true] { cursor: grab; }
+.viewport[data-zoom=true]:active { cursor: grabbing; }
+.viewport[data-zoom=true] img { max-width: none; max-height: none; flex: none; }
+@media (max-width: 500px) {
+  .panel header h3 { display: none; }
+  .panel header, .panel footer { padding: 10px; flex-wrap: wrap; }
+  .panel button { min-height: 42px; }
+  .panel button.save { flex: 1; justify-content: center; }
+}

@@ -1,7 +1,8 @@
 "use client";
 
 import React from "react";
-import { IconChevronRight, IconFileImport, IconPhotoSearch, IconSparkles, IconX } from "@tabler/icons-react";
+import { IconCircleOff, IconChevronRight, IconFileImport, IconPhotoSearch, IconAdjustmentsHorizontal, IconX } from "@tabler/icons-react";
+import { FeedbackContext } from "../../ui/Interface";
 import { Section } from "../../ui/Section";
 import { DevSlider } from "../../ui/DevSlider";
 import { IconButton } from "../../ui/Controls";
@@ -21,7 +22,7 @@ interface SectionProps {
 
 /** A compact secondary action: icon over a short label, with the explanation on hover. */
 function ActionRow({ icon, title, subtitle, onClick, as = "button", children }: { icon: React.ReactNode; title: string; subtitle: string; onClick?: () => void; as?: "button" | "label"; children?: React.ReactNode }) {
-  const className = "ui-focus group/action flex h-[54px] w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-[9px] text-center ring-1 ring-inset ring-white/[0.05] transition-colors hover:bg-white/[0.05] hover:ring-white/[0.1] focus-within:ring-[var(--ui-accent)]";
+  const className = "sg-look-action ui-focus group/action flex h-[54px] w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-[9px] text-center ring-1 ring-inset ring-white/[0.05] transition-colors hover:bg-white/[0.05] hover:ring-white/[0.1] focus-within:ring-[var(--ui-accent)]";
   const body = (
     <>
       <span className="text-[var(--ui-text-3)] transition-colors group-hover/action:text-[var(--ui-text)]">{icon}</span>
@@ -39,6 +40,7 @@ function ActionRow({ icon, title, subtitle, onClick, as = "button", children }: 
 /** The look stack: film stock and creative LUT, each with an amount. */
 export function LookSection({ dev, open, onToggle, onBrowse }: SectionProps) {
   const { settings, documentAssets, handleLutUpload, handlePaletteHeist, setIsLUTCreatorOpen, updateSettings } = useEditorState();
+  const tactile = React.useContext(FeedbackContext);
   if (dev.local) return null;
   const film = FILM_EMULATIONS.find((item) => item.id === settings.filmEmulation) ?? FILM_EMULATIONS[0];
   const hasFilm = film.id !== "none";
@@ -57,14 +59,16 @@ export function LookSection({ dev, open, onToggle, onBrowse }: SectionProps) {
       <button
         type="button"
         onClick={onBrowse}
-        className="ui-focus group/film flex w-full items-center gap-3 rounded-[10px] bg-white/[0.035] p-2 text-left ring-1 ring-inset ring-[var(--ui-line)] transition-colors hover:bg-white/[0.06]"
+        className="sg-film-key ui-focus group/film flex w-full items-center gap-3 rounded-[10px] bg-white/[0.035] p-2 text-left ring-1 ring-inset ring-[var(--ui-line)] transition-colors hover:bg-white/[0.06]"
       >
-        <span className="h-9 w-9 shrink-0 rounded-[7px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)]" style={{ background: film.swatch }} />
+        {tactile && !hasFilm
+          ? <IconCircleOff className="mx-1.5" size={23} stroke={1.5} aria-hidden />
+          : <span className="h-9 w-9 shrink-0 rounded-[7px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)]" style={{ background: film.swatch }} />}
         <span className="min-w-0 flex-1">
           <span className="block text-[10.5px] uppercase tracking-[0.08em] text-[var(--ui-text-3)]">Film</span>
-          <span className="block truncate text-[12.5px] font-medium text-[var(--ui-text)]">{hasFilm ? film.name : "None"}</span>
+          <span className="block truncate text-[12.5px] font-medium text-[var(--ui-text)]">{hasFilm ? film.name : tactile ? "No film applied" : "None"}</span>
         </span>
-        <span className="flex items-center gap-1 text-[11px] text-[var(--ui-text-3)] group-hover/film:text-[var(--ui-text-2)]">
+        <span className="sg-browse-label flex items-center gap-1 text-[11px] text-[var(--ui-text-3)] group-hover/film:text-[var(--ui-text-2)]">
           Browse <IconChevronRight size={14} />
         </span>
       </button>
@@ -75,7 +79,6 @@ export function LookSection({ dev, open, onToggle, onBrowse }: SectionProps) {
           defaultValue={1}
           min={0}
           max={1}
-          format={(value) => `${Math.round(value * 100)}`}
           onChange={(value) => dev.set("filmEmulationStrength", value, "Film Amount")}
         />
       )}
@@ -99,7 +102,6 @@ export function LookSection({ dev, open, onToggle, onBrowse }: SectionProps) {
               defaultValue={1}
               min={0}
               max={1}
-              format={(value) => `${Math.round(value * 100)}`}
               onChange={(value) => dev.set("lutStrength", value, "LUT Amount")}
             />
           </>
@@ -111,7 +113,7 @@ export function LookSection({ dev, open, onToggle, onBrowse }: SectionProps) {
             <ActionRow as="label" icon={<IconPhotoSearch size={16} stroke={1.75} />} title="Match photo" subtitle="Borrow the colors of any reference image">
               <input type="file" accept="image/*" className="sr-only" onChange={handlePaletteHeist} />
             </ActionRow>
-            <ActionRow icon={<IconSparkles size={16} stroke={1.75} />} title="Create LUT" subtitle="Build a look from lift, gamma and gain" onClick={() => setIsLUTCreatorOpen(true)} />
+            <ActionRow icon={<IconAdjustmentsHorizontal size={16} stroke={1.75} />} title="Create LUT" subtitle="Build a look from lift, gamma and gain" onClick={() => setIsLUTCreatorOpen(true)} />
           </div>
         )}
       </div>

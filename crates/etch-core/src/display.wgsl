@@ -33,10 +33,10 @@ fn encode_display(color: vec3<f32>, pixel: vec2<f32>, dither: f32) -> vec3<f32> 
   return clamp(dithered, vec3(0.0), vec3(1.0));
 }
 
-fn tint_display(encoded: vec3<f32>, clipping: bool, coverage: f32) -> vec3<f32> {
-  var color = encoded;
+fn tint_display(encoded: vec3<f32>, clipping: bool, coverage: f32, preview: vec3<f32>) -> vec3<f32> {
+  var color = preview;
   if (clipping) {
-    let high = max(color.r, max(color.g, color.b));
+    let high = max(encoded.r, max(encoded.g, encoded.b));
     if (high >= 0.994) { color = vec3(1.0, 0.2, 0.16); }
     else if (high <= 0.006) { color = vec3(0.12, 0.38, 1.0); }
   }

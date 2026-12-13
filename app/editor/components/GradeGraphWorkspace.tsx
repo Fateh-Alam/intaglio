@@ -6,7 +6,7 @@ import "@xyflow/react/dist/style.css";
 import type { GradeNode, GradeGraph } from "../../types/document";
 import { nodeOutputPort, validateGradeGraph } from "../../lib/gradeGraph";
 
-type GradeFlowNode = Node<{ gradeNode: GradeNode }, "grade">;
+type GradeFlowNode = Node<{ gradeNode: GradeNode; label: string }, "grade">;
 
 function GradeNodeCard({ data, selected }: NodeProps<GradeFlowNode>): React.ReactElement {
   const node = data.gradeNode;
@@ -16,7 +16,7 @@ function GradeNodeCard({ data, selected }: NodeProps<GradeFlowNode>): React.Reac
       className={`min-w-40 rounded-[10px] bg-[var(--ui-panel)] px-3 py-2 shadow-xl ring-1 ring-inset ${
         selected ? "ring-[var(--ui-accent)]" : "ring-[var(--ui-line-strong)]"
       }`}
-      aria-label={`${node.name} ${node.kind} node`}
+      aria-label={`${data.label} node`}
     >
       {node.kind !== "source" && (output === "image" || ["mask-add", "mask-subtract", "mask-intersect"].includes(node.kind)) && (
         <Handle
@@ -30,8 +30,7 @@ function GradeNodeCard({ data, selected }: NodeProps<GradeFlowNode>): React.Reac
       {node.kind === "plate-composite" && (
         <Handle type="target" position={Position.Top} id="mask" className="!bg-cyan-400" aria-label="mask input" />
       )}
-      <div className="text-[10px] font-medium uppercase tracking-[0.08em] text-[var(--ui-text-3)]">{node.kind}</div>
-      <div className="mt-0.5 text-[12.5px] font-medium text-[var(--ui-text)]">{node.name}</div>
+      <div className="text-[12.5px] font-medium text-[var(--ui-text)]">{data.label}</div>
       <div className="ui-num mt-1.5 text-[10.5px] text-[var(--ui-text-3)]">
         {output === "mask" ? "Mask reference" : `${node.enabled ? "Active" : "Bypassed"} · ${Math.round(node.opacity * 100)}%`}
       </div>
@@ -53,11 +52,13 @@ const nodeTypes = { grade: GradeNodeCard };
 export function GradeGraphWorkspace({
   graph,
   selectedNodeId,
+  getNodeLabel,
   onSelectNode,
   onMoveNode,
 }: {
   graph: GradeGraph;
   selectedNodeId: string | null;
+  getNodeLabel: (node: GradeNode) => string;
   onSelectNode: (id: string) => void;
   onMoveNode: (id: string, position: { x: number; y: number }) => void;
 }): React.ReactElement {
@@ -70,9 +71,9 @@ export function GradeGraphWorkspace({
         type: "grade",
         position: gradeNode.position ?? { x: index * 190, y: 80 },
         selected: gradeNode.id === selectedNodeId,
-        data: { gradeNode },
+        data: { gradeNode, label: getNodeLabel(gradeNode) },
       })),
-    [graph.nodes, selectedNodeId]
+    [graph.nodes, selectedNodeId, getNodeLabel]
   );
   const edges = useMemo(
     () =>

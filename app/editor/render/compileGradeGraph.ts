@@ -4,7 +4,7 @@ import { nodeOutputPort, validateGradeGraph } from '../../lib/gradeGraph';
 
 const supported = new Set(['source', 'geometry', 'develop', 'curve', 'oklch-mixer', 'color-wheels', 'lut', 'plate-composite', 'film', 'halation', 'bloom', 'optical', 'sharpen', 'display-transform', 'output']);
 /**
- * Compile only executable serial image paths. Never silently flatten branches.
+ * Compile the ordered nodes. Mixer runs explicitly share the first node’s input.
  * Mask nodes are side inputs on Plate Composite's mask port; the plate pipeline
  * renders them, so they are validated here but not part of the image chain.
  */
@@ -18,6 +18,8 @@ export function compileGradeGraph(graph: GradeGraph): GradeNode[] {
   while (true) {
     if (!supported.has(node.kind)) throw new Error(`${node.kind} is not supported by the serial grader yet.`);
     if (!Number.isFinite(node.opacity) || node.opacity < 0 || node.opacity > 1) throw new Error('Node opacity must be between 0 and 1.');
+    if (node.mixWithPrevious && !["parallel","layer"].includes(node.mixWithPrevious)) throw new Error("Unknown mixer.");
+    if (node.maskPlateId !== undefined && typeof node.maskPlateId !== "string") throw new Error("Invalid grade mask.");
     validateGradeNodeParams(node);
     ordered.push(node);
     if (node.kind === 'output') break;
@@ -30,7 +32,7 @@ export function compileGradeGraph(graph: GradeGraph): GradeNode[] {
   if (ordered.length !== imageNodes.length) throw new Error('Remove disconnected nodes before rendering.');
   if (ordered[1]?.kind !== 'geometry' || ordered.at(-2)?.kind !== 'display-transform') throw new Error('Geometry must follow Source and Display must precede Output.');
   for (const node of ordered.filter(node => ['source', 'geometry', 'display-transform', 'output'].includes(node.kind))) {
-    if (!node.enabled || node.opacity !== 1) throw new Error(`${node.name} is a required pipeline stage.`);
+    if (!node.enabled || node.opacity !== 1 || node.maskPlateId || node.mixWithPrevious) throw new Error(`${node.name} is a required pipeline stage.`);
   }
   // V2 documents predate the explicit LUT node; retain their existing look.
   if (!ordered.some(node => node.kind === 'lut')) {

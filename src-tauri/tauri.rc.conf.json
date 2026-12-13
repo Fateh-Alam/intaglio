@@ -1,0 +1,30 @@
+{
+  "productName": "Silvergrain RC",
+  "identifier": "com.fatehalam.silvergrain.rc",
+  "bundle": {
+    "fileAssociations": [],
+    "createUpdaterArtifacts": false
+  },
+  "plugins": {
+    "updater": {
+      "endpoints": []
+    }
+  },
+  "version": "1.0.0-rc.10",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Silvergrain RC",
+        "url": "editor/",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1024,
+        "minHeight": 680,
+        "center": true,
+        "backgroundColor": "#141415",
+        "dragDropEnabled": false
+      }
+    ]
+  }
+}

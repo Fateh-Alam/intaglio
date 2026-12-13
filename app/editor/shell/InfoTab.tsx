@@ -26,7 +26,7 @@ export function InfoTab() {
     setAssetMetadata((current) => ({ ...current, [key]: value }));
 
   return (
-    <div className="ui-scroll h-full space-y-5 overflow-y-auto px-3.5 pb-6 pt-2">
+    <div className="sg-info ui-scroll h-full space-y-5 overflow-y-auto px-3.5 pb-6 pt-2">
       <div>
         <div className="truncate text-[13px] font-semibold">{imageName}</div>
         {imageInfo && (
@@ -43,6 +43,7 @@ export function InfoTab() {
               <button
                 type="button"
                 role="radio"
+                aria-label={label.label}
                 aria-checked={assetMetadata.colorLabel === label.id}
                 onClick={() => set("colorLabel", label.id)}
                 className={`ui-focus grid h-6 w-6 place-items-center rounded-full transition-transform hover:scale-110 ${assetMetadata.colorLabel === label.id ? "ring-2 ring-white ring-offset-2 ring-offset-[var(--ui-panel)]" : ""}`}

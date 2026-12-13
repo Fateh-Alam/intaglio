@@ -48,6 +48,7 @@ function mediaMap(runtime: RuntimeAssetStore, ref: AssetReference) {
     case "font": return runtime.fontFiles;
     case "comparison": return runtime.comparisonFiles;
     case "exposure": return runtime.exposureFiles;
+    case "photo-tool": return runtime.photoFiles;
     default: return undefined;
   }
 }

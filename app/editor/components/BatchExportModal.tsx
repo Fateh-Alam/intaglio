@@ -7,15 +7,28 @@ import { useEditorState } from "../hooks/useEditorState";
 import { ExportEngine } from "../render/ExportEngine";
 import { allocateBatchFilename, createBatchZip, type BatchManifest, type BatchManifestItem } from "../../lib/batchExport";
 import { decodeRawFile, isRawFile, STILL_FILE_ACCEPT } from "../../lib/rawDecoder";
+import { DEFAULT_RAW_DEVELOP_STATE, type RawDevelopState } from "../../types/document";
 import { sha256Hex } from "../../lib/crypto";
 import { FORMAT } from "../../lib/brand";
 import { serializeEditorSettings } from "../pageTypes";
-import { createLinearSourceTexture, loadImageTexture, type LinearSourceBuffer } from "../render/sourceTexture";
+import { loadExportSource, loadImageTexture, type LinearSourceBuffer } from "../render/sourceTexture";
 import { beginExport, saveExport, endExport } from "../../lib/batchFolder";
 import { isDesktopApp, saveFile, showError } from "../../lib/platform";
 
 type ItemStatus = "queued" | "developing" | "rendering" | "complete" | "failed" | "cancelled";
 interface QueueItem { id: string; file: File; status: ItemStatus; progress: number; detail: string; outputName?: string }
+
+// Only custom white balance is an edit. In camera mode each file supplies
+// its own temperature, tint and orientation during decoding.
+export function batchRawSettings(state: RawDevelopState): RawDevelopState {
+  if (!state.enabled) return DEFAULT_RAW_DEVELOP_STATE;
+  return {
+    ...state,
+    orientation: DEFAULT_RAW_DEVELOP_STATE.orientation,
+    temperature: state.whiteBalance === "custom" ? state.temperature : DEFAULT_RAW_DEVELOP_STATE.temperature,
+    tint: state.whiteBalance === "custom" ? state.tint : DEFAULT_RAW_DEVELOP_STATE.tint,
+  };
+}
 
 const loadTexture = async (blob: Blob): Promise<{ texture: THREE.Texture; url: string }> => {
   const url = URL.createObjectURL(blob);
@@ -28,8 +41,10 @@ const loadTexture = async (blob: Blob): Promise<{ texture: THREE.Texture; url: s
 };
 
 export function BatchExportModal(): React.ReactElement | null {
-  const { isBatchExportOpen, setIsBatchExportOpen, settings, exportFormat, exportQuality, exportScale, textOverlay, watermark } = useEditorState();
-  const { gradeGraph } = useEditorState();
+  const {
+    isBatchExportOpen, setIsBatchExportOpen, settings, gradeGraph, rawDevelop,
+    exportFormat, exportProfile, exportQuality, exportScale, textOverlay, watermark,
+  } = useEditorState();
   const [items, setItems] = React.useState<QueueItem[]>([]);
   const [isRunning, setIsRunning] = React.useState(false);
   const abortRef = React.useRef<AbortController | null>(null);
@@ -74,6 +89,7 @@ export function BatchExportModal(): React.ReactElement | null {
       const extension = exportFormat.split("/")[1].replace("jpeg", "jpg");
       const pending = items.filter((item) => item.status !== "complete");
       let cursor = 0;
+      const rawSettings = batchRawSettings(rawDevelop);
       let rawTail = Promise.resolve();
 
       const withRawSlot = async <T,>(operation: () => Promise<T>): Promise<T> => {
@@ -96,7 +112,7 @@ export function BatchExportModal(): React.ReactElement | null {
           if (isRawFile(item.file)) {
             updateItem(item.id, { status: "developing", progress: 0.1, detail: "Developing RAW" });
             const developed = await withRawSlot(() =>
-              decodeRawFile(item.file, undefined, controller.signal, (progress, stage) =>
+              decodeRawFile(item.file, rawSettings, controller.signal, (progress, stage) =>
                 updateItem(item.id, { progress: progress * 0.45, detail: stage })
               )
             );
@@ -105,7 +121,7 @@ export function BatchExportModal(): React.ReactElement | null {
           }
           updateItem(item.id, { status: "rendering", progress: 0.55, detail: "Rendering grade" });
           if (rawSource) {
-            texture = createLinearSourceTexture(rawSource);
+            texture = await loadExportSource("",rawSource);
           } else {
             const loaded = await loadTexture(item.file);
             texture = loaded.texture;
@@ -115,10 +131,13 @@ export function BatchExportModal(): React.ReactElement | null {
           dimensions ??= { width: image.width ?? 0, height: image.height ?? 0 };
           const engine = new ExportEngine();
           let output: Blob;
+          let renderer: BatchManifestItem["renderer"];
+          const profile = exportFormat === "image/png" ? exportProfile : "srgb";
           try {
             output = await engine.exportImage(texture, settings, {
               gradeGraph,
               format: exportFormat,
+              profile, onRenderer: value => { renderer = value; },
               quality: exportQuality / 100,
               scale: exportScale,
               overlays: { text: textOverlay, watermark },
@@ -132,7 +151,7 @@ export function BatchExportModal(): React.ReactElement | null {
           if (destination !== null) outputName = await saveExport(destination, outputName, await output.arrayBuffer());
           else outputs.set(outputName, output);
           const outputHash = await sha256Hex(output);
-          manifestItems.push({ sourceName: item.file.name, sourceHash, recipeHash, outputName, outputHash, dimensions, warnings: [], failure: null });
+          manifestItems.push({ sourceName: item.file.name, sourceHash, recipeHash, outputName, outputHash, dimensions, renderer, profile, warnings: [], failure: null });
           updateItem(item.id, { status: "complete", progress: 1, detail: "Complete", outputName });
         } catch (error) {
           const cancelled = controller.signal.aborted || (error instanceof DOMException && error.name === "AbortError");
@@ -153,7 +172,9 @@ export function BatchExportModal(): React.ReactElement | null {
           await processItem(item);
         }
       };
-      await Promise.all([worker(), worker()]);
+      // Keep one large negative in memory while rendering on the Mac.
+      if (isDesktopApp() && navigator.platform.startsWith("Mac") && pending.some(item => isRawFile(item.file) || item.file.size > 32*1024*1024)) await worker();
+      else await Promise.all([worker(), worker()]);
       if (controller.signal.aborted) {
         for (const item of pending.slice(cursor)) {
           const sourceHash = await sha256Hex(item.file);
@@ -204,7 +225,7 @@ export function BatchExportModal(): React.ReactElement | null {
               Local batch export
             </h3>
             <p className="mt-1 text-[12px] text-[var(--ui-text-2)]">
-              Applies your current grade locally in parallel; RAW files decode on a background worker.
+              Applies this grade to each photo on your device. RAW files develop in the background.
             </p>
           </div>
           <button

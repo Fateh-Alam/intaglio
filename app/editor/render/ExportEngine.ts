@@ -1,17 +1,20 @@
-import { usesTouchControls } from "../../lib/platform";
+import { loadRenderSource, originals } from "./sourceTexture";
+import { isDesktopApp, usesTouchControls } from "../../lib/platform";
 import * as THREE from 'three';
 import { IntaglioRenderer } from './IntaglioRenderer';
 import { EditorSettings } from '../../types/editor';
 import type { TextOverlaySettings } from '../../components/CinematicTextOverlay';
 import type { WatermarkSettings } from '../../types/editor';
-import { ensureOverlayFonts, renderOverlays } from './overlayCompositor';
+import { ensureOverlayFonts, renderOverlayBand, renderOverlays } from './overlayCompositor';
 import { encodeCanvasWasm } from './wasmCodecs';
 import { hasCreativeEffects } from '../effects/settings';
 import { cropSize } from '../../lib/cropGeometry';
-import { glowPadding } from './glowLayout';
+import { detailPadding, glowPadding, opticalPadding } from './glowLayout';
 import { dimensionsFromRenderInput } from './RenderPass';
 
 export interface ExportOptions {
+  onRenderer?: (renderer:"metal"|"webgpu"|"webgl")=>void;
+  profile?: import("./metalExport").OutputProfile;
   gradeGraph?: import("../../types/document").GradeGraph;
   format: 'image/jpeg' | 'image/png' | 'image/webp';
   quality?: number; // 0 to 1
@@ -66,7 +69,8 @@ export class ExportEngine {
   public async exportImage(
     sourceTexture: THREE.Texture,
     settings: EditorSettings,
-    options: ExportOptions
+    options: ExportOptions,
+    allowNative = true
   ): Promise<Blob> {
     throwIfCancelled(options.signal);
     const img = sourceTexture.image as HTMLImageElement | undefined;
@@ -77,6 +81,56 @@ export class ExportEngine {
     const targetWidth = options.width || cropped.width;
     const targetHeight = options.height || cropped.height;
 
+    if (allowNative && isDesktopApp() && navigator.platform.startsWith("Mac") && !options.tileInfo && !options.maxTileSize) {
+      try {
+        const original = originals.get(sourceTexture);
+        const full = cropSize(original?.width ?? imgWidth, original?.height ?? imgHeight, settings.crop, options.scale || 1);
+        const { metalExport } = await import("./metalExport");
+        const result = await metalExport(sourceTexture,settings,options,options.width || full.width,options.height || full.height);
+        throwIfCancelled(options.signal);
+        options.onRenderer?.("metal");
+        return result;
+      } catch(error) {
+        throwIfCancelled(options.signal);
+        if (options.profile && options.profile !== "srgb") throw new Error("The requested 16-bit output could not be rendered. " + String(error));
+        const original = originals.get(sourceTexture);
+        if (original && (original.width !== imgWidth || original.height !== imgHeight)) {
+          throw new Error("The full-resolution source could not be rendered. " + String(error));
+        }
+        console.warn("Using the WebGL export path.",error);
+      }
+    }
+    if (options.profile && options.profile !== "srgb") throw new Error("Wide output requires the Mac Metal renderer.");
+    const original = originals.get(sourceTexture);
+    if (original?.deferred) {
+      const {width,height,raw,url} = original;
+      const max = this.getRenderer(1,1).capabilities.maxTextureSize;
+      if (Math.max(width,height)>max) throw new Error("The original exceeds the fallback renderer’s texture limit.");
+      const full = await loadRenderSource(url!,raw?{width,height,pixels:raw}:null,max);
+      try { return await this.exportImage(full,settings,options,false); }
+      finally { full.dispose(); }
+    }
+    if (!isDesktopApp() && navigator.gpu && !usesTouchControls() && !options.tileInfo && !options.maxTileSize) {
+      try {
+        const {webDevelop} = await import("./webDevelop");
+        const canvas = await webDevelop(sourceTexture,settings,options,targetWidth,targetHeight);
+        if (canvas) {
+          if (options.overlays) {
+            await ensureOverlayFonts(options.overlays);
+            renderOverlays(canvas.getContext("2d")!, targetWidth,targetHeight,options.overlays);
+          }
+          throwIfCancelled(options.signal);
+          const result = await this.encode(canvas,options.format,options.quality ?? .92);
+          options.onRenderer?.("webgpu");
+          return result;
+        }
+      } catch (error) {
+        throwIfCancelled(options.signal);
+        if(options.onRenderer)console.debug("WebGPU fallback",error);
+        // Retain WebGL for browsers without a compatible device or shader cache.
+      }
+    }
+    options.onRenderer?.("webgl");
     const renderer = this.getRenderer(1, 1);
     const hardwareLimit = renderer.capabilities.maxTextureSize || 4096;
     const creative = Boolean(settings.secondExposure) || hasCreativeEffects(settings.creativeEffects);
@@ -157,70 +211,89 @@ export class ExportEngine {
     totalHeight: number,
     maxSize: number
   ): Promise<Blob> {
-    const stitchCanvas = document.createElement('canvas');
-    stitchCanvas.width = totalWidth;
-    stitchCanvas.height = totalHeight;
-    const stitchCtx = stitchCanvas.getContext('2d', { willReadFrequently: true });
-    if (!stitchCtx) throw new Error('Cannot allocate this image. Choose a smaller scale.');
-
     const baseline = Math.min(128, Math.max(32, Math.ceil(Math.max(totalWidth, totalHeight) * 0.002)));
     const source = dimensionsFromRenderInput(sourceTexture);
     const { width, height } = cropSize(source.width, source.height, settings.crop);
-    const glow = glowPadding(settings, options.gradeGraph) * Math.max(totalWidth / width, totalHeight / height);
-    const effectOverlap = Math.min(Math.max(0, Math.floor((maxSize - 4) / 8) * 4), Math.ceil(Math.max(baseline, glow) / 4) * 4);
+    const glow = glowPadding(settings, options.gradeGraph, { width, height }, { width: totalWidth, height: totalHeight });
+    const optical = opticalPadding(settings, totalWidth, totalHeight, options.gradeGraph);
+    const detail = detailPadding(settings, Math.max(totalWidth, totalHeight), options.gradeGraph);
+    const effectOverlap = Math.ceil(Math.max(baseline, glow + detail + optical) / 4) * 4;
+    // A wide stack must not silently truncate its halo or shrink to 1 px tiles.
+    const limit = this.renderer!.capabilities.maxTextureSize;
+    maxSize = Math.min(limit, Math.max(maxSize, effectOverlap * 2 + Math.min(256, Math.floor(maxSize / 2))));
+    if (maxSize < effectOverlap * 2 + 4) throw new Error("This detail stack needs more graphics memory. Choose a smaller export scale.");
     const coreSize = Math.max(1, Math.floor((maxSize - effectOverlap * 2) / 4) * 4);
     const tilesX = Math.ceil(totalWidth / coreSize);
-    const tilesY = Math.ceil(totalHeight / coreSize);
-
-    for (let ty = 0; ty < tilesY; ty++) {
-      for (let tx = 0; tx < tilesX; tx++) {
-        throwIfCancelled(options.signal);
-        const coreX = tx * coreSize;
-        const coreY = ty * coreSize;
-        const coreW = Math.min(coreSize, totalWidth - coreX);
-        const coreH = Math.min(coreSize, totalHeight - coreY);
-        const leftOverlap = Math.min(effectOverlap, coreX);
-        const topOverlap = Math.min(effectOverlap, coreY);
-        const rightOverlap = Math.min(effectOverlap, totalWidth - (coreX + coreW));
-        const bottomOverlap = Math.min(effectOverlap, totalHeight - (coreY + coreH));
-        const tileX = coreX - leftOverlap;
-        const tileY = coreY - topOverlap;
-        const tileW = coreW + leftOverlap + rightOverlap;
-        const tileH = coreH + topOverlap + bottomOverlap;
-
-        const tileOptions: ExportOptions = {
-          ...options,
-          format: 'image/png',
-          quality: 1,
-          overlays: undefined,
-          scale: 1,
-          width: tileW,
-          height: tileH,
-          tileInfo: {
-            fullWidth: totalWidth,
-            fullHeight: totalHeight,
-            offsetX: tileX,
-            offsetY: tileY,
-            tileWidth: tileW,
-            tileHeight: tileH
-          }
-        };
-
-        const tileImg = this.renderRegion(sourceTexture, settings, tileOptions, tileW, tileH);
-        throwIfCancelled(options.signal);
-        stitchCtx.drawImage(tileImg, leftOverlap, topOverlap, coreW, coreH, coreX, coreY, coreW, coreH);
-      }
-    }
-
-    if (options.overlays) {
-      await ensureOverlayFonts(options.overlays);
-      throwIfCancelled(options.signal);
-      renderOverlays(stitchCtx, totalWidth, totalHeight, options.overlays);
-    }
-
     const quality = options.quality ?? 0.92;
-    throwIfCancelled(options.signal);
-    return this.encode(stitchCanvas, options.format, quality);
+    // A 100 MP stitch canvas, getImageData and WASM heap would each hold
+    // another 400 MB. JPEG restart intervals let us retire rows as we go.
+    // The explicit tile-size override exercises this path on the QA fixture.
+    const stream = options.format === "image/jpeg" && !usesTouchControls() &&
+      (totalWidth * totalHeight > 16_000_000 || options.maxTileSize !== undefined);
+    const bands = stream ? new (await import("./jpegBands")).JpegBands(totalWidth, totalHeight, quality) : null;
+    const rows = bands ? Math.min(256, 8 * Math.floor(coreSize / 8), 8 * Math.floor(65535 / Math.ceil(totalWidth / 8))) : coreSize;
+    if (rows <= 0) throw new Error("This image is too wide to encode in strips.");
+    if (options.overlays) await ensureOverlayFonts(options.overlays);
+    const stitchCanvas = document.createElement('canvas');
+    stitchCanvas.width = totalWidth;
+    stitchCanvas.height = bands ? Math.min(rows, totalHeight) : totalHeight;
+    const stitchCtx = stitchCanvas.getContext('2d', { willReadFrequently: true });
+    if (!stitchCtx) throw new Error('Cannot allocate this image. Choose a smaller scale.');
+
+    try {
+      for (let coreY = 0; coreY < totalHeight; coreY += rows) {
+        const coreH = Math.min(rows, totalHeight - coreY);
+        if (bands) {
+          if (coreH !== stitchCanvas.height) stitchCanvas.height = coreH;
+          else stitchCtx.clearRect(0, 0, totalWidth, coreH);
+        }
+        for (let tx = 0; tx < tilesX; tx++) {
+          throwIfCancelled(options.signal);
+          const coreX = tx * coreSize;
+          const coreW = Math.min(coreSize, totalWidth - coreX);
+          const leftOverlap = Math.min(effectOverlap, coreX);
+          const topOverlap = Math.min(effectOverlap, coreY);
+          const rightOverlap = Math.min(effectOverlap, totalWidth - (coreX + coreW));
+          const bottomOverlap = Math.min(effectOverlap, totalHeight - (coreY + coreH));
+          const tileX = coreX - leftOverlap;
+          const tileY = coreY - topOverlap;
+          const tileW = coreW + leftOverlap + rightOverlap;
+          const tileH = coreH + topOverlap + bottomOverlap;
+
+          const tileOptions: ExportOptions = {
+            ...options,
+            format: 'image/png',
+            quality: 1,
+            overlays: undefined,
+            scale: 1,
+            width: tileW,
+            height: tileH,
+            tileInfo: {
+              fullWidth: totalWidth,
+              fullHeight: totalHeight,
+              offsetX: tileX,
+              offsetY: tileY,
+              tileWidth: tileW,
+              tileHeight: tileH
+            }
+          };
+
+          const tileImg = this.renderRegion(sourceTexture, settings, tileOptions, tileW, tileH);
+          throwIfCancelled(options.signal);
+          stitchCtx.drawImage(tileImg, leftOverlap, topOverlap, coreW, coreH, coreX, bands ? 0 : coreY, coreW, coreH);
+        }
+        if (bands) {
+          if (options.overlays) renderOverlayBand(stitchCtx, totalWidth, totalHeight, coreY, options.overlays);
+          await bands.append(stitchCanvas);
+        }
+        // Yield to input and to the cancel action between rows of tiles.
+        if (coreY + coreH < totalHeight) await new Promise<void>(resolve => setTimeout(resolve, 0));
+      }
+      throwIfCancelled(options.signal);
+      if (bands) return bands.finish();
+      if (options.overlays) renderOverlays(stitchCtx, totalWidth, totalHeight, options.overlays);
+      return await this.encode(stitchCanvas, options.format, quality);
+    } finally { stitchCanvas.width = stitchCanvas.height = 1; }
   }
 
   private async encode(canvas: HTMLCanvasElement, format: ExportOptions["format"], quality: number) {

@@ -12,7 +12,7 @@ export const INTAGLIO_FORMAT_VERSION = "2.0.0" as const;
 export const MAX_CONTAINER_BYTES = 1_073_741_824;
 export const MAX_CONTAINER_ENTRIES = 10_000;
 
-export type AssetKind = "source" | "lut" | "font" | "preview" | "comparison" | "exposure";
+export type AssetKind = "source" | "lut" | "font" | "preview" | "comparison" | "exposure" | "photo-tool";
 
 export interface AssetReference {
   id: string;
@@ -50,7 +50,7 @@ export interface RawDevelopState {
   highlightMode: "clip" | "blend" | "reconstruct";
   blackLevel: number | null;
   whiteLevel: number | null;
-  decoder: { name: "libraw"; version: string; cameraSupported: boolean } | null;
+  decoder: { name: "libraw" | "apple-raw"; version: string; cameraSupported: boolean } | null;
 }
 
 export interface GeometryState {
@@ -123,6 +123,9 @@ interface GradeNodeBase<TKind extends GradeNodeKind, TParams> {
   enabled: boolean;
   opacity: number;
   params: TParams;
+  /** Share the preceding grade's input and combine the outputs. */
+  mixWithPrevious?: "parallel" | "layer";
+  maskPlateId?: string;
   position?: { x: number; y: number };
 }
 
@@ -205,6 +208,7 @@ export interface ExportProfile {
   id: string;
   name: string;
   format: "image/jpeg" | "image/png" | "image/webp";
+  colorProfile?: "srgb" | "p3" | "pq";
   width: number | null;
   height: number | null;
   scale: number;
@@ -246,6 +250,7 @@ export interface IntaglioDocumentV2 {
   virtualCopies: DocumentVirtualCopy[];
   activeVirtualCopyId: string | null;
   metadata: Record<string, string | number | string[] | null>;
+  photoTools?: import("../lib/photoSessions").SavedPhotoTools;
   editorSettingsSnapshot: SerializableEditorSettings;
   createdAt: string;
   updatedAt: string;
@@ -268,6 +273,7 @@ export interface RuntimeAssetStore {
   fontFiles: Map<string, Blob>;
   comparisonFiles: Map<string, Blob>;
   exposureFiles?: Map<string, Blob>;
+  photoFiles?: Map<string, Blob>;
   rawWorkingBuffer?: { width: number; height: number; pixels: Uint16Array };
 }
 

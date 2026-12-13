@@ -23,7 +23,7 @@ struct Params {
   film_gamma: f32,
   color_crossover: f32,
   luma_desat: f32,
-  _pad: f32,
+  light_curve: f32,
   // Where the photo lands in the target, in clip space: left, bottom, right, top.
   rect: vec4<f32>,
   // Per mixer band: hue shift (radians), chroma offset, lightness offset.
@@ -32,7 +32,7 @@ struct Params {
   grading: array<vec4<f32>, 3>,
   // Grading balance, skin protection, tone curve on, mixer on.
   switches: vec4<f32>,
-  // Grading on.
+  // Grading on, local sharpness, local structure, local noise reduction.
   switches2: vec4<f32>,
   // Creative LUT: strength, size, on.
   lut: vec4<f32>,
@@ -135,11 +135,23 @@ fn contrast_slope(contrast: f32) -> f32 {
   return 0.5 + 0.5 * u + 0.25 * u * u;
 }
 
-fn apply_log_contrast(color: vec3<f32>, contrast: f32, pivot: f32) -> vec3<f32> {
+fn peak_rgb(c: vec3<f32>) -> f32 {
+  return max(c.r, max(c.g, c.b));
+}
+
+// Keep the slope at middle grey, join two rational segments there and
+// anchor black and white. A single luminance gain preserves channel ratios.
+fn apply_contrast(color: vec3<f32>, contrast: f32, pivot: f32) -> vec3<f32> {
   if (contrast == 0.0) { return color; }
-  let log_color = log2(max(color, vec3(1e-6)));
-  let log_pivot = log2(pivot);
-  return exp2((log_color - log_pivot) * contrast_slope(contrast) + log_pivot);
+  let y = max(luma709(color), 0.0);
+  let k = contrast_slope(contrast) - 1.0;
+  if (y >= 1.0) { return color; }
+  if (y < pivot) {
+    return color / (1.0 + k * (1.0 - y / pivot));
+  }
+  let headroom = max(0.0, 1.0 - select(y, peak_rgb(color), k > 0.0));
+  let change = k * (y - pivot);
+  return color * (1.0 + headroom * change / (y * (1.0 - pivot + change)));
 }
 
 fn apply_highlights(color: vec3<f32>, amount: f32) -> vec3<f32> {
@@ -150,16 +162,13 @@ fn apply_highlights(color: vec3<f32>, amount: f32) -> vec3<f32> {
 
 fn protect_highlights(original: vec3<f32>, adjusted: vec3<f32>, strength: f32) -> vec3<f32> {
   if (strength == 0.0) { return adjusted; }
-  let y_orig = max(luma709(original), 0.0);
-  let y_adj = max(luma709(adjusted), 0.0);
-  if (y_adj <= y_orig) { return adjusted; }
-  let knee = 0.50;
-  if (y_adj <= knee) { return adjusted; }
-  let excess = y_adj - knee;
-  let headroom = max(1.0 - knee, 0.01);
-  let rolled_y = knee + headroom * (excess / (excess + headroom));
-  let target_y = mix(y_adj, max(y_orig, rolled_y), strength);
-  return adjusted * (target_y / max(y_adj, 1e-6));
+  // A saturated lamp can clip an individual channel well below white luma.
+  let before = peak_rgb(original);
+  let peak = peak_rgb(adjusted);
+  if (peak <= before || peak <= 0.5) { return adjusted; }
+  let excess = peak - 0.5;
+  let rolled = 0.5 + 0.5 * excess / (excess + 0.5);
+  return adjusted * (mix(peak, max(before, rolled), strength) / peak);
 }
 
 fn apply_shadows(color: vec3<f32>, amount: f32) -> vec3<f32> {
@@ -186,32 +195,40 @@ fn apply_blacks(color: vec3<f32>, blacks: f32) -> vec3<f32> {
   return color * exp2(blacks * 2.0 * w);
 }
 
-fn apply_vibrance(color: vec3<f32>, amount: f32) -> vec3<f32> {
-  if (amount == 0.0) { return color; }
-  let lab = linear_srgb_to_oklab(max(color, vec3(0.0)));
-  let chroma = length(lab.yz);
-  let hue = atan2(lab.z, lab.y);
-  let weight = 1.0 - smoothstep(0.02, 0.22, chroma);
-  let new_chroma = chroma * max(0.0, 1.0 + amount * weight);
-  return oklab_to_linear_srgb(vec3(lab.x, new_chroma * cos(hue), new_chroma * sin(hue)));
+// Chroma soft knee. Preserve a little room at both ends of the range.
+fn limit_chroma(color: vec3<f32>, graded: vec3<f32>) -> vec3<f32> {
+  let delta = graded - color;
+  let up = delta / max(abs(1.0 - color), vec3(1e-6));
+  let down = -delta / max(abs(color), vec3(1e-6));
+  let demand = peak_rgb(max(up, down));
+  if (demand <= 0.65) { return graded; }
+  let allowed = 0.90 - 0.0625 / (demand - 0.40);
+  return color + delta * (allowed / demand);
 }
 
-fn apply_saturation(color: vec3<f32>, amount: f32) -> vec3<f32> {
-  if (amount == 0.0) { return color; }
-  let lab = linear_srgb_to_oklab(max(color, vec3(0.0)));
-  return oklab_to_linear_srgb(vec3(lab.x, lab.yz * max(0.0, 1.0 + amount)));
+// Scale both OKLab colour axes together. A neutral has no hue to resolve.
+// Ease positive boosts into the available RGB headroom before a channel
+// clips and turns a saturated gradient into a flat band.
+fn apply_chroma(color: vec3<f32>, vibrance: f32, saturation: f32) -> vec3<f32> {
+  if (vibrance == 0.0 && saturation == 0.0) { return color; }
+  let lab = linear_srgb_to_oklab(color);
+  let weight = 1.0 - smoothstep(0.02, 0.22, length(lab.yz));
+  let gain = max(0.0, 1.0 + vibrance * weight) * max(0.0, 1.0 + saturation);
+  if (gain == 1.0) { return color; }
+  let graded = oklab_to_linear_srgb(vec3(lab.x, lab.yz * gain));
+  if (gain < 1.0) { return graded; }
+  return limit_chroma(color, graded);
 }
 
 fn apply_dehaze(color: vec3<f32>, amount: f32) -> vec3<f32> {
   if (amount == 0.0) { return color; }
-  let y = luma709(color);
-  let haze_mask = smoothstep(0.08, 0.80, perceptual_luma(color));
-  let contrast_color = apply_log_contrast(color, amount * 0.45, 0.18);
-  let sat_color = mix(vec3(y), color, 1.0 + amount * 0.25);
-  let dehazed = mix(contrast_color, sat_color, 0.35);
-  let atmospheric = vec3(y) + vec3(0.08, 0.09, 0.1);
-  if (amount >= 0.0) { return mix(color, dehazed, amount * haze_mask); }
-  return mix(color, atmospheric, -amount * 0.35);
+  if (amount < 0.0) {
+    let atmospheric = vec3(luma709(color)) + vec3(0.08, 0.09, 0.1);
+    return mix(color, atmospheric, -amount * 0.35);
+  }
+  // Darken the veiled midtones without washing out the brightest sky.
+  let haze = smoothstep(0.06, 0.55, perceptual_luma(color));
+  return apply_contrast(color, amount * haze * 0.8, 0.34);
 }
 
 fn apply_tint(color: vec3<f32>, tint: f32) -> vec3<f32> {
@@ -261,7 +278,14 @@ fn apply_color_crossover(color: vec3<f32>, strength: f32) -> vec3<f32> {
 fn kelvin_to_rgb(kelvin: f32) -> vec3<f32> {
   let t = kelvin / 100.0;
   var rgb: vec3<f32>;
-  if (t <= 66.0) {
+  // Match the 6500–7100 K Hermite join in BaseDevelopPass. End tangents
+  // are the derivatives of the fitted curves scaled by the 600 K span.
+  if (t > 65.0 && t < 71.0) {
+    let u = (t - 65.0) / 6.0;
+    let value = mix(vec3(255.0, 254.110084, 250.041908), vec3(239.551453, 240.400886, 255.0), smoothstep(0.0, 1.0, u));
+    let tangent = mix(vec3(0.0, 9.181920, 15.111025), vec3(17.405124, 9.902093, 0.0), u);
+    rgb = value + tangent * (u * (1.0 - u));
+  } else if (t <= 65.0) {
     rgb.r = 255.0;
     rgb.g = 99.4708025861 * log(t) - 161.1195681661;
     if (t <= 19.0) {
@@ -287,13 +311,12 @@ fn develop(original: vec3<f32>) -> vec3<f32> {
   color = apply_tint(color, p.tint);
 
   color = color * exp2(p.exposure);
-  color = apply_log_contrast(color, p.contrast, 0.18);
+  color = apply_contrast(color, p.contrast, 0.18);
   color = apply_highlights(color, p.highlights);
   color = apply_shadows(color, p.shadows);
   color = apply_whites(color, p.whites);
   color = apply_blacks(color, p.blacks);
-  color = apply_vibrance(color, p.vibrance);
-  color = apply_saturation(color, p.saturation);
+  color = apply_chroma(color, p.vibrance, p.saturation);
   color = apply_dehaze(color, p.dehaze);
   color = apply_color_crossover(color, p.color_crossover);
 
@@ -345,11 +368,20 @@ fn apply_curves(color: vec3<f32>) -> vec3<f32> {
   let e = srgb_encode_extended(color);
   let ends0 = curve_at(0.0);
   let ends1 = curve_at(1.0);
-  let master = vec3(
+  var master = vec3(
     extend(e.r, curve_at(e.r).a, ends0.a, ends1.a),
     extend(e.g, curve_at(e.g).a, ends0.a, ends1.a),
     extend(e.b, curve_at(e.b).a, ends0.a, ends1.a),
   );
+  if (p.light_curve > 0.5) {
+    let y = luma709(color);
+    let v = srgb_encode_extended(vec3(y)).r;
+    let new_y = srgb_decode_extended(vec3(extend(v,curve_at(v).a,ends0.a,ends1.a))).r;
+    // Lift black as a neutral pedestal. Only amplify the light above it.
+    let pedestal = srgb_decode_extended(vec3(ends0.a)).r;
+    let gain = 1.0 + (new_y - pedestal - y) / max(y, 0.00001);
+    master = srgb_encode_extended(vec3(new_y) + (color - y) * select(1.0, gain, y > 0.0));
+  }
   let graded = vec3(
     extend(master.r, curve_at(master.r).r, ends0.r, ends1.r),
     extend(master.g, curve_at(master.g).g, ends0.g, ends1.g),
@@ -437,7 +469,7 @@ fn apply_mixer(input: vec3<f32>) -> vec3<f32> {
 
 fn apply_grading(color: vec3<f32>) -> vec3<f32> {
   if (p.switches2.x == 0.0) { return color; }
-  var lab = linear_srgb_to_oklab(max(color, vec3(0.0)));
+  let lab = linear_srgb_to_oklab(color);
   let pl = clamp(lab.x, 0.0, 1.0);
   let b = 0.5 - p.switches.x * 0.5;
   let sw = 1.0 - smoothstep(0.05, mix(0.25, 0.55, b), pl);
@@ -450,10 +482,27 @@ fn apply_grading(color: vec3<f32>) -> vec3<f32> {
   let push = vec2(cos(s.x), sin(s.x)) * (s.y * 0.12) * w.x
     + vec2(cos(m.x), sin(m.x)) * (m.y * 0.12) * w.y
     + vec2(cos(h.x), sin(h.x)) * (h.y * 0.12) * w.z;
-  lab = vec3(lab.x, lab.yz + push);
-  lab.x = lab.x + s.z * 0.15 * w.x + m.z * 0.15 * w.y + h.z * 0.15 * w.z;
-  lab.x = clamp(lab.x, 0.0, 1.2);
-  return max(oklab_to_linear_srgb(lab), vec3(0.0));
+  // A smoothstep transition has peak slope 1.5 / width. Keep the
+  // steepest opposing wheel offsets below that reversal threshold.
+  let offsets = vec3(s.z, m.z, h.z) * 0.15;
+  let steep = max((offsets.x - offsets.y) / (0.20 + 0.30 * b),
+                  (offsets.y - offsets.z) / (0.53 - 0.30 * b));
+  let shift = dot(offsets, w) / max(1.0, steep / 0.60);
+  let level = max(0.0, lab.x);
+  let span = select(level, max(1.0 - level, 0.0), shift > 0.0);
+  let next = level + shift * span / max(span + abs(shift), 1e-6);
+  var toned = color;
+  if (shift > 0.0 && level < 1.0) {
+    let y = level * level * level;
+    toned = mix(color, vec3(1.0), (next * next * next - y) / max(1.0 - y, 1e-6));
+  } else if (shift < 0.0 && level > 0.0) {
+    let gain = next / level;
+    toned = color * (gain * gain * gain);
+  }
+  if (all(push == vec2(0.0))) { return toned; }
+  let base = linear_srgb_to_oklab(toned);
+  let graded = oklab_to_linear_srgb(vec3(base.x, base.yz + push));
+  return limit_chroma(toned, graded);
 }
 
 // ---- Creative LUT (LutPass) ----
@@ -725,9 +774,15 @@ fn mask_coverage(uv: vec2<f32>, base: vec3<f32>) -> f32 {
   return coverage;
 }
 
-fn plate_color(base: vec4<f32>, coverage: f32) -> vec4<f32> {
+fn plate_color(uv: vec2<f32>, base: vec4<f32>, coverage: f32) -> vec4<f32> {
   if (coverage <= 0.0 || masks.header.z == 0.0) { return base; }
-  var color = develop(base.rgb);
+  // Keep local detail inside the existing masked draw. Uncovered pixels
+  // skip all neighbourhood reads, with no extra full-size working image.
+  var input_color = base.rgb;
+  if (any(p.switches2.yzw != vec3(0.0))) {
+    input_color = round_working(apply_detail(source, source_sampler, uv, base.rgb, p.output_window.zw, p.switches2.yzw));
+  }
+  var color = develop(input_color);
   color = apply_curves(color);
   color = apply_mixer(color);
   color = apply_grading(color);
@@ -737,7 +792,25 @@ fn plate_color(base: vec4<f32>, coverage: f32) -> vec4<f32> {
 @fragment
 fn fs_plate(in: VsOut) -> @location(0) vec4<f32> {
   let base = textureSampleLevel(source, source_sampler, in.uv, 0.0);
-  return plate_color(base, mask_coverage(in.uv, base.rgb));
+  return plate_color(in.uv, base, mask_coverage(in.uv, base.rgb));
+}
+
+// The second 2D input holds the processed Studio layer for this pass.
+// Its mask is evaluated against the unmodified input to this exact layer.
+@fragment
+fn fs_node_mask(in: VsOut) -> @location(0) vec4<f32> {
+  let base = textureSampleLevel(source, source_sampler, in.uv, 0.0);
+  let pixel = vec2<i32>(in.uv * vec2<f32>(textureDimensions(curve_table)));
+  let graded = textureLoad(curve_table, pixel, 0).rgb;
+  return vec4(mix(base.rgb, graded, mask_coverage(in.uv, base.rgb) * masks.header.z),base.a);
+}
+
+@fragment
+fn fs_studio_mask(in: VsOut) -> @location(0) vec4<f32> {
+  let base = textureSampleLevel(source, source_sampler, in.uv, 0.0);
+  let pixel = vec2<i32>(in.uv * vec2<f32>(textureDimensions(curve_table)));
+  let graded = round(clamp(textureLoad(curve_table, pixel, 0).rgb, vec3(0.0), vec3(1.0))*255.0)/255.0;
+  return vec4(mix(base.rgb, graded, mask_coverage(in.uv, base.rgb) * masks.header.z), base.a);
 }
 
 struct PlateAndCoverage {
@@ -749,7 +822,7 @@ struct PlateAndCoverage {
 fn fs_plate_with_coverage(in: VsOut) -> PlateAndCoverage {
   let base = textureSampleLevel(source, source_sampler, in.uv, 0.0);
   let coverage = mask_coverage(in.uv, base.rgb);
-  return PlateAndCoverage(plate_color(base, coverage), coverage * base.a);
+  return PlateAndCoverage(plate_color(in.uv, base, coverage), coverage * base.a);
 }
 
 struct PlateAndSample {
@@ -761,7 +834,7 @@ struct PlateAndSample {
 fn fs_plate_with_sample(in: VsOut) -> PlateAndSample {
   let base = textureSampleLevel(source, source_sampler, in.uv, 0.0);
   let coverage = mask_coverage(in.uv, base.rgb);
-  return PlateAndSample(plate_color(base, coverage), vec4(base.rgb, coverage * base.a));
+  return PlateAndSample(plate_color(in.uv, base, coverage), vec4(base.rgb, coverage * base.a));
 }
 
 // At 1:1 the last layer's display pixel reads exactly one working texel.
@@ -774,12 +847,12 @@ fn fs_plate_preview(in: VsOut) -> @location(0) vec4<f32> {
   let uv = (floor(visible * size) + 0.5) / size;
   let base = textureSampleLevel(source, source_sampler, uv, 0.0);
   let coverage = mask_coverage(uv, base.rgb);
-  let graded = plate_color(base, coverage);
+  let graded = plate_color(uv, base, coverage);
   let global = p.output_window.xy + uv * p.output_window.zw;
   let pixel = floor(vec2(global.x, 1.0 - global.y) * p.viewport_image.xy);
   let rounded = round_working(graded.rgb);
   let encoded = encode_display(rounded, pixel, 1.0);
   let tint = select(0.0, round(coverage * base.a * 255.0) / 255.0, p.viewport_background.a > 0.5);
-  let shown = tint_display(encoded, p.viewport_image.w > 0.5, tint);
+  let shown = tint_display(encoded, p.viewport_image.w > 0.5, tint, encoded);
   return composite_display(vec4(shown, graded.a), p.viewport_background.rgb);
 }

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { FeedbackContext } from "../../ui/Interface";
 import { AnimatePresence, motion } from "framer-motion";
 import { useEditorState } from "../hooks/useEditorState";
 import { GridOverlay } from "../components/GridOverlay";
@@ -57,7 +58,8 @@ export function PhotoCanvas() {
     masks: rotateMasks(settings.masks, cropRotation - settings.rotate, crop.aspect),
   }, [cropRotation, settings, crop.aspect]);
   const split = cropping ? -1 : shell.compare === "split" ? shell.splitPosition : shell.compare === "before" ? 2 : -1;
-  const masksMode = !cropping && shell.rightMode === "masks";
+  const editingOnPhoto = !React.useContext(FeedbackContext) || !shell.leftOpen;
+  const masksMode = editingOnPhoto && !cropping && shell.rightMode === "masks";
   const maskOverlayPlateId = masksMode && (shell.showMaskOverlay || shell.picking) && !shell.preview && activePlateId !== "base" ? activePlateId : null;
   const displaySettings = cropPreview ?? shell.preview ?? settings;
   const displayedCrop = displaySettings.crop;
@@ -267,7 +269,7 @@ export function PhotoCanvas() {
       onPointerCancel={onPointerUp}
     >
       {imageSrc && (
-        <div className={`absolute inset-0 ${shell.panelsHidden ? "p-2" : "px-4 pb-[72px] pt-4"}`}>
+        <div className={`sg-stage absolute inset-0 ${shell.panelsHidden ? "p-2" : "px-4 pb-[72px] pt-4"}`}>
         <div
           className="relative h-full w-full origin-center"
           style={{
@@ -283,11 +285,13 @@ export function PhotoCanvas() {
             imageUrl={imageSrc}
             rawSource={rawSource}
             split={split}
+            extended={shell.extended}
+            focusPeaking={!cropping && !shell.picking && shell.focusPeaking}
             showClipping={!cropping && shell.showClipping}
             onStatsUpdate={setHistogram}
             textOverlay={cropping ? undefined : textOverlay}
             setTextOverlay={setTextOverlay}
-            titleEditing={!cropping && !zoomed && shell.rightMode === "text" && !shell.panelsHidden
+            titleEditing={editingOnPhoto && !cropping && !zoomed && shell.rightMode === "text" && !shell.panelsHidden
               ? { selectedId: shell.selectedTitleId, onSelect: shell.setSelectedTitleId, showSafeGuides: shell.showSafeGuides }
               : null}
             watermark={watermark}
@@ -402,6 +406,14 @@ export function PhotoCanvas() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {imageSrc && shell.focusPeaking && !cropping && !shell.picking && shell.compare !== "before" && !shell.panelsHidden && (
+        <button type="button" aria-label="Hide focus peaking" onClick={() => shell.setFocusPeaking(false)}
+          className="ui-focus ui-glass absolute left-4 top-4 z-30 flex items-center gap-2 rounded-full px-3 py-1.5 text-[11.5px] font-medium">
+          <span className="h-2 w-2 rounded-full bg-[#00ffdb]" aria-hidden />
+          Focus peaking <span aria-hidden className="text-[var(--ui-text-2)]">×</span>
+        </button>
+      )}
 
       {rawProgress && (
         <div role="status" aria-live="polite" className="absolute inset-0 z-[70] grid place-items-center bg-black/60 backdrop-blur-sm">

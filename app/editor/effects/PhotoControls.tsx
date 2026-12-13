@@ -2,9 +2,8 @@
 
 import { useEffect, useMemo } from "react";
 import { IconArrowsShuffle } from "@tabler/icons-react";
-import { percentDisplay } from "../develop/tracks";
 import { DevSlider } from "../../ui/DevSlider";
-import "./photography.css";
+import { PERCENT } from "../../ui/sliderValues";
 import { useEditorState } from "../hooks/useEditorState";
 import { TaskThumbnail, TaskThumbnails } from "../shell/TaskThumbnail";
 import { useShell } from "../shell/useShell";
@@ -40,7 +39,7 @@ export function StyleStrip({ layer, change }: Props) {
 
   if (!family) return null;
   return (
-    <TaskThumbnails>
+    <TaskThumbnails bothInterfaces>
       <div className="sg-style-strip mb-2 grid grid-cols-4 gap-1" role="group" aria-label="Photo styles">
         {options.map(option => {
           const end = () => setPreview(current => current === option.preview ? null : current);
@@ -52,7 +51,7 @@ export function StyleStrip({ layer, change }: Props) {
               onFocus={event => { if (event.currentTarget.matches(":focus-visible")) setPreview(option.preview); }}
               onBlur={end}
               onClick={() => { end(); change(option.layer, option.name); }}>
-              <TaskThumbnail settings={option.preview} />
+              <TaskThumbnail eager settings={option.preview} />
               <span className="mt-1 block truncate">{option.name}</span>
             </button>
           );
@@ -77,7 +76,7 @@ export function PhotoDials({ layer, change }: Props) {
       <summary className="ui-focus cursor-pointer rounded py-1 text-[11px] font-medium text-[var(--ui-text-2)]">Fine tune</summary>
       {family.dials.map(({ label, hint, min }, i) => (
         <DevSlider key={label} label={label} hint={hint} min={min} max={1} step={0.01} defaultValue={0}
-          value={layer.tuning?.[i] ?? 0} {...percentDisplay(100)}
+          value={layer.tuning?.[i] ?? 0} display={{ ...PERCENT, signed: min < 0 }}
           onChange={v => change({ tuning: adjustDial(layer, i, v) }, label)} />
       ))}
     </details>

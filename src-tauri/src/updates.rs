@@ -1,6 +1,6 @@
 //! Keeping Etch up to date.
 //!
-//! Etch checks for a new version at most once a day, a few seconds after
+//! Release builds check for a new version at most once a day, a few seconds after
 //! launch, and whenever someone chooses Etch → Check for Updates…. The check
 //! downloads a small `latest.json` from the project's GitHub releases; no
 //! photos or edits are sent. Updates are signed with Etch's own update key and
@@ -15,6 +15,16 @@ use tauri_plugin_updater::UpdaterExt;
 pub const MENU_ID: &str = "check-updates";
 const CHECK_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 const FIRST_CHECK_DELAY: Duration = Duration::from_secs(8);
+
+/// Preview overlays inherit the release configuration. Only the published
+/// bundle may register the updater, show its menu entry or query the feed.
+pub fn enabled(identifier: &str) -> bool {
+    release_channel(identifier, cfg!(debug_assertions))
+}
+
+fn release_channel(identifier: &str, debug: bool) -> bool {
+    !debug && identifier == "com.fatehalam.etch"
+}
 
 fn now_secs() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|elapsed| elapsed.as_secs()).unwrap_or_default()
@@ -48,6 +58,9 @@ fn mark_checked<R: Runtime>(app: &AppHandle<R>) {
 
 /// Starts the once-a-day background check.
 pub fn schedule<R: Runtime>(app: &AppHandle<R>) {
+    if !enabled(&app.config().identifier) {
+        return;
+    }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         sleep_off_main_thread(FIRST_CHECK_DELAY).await;
@@ -73,6 +86,9 @@ fn tell<R: Runtime>(app: &AppHandle<R>, kind: MessageDialogKind, title: &str, me
 /// user chose Check for Updates…, so they also hear "you're up to date" and
 /// about failures; the background check stays quiet unless there is news.
 pub async fn check<R: Runtime>(app: AppHandle<R>, asked: bool) {
+    if !enabled(&app.config().identifier) {
+        return;
+    }
     let result = match app.updater() {
         Ok(updater) => updater.check().await,
         Err(error) => Err(error),
@@ -123,7 +139,36 @@ pub async fn check<R: Runtime>(app: AppHandle<R>, asked: bool) {
 
 #[cfg(test)]
 mod tests {
-    use super::is_due;
+    use super::{enabled, is_due, release_channel};
+
+    #[test]
+    fn only_the_release_bundle_can_use_the_production_feed() {
+        let release: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let identifier = release["identifier"].as_str().unwrap();
+        assert!(release_channel(identifier, false));
+        assert_eq!(enabled(identifier), !cfg!(debug_assertions));
+        assert!(!release_channel(identifier, true));
+        for config in [
+            include_str!("../tauri.interfaces.conf.json"),
+            include_str!("../tauri.preview.conf.json"),
+            include_str!("../tauri.rc.conf.json"),
+        ] {
+            let preview: serde_json::Value = serde_json::from_str(config).unwrap();
+            let preview_id = preview["identifier"].as_str().unwrap();
+            assert!(!release_channel(preview_id, false));
+            assert!(!enabled(preview_id));
+            assert_eq!(preview["bundle"]["createUpdaterArtifacts"], false);
+            assert!(preview["bundle"]["fileAssociations"].as_array().unwrap().is_empty());
+        }
+        let rc: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.rc.conf.json")).unwrap();
+        assert_eq!(rc["identifier"], "com.fatehalam.silvergrain.rc");
+        assert!(rc["plugins"]["updater"]["endpoints"].as_array().unwrap().is_empty());
+        for other in ["", "com.fatehalam.silvergrain.combined", "com.fatehalam.etch.preview"] {
+            assert!(!release_channel(other, false));
+        }
+    }
 
     #[test]
     fn checks_at_most_once_a_day() {
@@ -135,3 +180,6 @@ mod tests {
         assert!(!is_due(2_000_000, 1_000_000));
     }
 }
+
+#[cfg(all(test, target_os = "macos"))]
+mod qualification;

@@ -44,13 +44,16 @@ enum Message {
         area: Option<[f32; 4]>,
         preview: Option<EditorPreview>,
         sent: Instant,
+        wait_for_gpu: bool,
         reply: Option<tauri::async_runtime::Sender<Result<FrameTiming, String>>>,
     },
-    Load { width: u32, height: u32, rgba: Vec<u8>, reply: mpsc::Sender<()> },
+    Load { image: crate::wide::Frame, reply: mpsc::Sender<()> },
     LoadLinear { chunk: LinearChunk, reply: mpsc::Sender<Result<(), String>> },
+    SetExposure { width: u32, height: u32, rgba: Vec<u8> },
     SetComparison { width: u32, height: u32, rgba: Vec<u8> },
     Resize { width: u32, height: u32, scale: f32 },
     SetLut(Option<Box<CubeLut>>),
+    Scopes(bool,bool,mpsc::Sender<Result<Vec<u8>,String>>),
     Sample(mpsc::Sender<Result<Vec<u8>, String>>),
     Snapshot(mpsc::Sender<Result<Vec<u8>, String>>),
     PickMask { x: f32, y: f32, reply: mpsc::Sender<Option<[f32; 3]>> },
@@ -129,6 +132,10 @@ pub struct EditorPreview {
     pick_mask_color: bool,
     #[serde(default)]
     show_clipping: bool,
+    #[serde(default)]
+    focus_peaking: bool,
+    #[serde(default)]
+    extended: bool,
     comparison_split: Option<f32>,
     surround: [u8; 3],
 }
@@ -161,6 +168,7 @@ pub struct GlyphAtlas {
 pub struct OpenInfo {
     gpu: String,
     backend: String,
+    extended_supported: bool,
 }
 
 #[derive(Serialize, Clone)]
@@ -177,6 +185,7 @@ pub struct FrameTiming {
     gpu_done_ms: Option<f64>,
     /// False when the window was hidden and the frame was drawn offscreen.
     presented: bool,
+    extended: bool,
     preview_detail: f32,
 }
 
@@ -245,6 +254,14 @@ impl Viewport {
     /// covered), macOS hands out no drawable; the frame is still developed,
     /// offscreen, so timings stay honest and `presented` says it wasn't shown.
     fn render(&mut self, wait_for_gpu: bool, oldest_input: Instant) -> Result<FrameTiming, String> {
+        let edr = self.engine.supports_edr && self.preview.as_ref().is_some_and(|p| p.extended);
+        let format = if edr { wgpu::TextureFormat::Rgba16Float } else { wgpu::TextureFormat::Bgra8UnormSrgb };
+        if self.config.format != format {
+            self.config.format = format;
+            self.config.color_space = if edr { wgpu::SurfaceColorSpace::ExtendedSrgbLinear } else { wgpu::SurfaceColorSpace::Auto };
+            self.offscreen = None;
+            self.surface.configure(&self.engine.device,&self.config);
+        }
         let started = Instant::now();
         self.frames += 1;
         let frame = match self.surface.get_current_texture() {
@@ -275,6 +292,7 @@ impl Viewport {
                         mask_plate: preview.mask_plate.as_deref(),
                         pick_mask_color: preview.pick_mask_color,
                         show_clipping: preview.show_clipping,
+                        focus_peaking: preview.focus_peaking,
                         comparison: preview.comparison_split.map(|split| PreviewComparison { split, snapshot: self.comparison.as_ref() }),
                     })
                         .map_err(|error| error.to_string())?;
@@ -301,7 +319,7 @@ impl Viewport {
             None
         };
         let latency_ms = oldest_input.elapsed().as_secs_f64() * 1000.0;
-        Ok(FrameTiming { frame: self.frames, latency_ms, submit_ms, drawable_ms, gpu_done_ms, presented, preview_detail })
+        Ok(FrameTiming { frame: self.frames, latency_ms, submit_ms, drawable_ms, gpu_done_ms, presented, extended: edr, preview_detail })
     }
 
     /// Renders the whole edit without transient viewport overlays.
@@ -355,14 +373,15 @@ fn run(mut viewport: Viewport, mailbox: mpsc::Receiver<Message>) {
     while let Ok(first) = mailbox.recv() {
         let mut dirty = false;
         let mut oldest_input = Instant::now();
-        let mut measured = Vec::new();
+        let mut acknowledgements = Vec::new();
+        let mut measure = false;
         let mut loaded: Vec<mpsc::Sender<()>> = Vec::new();
         let mut samples = Vec::new();
         let mut snapshots = Vec::new();
         let mut picks = Vec::new();
         for message in std::iter::once(first).chain(mailbox.try_iter()) {
             match message {
-                Message::Update { settings, glyph_atlases, area, preview, sent, reply } => {
+                Message::Update { settings, glyph_atlases, area, preview, sent, wait_for_gpu, reply } => {
                     if let Some(atlases) = glyph_atlases {
                         let ramps: Vec<_> = atlases.iter().map(|atlas| atlas.ramp.clone()).collect();
                         viewport.engine.retain_creative_atlases(&ramps);
@@ -382,11 +401,15 @@ fn run(mut viewport: Viewport, mailbox: mpsc::Receiver<Message>) {
                         viewport.preview = preview;
                     }
                     oldest_input = oldest_input.min(sent);
-                    measured.extend(reply.map(|reply| (reply, sent)));
+                    measure |= wait_for_gpu;
+                    acknowledgements.extend(reply.map(|reply| (reply, sent)));
                     dirty = true;
                 }
-                Message::Load { width, height, rgba, reply } => {
-                    viewport.photo = Some(viewport.engine.upload_owned(width, height, rgba));
+                Message::SetExposure { width, height, rgba } => {
+                    if let Err(error) = viewport.engine.set_exposure(width, height, &rgba) { eprintln!("{error}"); }
+                }
+                Message::Load { image, reply } => {
+                    viewport.photo = Some(image.upload(&viewport.engine));
                     viewport.linear_upload = None;
                     viewport.comparison = None;
                     loaded.push(reply);
@@ -404,6 +427,11 @@ fn run(mut viewport: Viewport, mailbox: mpsc::Receiver<Message>) {
                 }
                 Message::SetComparison { width, height, rgba } => {
                     viewport.comparison = (!rgba.is_empty()).then(|| viewport.engine.upload_owned(width, height, rgba));
+                }
+                Message::Scopes(full,hdr,reply) => {
+                    let result = viewport.photo.as_ref().ok_or_else(||"No photo is open.".to_string())
+                        .and_then(|p|viewport.engine.signal_scopes(p,&viewport.edit,full,hdr).map_err(|e|e.to_string()));
+                    let _ = reply.send(result);
                 }
                 Message::Sample(reply) => samples.push(reply),
                 Message::Snapshot(reply) => snapshots.push(reply),
@@ -425,16 +453,16 @@ fn run(mut viewport: Viewport, mailbox: mpsc::Receiver<Message>) {
             }
         }
         if dirty {
-            match viewport.render(!measured.is_empty(), oldest_input) {
+            match viewport.render(measure, oldest_input) {
                 Ok(timing) => {
-                    for (reply, sent) in measured {
+                    for (reply, sent) in acknowledgements {
                         let latency_ms = sent.elapsed().as_secs_f64() * 1000.0;
                         let _ = reply.try_send(Ok(FrameTiming { latency_ms, ..timing.clone() }));
                     }
                 }
                 Err(error) => {
                     eprintln!("Etch native viewport: {error}");
-                    for (reply, _) in measured {
+                    for (reply, _) in acknowledgements {
                         let _ = reply.try_send(Err(error.clone()));
                     }
                 }
@@ -504,14 +532,14 @@ pub async fn viewport_open(window: WebviewWindow, state: State<'_, NativeViewpor
         }
     };
     let adapter = viewport.engine.device.adapter_info();
-    let info = OpenInfo { gpu: adapter.name, backend: format!("{:?}", adapter.backend) };
+    let info = OpenInfo { gpu: adapter.name, backend: format!("{:?}", adapter.backend), extended_supported: viewport.engine.supports_edr };
     let (mailbox, inbox) = mpsc::channel();
     std::thread::Builder::new().name("etch-viewport".into()).spawn(move || run(viewport, inbox)).map_err(|error| error.to_string())?;
     *state.lock() = Some(Handle { mailbox, info: info.clone(), view });
     Ok(info)
 }
 
-fn decode_photo(bytes: &[u8]) -> Result<image::RgbaImage, String> {
+pub(crate) fn decode_photo(bytes: &[u8]) -> Result<image::RgbaImage, String> {
     let mut decoder = image::ImageReader::new(std::io::Cursor::new(bytes))
         .with_guessed_format().map_err(|error| error.to_string())?
         .into_decoder().map_err(|error| format!("Could not read the photo: {error}"))?;
@@ -535,11 +563,11 @@ fn decode_photo(bytes: &[u8]) -> Result<image::RgbaImage, String> {
 pub async fn viewport_load(state: State<'_, NativeViewport>, request: Request<'_>) -> Result<[u32; 2], String> {
     let InvokeBody::Raw(bytes) = request.body() else { return Err("Expected image bytes.".into()) };
     let bytes = bytes.to_vec();
-    let rgba = tauri::async_runtime::spawn_blocking(move || decode_photo(&bytes)).await
+    let rgba = tauri::async_runtime::spawn_blocking(move || crate::wide::decode(&bytes)).await
         .map_err(|error| error.to_string())??;
     let (width, height) = rgba.dimensions();
     let (reply, done) = mpsc::channel();
-    state.send(Message::Load { width, height, rgba: rgba.into_raw(), reply })?;
+    state.send(Message::Load { image:rgba, reply })?;
     answer(done).await?;
     Ok([width, height])
 }
@@ -556,9 +584,19 @@ pub async fn viewport_load_linear(state: State<'_, NativeViewport>, request: Req
 
 /// Uploads decoded sRGB snapshot pixels. An empty body restores the original.
 #[tauri::command]
+pub async fn viewport_set_exposure(state: State<'_, NativeViewport>, request: Request<'_>) -> Result<(), String> {
+    upload_auxiliary(state, request, true)
+}
+
+#[tauri::command]
 pub async fn viewport_set_comparison(state: State<'_, NativeViewport>, request: Request<'_>) -> Result<(), String> {
+    upload_auxiliary(state, request, false)
+}
+
+fn upload_auxiliary(state: State<'_, NativeViewport>, request: Request<'_>, exposure: bool) -> Result<(), String> {
     let InvokeBody::Raw(bytes) = request.body() else { return Err("Expected comparison pixels.".into()) };
     if bytes.is_empty() {
+        if exposure { return state.send(Message::SetExposure { width: 0, height: 0, rgba: Vec::new() }); }
         return state.send(Message::SetComparison { width: 0, height: 0, rgba: Vec::new() });
     }
     let (header, rgba) = bytes.split_at_checked(8).ok_or("Missing comparison dimensions.")?;
@@ -567,11 +605,12 @@ pub async fn viewport_set_comparison(state: State<'_, NativeViewport>, request: 
     if !(1..=4096).contains(&width) || !(1..=4096).contains(&height) || rgba.len() != (width * height * 4) as usize {
         return Err("Invalid comparison dimensions or pixels.".into());
     }
+    if exposure { return state.send(Message::SetExposure { width, height, rgba: rgba.to_vec() }); }
     state.send(Message::SetComparison { width, height, rgba: rgba.to_vec() })
 }
 
-/// Posts new settings and/or a new photo area. Returns at once, unless
-/// `measure` is set: then it waits for the frame and reports its timing.
+/// Acknowledge ordinary edits after submission so GPU work can overlap the
+/// next input. Diagnostics alone request a fence and GPU completion timing.
 #[tauri::command]
 pub async fn viewport_update(
     state: State<'_, NativeViewport>,
@@ -580,6 +619,7 @@ pub async fn viewport_update(
     area: Option<[f32; 4]>,
     preview: Option<EditorPreview>,
     measure: Option<bool>,
+    acknowledge: Option<bool>,
 ) -> Result<Option<FrameTiming>, String> {
     if glyph_atlases.as_ref().is_some_and(|atlases| atlases.iter().any(|atlas| {
         let count = atlas.ramp.chars().count();
@@ -591,13 +631,21 @@ pub async fn viewport_update(
         return Err("Invalid viewport geometry.".into());
     }
     let sent = Instant::now();
-    if measure.unwrap_or(false) {
+    let wait_for_gpu = measure.unwrap_or(false);
+    if wait_for_gpu || acknowledge.unwrap_or(false) {
         let (reply, mut timing) = tauri::async_runtime::channel(1);
-        state.send(Message::Update { settings: settings.map(Box::new), glyph_atlases, area, preview, sent, reply: Some(reply) })?;
+        state.send(Message::Update { settings: settings.map(Box::new), glyph_atlases, area, preview, sent, wait_for_gpu, reply: Some(reply) })?;
         return timing.recv().await.ok_or("The native viewport stopped.")?.map(Some);
     }
-    state.send(Message::Update { settings: settings.map(Box::new), glyph_atlases, area, preview, sent, reply: None })?;
+    state.send(Message::Update { settings: settings.map(Box::new), glyph_atlases, area, preview, sent, wait_for_gpu, reply: None })?;
     Ok(None)
+}
+
+#[tauri::command]
+pub async fn viewport_scopes(state: State<'_,NativeViewport>,full:bool,hdr:Option<bool>)->Result<Response,String>{
+    let (reply,done)=mpsc::channel();
+    state.send(Message::Scopes(full,hdr.unwrap_or(false),reply))?;
+    Ok(Response::new(answer(done).await??))
 }
 
 #[tauri::command]

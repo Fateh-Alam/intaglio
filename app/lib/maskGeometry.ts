@@ -147,7 +147,9 @@ export function rotateMasks(masks: MaskLayer[], angle: number, aspect: number): 
       return { ...mask, params: { ...mask.params, start: rotatePhotoPoint(g.start, angle, aspect), end: rotatePhotoPoint(g.end, angle, aspect) } };
     }
     if (mask.type === "brush") {
-      return { ...mask, params: { strokes: mask.params.strokes.map((stroke) => ({
+      return { ...mask, params: { ...mask.params,
+        selection: mask.params.selection ? {...mask.params.selection, angle: mask.params.selection.angle + angle} : undefined,
+        strokes: mask.params.strokes.map((stroke) => ({
         ...stroke,
         points: stroke.points.map((point) => ({ ...point, ...rotatePhotoPoint(point, angle, aspect) })),
       })) } };

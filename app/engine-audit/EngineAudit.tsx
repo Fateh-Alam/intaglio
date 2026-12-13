@@ -26,6 +26,13 @@ function chart(): HTMLCanvasElement {
     const d = Math.round(8 + t * 56);
     c.fillStyle = `rgb(${d},${d - 2},${d - 4})`; c.fillRect(x, 90, 1, 30);
   }
+  // A repeatable low-contrast patch for noise reduction. The ramps and
+  // specular points alone contain no fine noise a denoiser should remove.
+  for (let y = 96; y < 114; y++) for (let x = 42; x < 68; x++) {
+    const v = 90 + ((x * 17 + y * 11 + x * y * 5) % 15) - 7;
+    c.fillStyle = `rgb(${v},${v},${v})`;
+    c.fillRect(x, y, 1, 1);
+  }
   c.fillStyle = "#ffffff";
   for (const x of [30, 80, 130, 180, 220]) { c.beginPath(); c.arc(x, 105, 3, 0, Math.PI * 2); c.fill(); }
   return canvas;

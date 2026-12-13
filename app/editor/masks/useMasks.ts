@@ -1,5 +1,6 @@
 "use client";
 
+import type { Selection } from "../../lib/selection";
 import type { AdjustmentLayer, EditorSettings, MaskLayer } from "../../types/editor";
 import { useEditorState } from "../hooks/useEditorState";
 import { useShell } from "../shell/useShell";
@@ -23,8 +24,9 @@ export function useMasks() {
     createMaskComponent(kind, mode), settings.crop, imageInfo ? imageInfo.width / imageInfo.height : 1,
   );
 
-  const createMask = (kind: MaskKind) => {
+  const createMask = (kind: MaskKind, selection?: Selection) => {
     const component = makeComponent(kind);
+    if (component.type === "brush" && selection) component.params.selection = selection;
     const names = new Set(plates.map((plate) => plate.name));
     let number = 1;
     while (names.has(`Mask ${number}`)) number += 1;
@@ -44,8 +46,9 @@ export function useMasks() {
     shell.setShowMaskOverlay(true);
   };
 
-  const addComponent = (plateId: string, kind: MaskKind, mode: MaskLayer["blendMode"]) => {
+  const addComponent = (plateId: string, kind: MaskKind, mode: MaskLayer["blendMode"], selection?: Selection) => {
     const component = makeComponent(kind, mode);
+    if (component.type === "brush" && selection) component.params.selection = selection;
     commit({
       masks: [...settings.masks, component],
       adjustmentLayers: plates.map((plate) => plate.id === plateId ? { ...plate, maskIds: [...plate.maskIds, component.id] } : plate),
@@ -105,6 +108,7 @@ export function useMasks() {
 
   return {
     plates,
+    activeComponents,
     activePlate,
     selectedComponent,
     componentsOf,

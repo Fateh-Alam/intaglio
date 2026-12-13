@@ -12,7 +12,7 @@ import { useShell } from "../editor/shell/useShell";
 
 // Only offer panel changes. Never invoke an edit, export or toggle a pending crop.
 const panels: Record<string, string> = {
-  "first-edit": "Edit", history: "Versions", watermark: "Text", video: "Effects",
+  "studio-exposure": "Effects", "first-edit": "Edit", history: "Versions", watermark: "Text", video: "Effects",
   match: "Edit", dither: "Effects", "studio-looks": "Effects", effects: "Effects",
   films: "Looks", recipes: "Looks", postcard: "Looks", geometry: "Edit",
   glow: "Edit", texture: "Edit", beam: "Edit", histogram: "Edit",

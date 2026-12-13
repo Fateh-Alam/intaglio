@@ -11,13 +11,14 @@ import type { EditorSettings, HistogramData, LutUserData, PerformanceMode } from
 import type { GradeNode } from "../../types/document";
 import type { LoupeView } from "../../components/ImagePlane";
 import { EFFECT_BY_ID } from "../effects/catalog";
+import { exposureTexture } from "../studio/exposureAsset";
 import { nativeGradeNodes } from "./nativeGrade";
 import { glyphAtlasPixels } from "./creative/glyphAtlas";
 import { getLiveBrushStroke, onBrushTexturesChanged } from "./brushTextures";
 import { encodeCanvasWasm } from "./wasmCodecs";
 import type { LinearSourceBuffer } from "./sourceTexture";
 
-function packLut(texture: NonNullable<EditorSettings["lutTexture"]>) {
+export function packLut(texture: NonNullable<EditorSettings["lutTexture"]>) {
   const { lutSize, domainMin, domainMax, title } = texture.userData as LutUserData;
   const { width, data } = texture.image;
   const size = lutSize ?? width;
@@ -33,7 +34,7 @@ function packLut(texture: NonNullable<EditorSettings["lutTexture"]>) {
   return serializeCubeLUT({ size, values, title, domainMin: domainMin ?? [0, 0, 0], domainMax: domainMax ?? [1, 1, 1] });
 }
 
-function previewSettings(settings: EditorSettings, grade: GradeNode[] | null) {
+export function previewSettings(settings: EditorSettings, grade: GradeNode[] | null) {
   const { lutTexture, ...values } = settings;
   return {
     ...values,
@@ -47,6 +48,14 @@ function previewSettings(settings: EditorSettings, grade: GradeNode[] | null) {
         : mask;
     }),
   };
+}
+
+export function exposurePixels(settings: EditorSettings) {
+  const id = settings.secondExposure?.assetId;
+  if (!id) return new Uint8Array();
+  const texture = exposureTexture(id);
+  if (!texture) throw new Error("The second exposure is unavailable.");
+  return comparisonPixels(texture);
 }
 
 function comparisonPixels(texture: NonNullable<EditorSettings["compareTexture"]>) {
@@ -91,7 +100,7 @@ async function uploadLinearSource(
   return [width, height] as const;
 }
 
-function getRamps(settings: EditorSettings) {
+export function getRamps(settings: EditorSettings) {
   return [...new Set(settings.creativeEffects
     .filter((layer) => layer.enabled && layer.opacity > 0 && EFFECT_BY_ID.get(layer.effect)?.glyphs)
     .map((layer) => layer.glyphs || " "))].sort();
@@ -107,11 +116,11 @@ function photoSample(data: ArrayBuffer) {
 
 function sampleStats(data: ArrayBuffer) {
   const { width, height, pixels } = photoSample(data);
-  return { ...computeHistogramMetrics(pixels), palette: extractDominantColors(pixels, 5, 10), scopeSample: { pixels, width, height } };
+  return { ...computeHistogramMetrics(pixels), palette: extractDominantColors(pixels, 5, 10), scopeSample: { pixels, width, height, metal: true } };
 }
 
 export type NativeSnapshotProvider = () => Promise<Blob | null>;
-type Timing = { frame: number; latencyMs: number; submitMs: number; gpuDoneMs: number | null; presented: boolean };
+type Timing = { frame: number; latencyMs: number; submitMs: number; gpuDoneMs: number | null; presented: boolean; extended: boolean };
 
 type ViewportProps = {
   enabled: boolean;
@@ -124,6 +133,8 @@ type ViewportProps = {
   surround: string;
   maskPlate: string | null;
   picking: boolean;
+  extended: boolean;
+  focusPeaking: boolean;
   showClipping: boolean;
   split: number;
   maskColorSampler?: RefObject<MaskColorSampler | null>;
@@ -137,7 +148,7 @@ type ViewportProps = {
 let viewportLifecycle = Promise.resolve();
 
 export function useNativeViewport(props: ViewportProps) {
-  const { imageUrl, rawSource, enabled, settings, grade, view, maskPlate, performanceMode, surround, picking, showClipping, split, maskColorSampler, snapshotProvider } = props;
+  const { imageUrl, rawSource, enabled, settings, grade, view, maskPlate, performanceMode, surround, picking, extended, focusPeaking, showClipping, split, maskColorSampler, snapshotProvider } = props;
   const eligible = enabled && isDesktopApp() && navigator.platform.startsWith("Mac");
   const [loaded, setLoaded] = useState<{
     url: string;
@@ -203,6 +214,9 @@ export function useNativeViewport(props: ViewportProps) {
       const rounds = revision;
       const { invoke } = await bridge;
       if (stopped) return;
+      if (current.settings.secondExposure?.assetId !== lastSettings?.secondExposure?.assetId) {
+        await invoke("viewport_set_exposure", exposurePixels(current.settings));
+      }
       const comparison = current.settings.compareTexture;
       if ((current.split >= 0 || !comparison) && comparison !== lastComparison) {
         await invoke("viewport_set_comparison", comparison ? comparisonPixels(comparison) : new Uint8Array());
@@ -226,6 +240,8 @@ export function useNativeViewport(props: ViewportProps) {
       const previewChanged = lastViewportArea !== viewportArea || !lastPreview
         || current.view !== lastPreview.view || current.performanceMode !== lastPreview.performanceMode
         || current.maskPlate !== lastPreview.maskPlate || current.picking !== lastPreview.picking
+        || current.extended !== lastPreview.extended
+        || current.focusPeaking !== lastPreview.focusPeaking
         || current.showClipping !== lastPreview.showClipping || current.split !== lastPreview.split
         || current.surround !== lastPreview.surround;
       const limit = { draft: 1, balanced: 1.25, quality: 2 }[current.performanceMode];
@@ -245,11 +261,16 @@ export function useNativeViewport(props: ViewportProps) {
           },
           maskPlate: current.maskPlate,
           pickMaskColor: current.picking,
+          extended: current.extended,
+          focusPeaking: current.focusPeaking,
           showClipping: current.showClipping,
           comparisonSplit: current.split >= 0 ? Math.min(1, current.split) : null,
           surround: [(color >> 16) & 255, (color >> 8) & 255, color & 255],
         } : undefined,
-        measure: true,
+        // Keep one outstanding submission and propagate render errors, but
+        // only the diagnostic benchmark should drain the GPU queue per frame.
+        acknowledge: true,
+        measure: benchmark,
       });
       if (stopped) return;
       if (benchmark && timing && changed) {
@@ -346,10 +367,20 @@ export function useNativeViewport(props: ViewportProps) {
       if (element) resize.observe(element);
       unlisten = onBrushTexturesChanged(() => schedule("brush"));
       window.addEventListener("resize", onResize);
+      window.addEventListener("focus", onVisible);
+      document.addEventListener("visibilitychange", onVisible);
       schedule("layout");
     }).catch(reportFailure);
 
     function onResize() { schedule("layout"); }
+
+    // macOS may have rendered the latest edit offscreen while the window
+    // was covered. Request a new drawable on return, even without a resize.
+    function onVisible() {
+      if (document.hidden) return;
+      cancelAnimationFrame(followLayout ?? 0);
+      followLayout = requestAnimationFrame(() => schedule("layout"));
+    }
 
     return () => {
       stopped = true;
@@ -362,6 +393,8 @@ export function useNativeViewport(props: ViewportProps) {
       resize?.disconnect();
       unlisten?.();
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("focus", onVisible);
+      document.removeEventListener("visibilitychange", onVisible);
       setLoaded(null);
       viewportLifecycle = viewportLifecycle.catch(() => {}).then(async () => {
         await send;
@@ -371,7 +404,7 @@ export function useNativeViewport(props: ViewportProps) {
   }, [eligible, imageUrl, rawSource]);
 
   useLayoutEffect(() => { update.current?.("layout"); }, [view]);
-  useLayoutEffect(() => { update.current?.(); }, [settings, grade, maskPlate, performanceMode, surround, picking, showClipping, split]);
+  useLayoutEffect(() => { update.current?.(); }, [settings, grade, maskPlate, performanceMode, surround, picking, extended, focusPeaking, showClipping, split]);
 
   const result = eligible && loaded?.url === imageUrl && loaded.raw === rawSource ? loaded : null;
   const active = Boolean(result?.dimensions);

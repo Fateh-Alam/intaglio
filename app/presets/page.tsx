@@ -118,7 +118,7 @@ const PresetCard: React.FC<PresetCardProps> = ({
 
 const readPresetFile = async (file: File): Promise<IntaglioRecipe> => {
   if (!isRecipeFilename(file.name)) {
-    throw new Error(`Only portable .${FORMAT.recipeExtension} or legacy .int V2 recipes are supported.`);
+    throw new Error(`Choose a V2 recipe file (.${FORMAT.recipeExtension}, .etchlook or .int).`);
   }
   const { manifest } = await openIntaglioContainer(file);
   if (manifest.kind !== "recipe") {
@@ -207,7 +207,7 @@ export default function PresetsPage() {
       exportRecipeId: null,
     });
     const archive = await createIntaglioContainer("recipe", document, createRuntimeAssetStore());
-    await triggerContainerDownload(archive, `etch-${preset.id}.${FORMAT.recipeExtension}`);
+    await triggerContainerDownload(archive, `silvergrain-${preset.id}.${FORMAT.recipeExtension}`);
   };
 
   const handlePreview = (preset: IntaglioRecipe) => {

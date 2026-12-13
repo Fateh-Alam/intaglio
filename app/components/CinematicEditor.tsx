@@ -12,7 +12,6 @@ import type { LinearSourceBuffer } from "../editor/render/sourceTexture";
 import type { TextOverlaySettings } from "./CinematicTextOverlay";
 import { TitleStage, type TitleEditing } from "../editor/text/TitleStage";
 import type { MaskColorSampler } from "../lib/maskGeometry";
-import { usesStudioRenderer } from "../editor/studio/model";
 import { useNativeViewport, type NativeSnapshotProvider } from "../editor/render/nativeViewport";
 import { nativeGradePath } from "../editor/render/nativeGrade";
 import { cropSize, fitPhoto } from "../lib/cropGeometry";
@@ -40,6 +39,8 @@ export default function CinematicEditor({
   maskColorSamplerRef,
   pickingMaskColor = false,
   split = -1,
+  extended = false,
+  focusPeaking = false,
   showClipping = false,
   rawSource = null,
   view,
@@ -73,6 +74,8 @@ export default function CinematicEditor({
   maskColorSamplerRef?: React.RefObject<MaskColorSampler | null>;
   pickingMaskColor?: boolean;
   split?: number;
+  extended?: boolean;
+  focusPeaking?: boolean;
   showClipping?: boolean;
   rawSource?: LinearSourceBuffer | null;
 }) {
@@ -93,9 +96,9 @@ export default function CinematicEditor({
     try { return nativeGradePath(gradeGraph); } catch { return undefined; }
   }, [gradeGraph]);
   const { renderer, dimensions: nativeDimensions } = useNativeViewport({
-    enabled: nativeGrade !== undefined && !usesStudioRenderer(settings),
+    enabled: nativeGrade !== undefined,
     imageUrl, rawSource, element: viewportRef, settings, grade: nativeGrade ?? null, performanceMode, surround: nativeSurround,
-    maskPlate: maskOverlayPlateId, picking: pickingMaskColor, showClipping, split, maskColorSampler: maskColorSamplerRef, snapshotProvider, view, onStats: onStatsUpdate,
+    maskPlate: maskOverlayPlateId, picking: pickingMaskColor, extended, focusPeaking, showClipping, split, maskColorSampler: maskColorSamplerRef, snapshotProvider, view, onStats: onStatsUpdate,
   });
   const { crop } = settings;
 
@@ -173,6 +176,7 @@ export default function CinematicEditor({
             maskColorSamplerRef={maskColorSamplerRef}
             pickingMaskColor={pickingMaskColor}
             split={split}
+            focusPeaking={focusPeaking}
             showClipping={showClipping}
             rawSource={rawSource}
             onStatsUpdate={onStatsUpdate}

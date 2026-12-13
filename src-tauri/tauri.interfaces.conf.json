@@ -1,0 +1,24 @@
+{
+  "productName": "Silvergrain Studio Preview",
+  "identifier": "com.fatehalam.silvergrain.interfaces",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Silvergrain Studio Preview",
+        "url": "editor/",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 1024,
+        "minHeight": 680,
+        "center": true,
+        "backgroundColor": "#141415",
+        "dragDropEnabled": false
+      }
+    ]
+  },
+  "bundle": {
+    "fileAssociations": [],
+    "createUpdaterArtifacts": false
+  }
+}

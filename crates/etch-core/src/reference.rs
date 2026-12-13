@@ -75,18 +75,64 @@ fn contrast_slope(contrast: f32) -> f32 {
     0.5 + 0.5 * u + 0.25 * u * u
 }
 
-fn log_contrast(c: V3, contrast: f32, pivot: f32) -> V3 {
+fn peak_rgb(c: V3) -> f32 {
+    c[0].max(c[1]).max(c[2])
+}
+
+fn contrast_curve(c: V3, contrast: f32, pivot: f32) -> V3 {
     if contrast == 0.0 {
         return c;
     }
-    let lp = pivot.log2();
-    let slope = contrast_slope(contrast);
-    map(c, |x| ((x.max(1e-6).log2() - lp) * slope + lp).exp2())
+    let y = luma709(c).max(0.0);
+    let k = contrast_slope(contrast) - 1.0;
+    if y >= 1.0 {
+        return c;
+    }
+    if y < pivot {
+        return scale(c, 1.0 / (1.0 + k * (1.0 - y / pivot)));
+    }
+    let headroom = (1.0 - if k > 0.0 { peak_rgb(c) } else { y }).max(0.0);
+    let change = k * (y - pivot);
+    scale(c, 1.0 + headroom * change / (y * (1.0 - pivot + change)))
+}
+
+fn apply_chroma(c: V3, vibrance: f32, saturation: f32) -> V3 {
+    if vibrance == 0.0 && saturation == 0.0 {
+        return c;
+    }
+    let lab = to_oklab(c);
+    let weight = 1.0 - smoothstep(0.02, 0.22, lab[1].hypot(lab[2]));
+    let gain = (1.0 + vibrance * weight).max(0.0) * (1.0 + saturation).max(0.0);
+    if gain == 1.0 {
+        return c;
+    }
+    let graded = from_oklab([lab[0], lab[1] * gain, lab[2] * gain]);
+    if gain < 1.0 {
+        return graded;
+    }
+    limit_chroma(c, graded)
+}
+
+fn limit_chroma(c: V3, graded: V3) -> V3 {
+    let demand = peak_rgb(zip(c, graded, |x, y| {
+        ((y - x) / (1.0 - x).abs().max(1e-6)).max((x - y) / x.abs().max(1e-6))
+    }));
+    if demand <= 0.65 {
+        return graded;
+    }
+    let allowed = 0.90 - 0.0625 / (demand - 0.40);
+    mix3(c, graded, allowed / demand)
 }
 
 fn kelvin_to_rgb(kelvin: f32) -> V3 {
     let t = kelvin / 100.0;
-    let rgb = if t <= 66.0 {
+    // Cubic Hermite join around the 6600 K break in the original fit.
+    let rgb = if t > 65.0 && t < 71.0 {
+        let u = (t - 65.0) / 6.0;
+        let value = mix3([255.0, 254.110084, 250.041908], [239.551453, 240.400886, 255.0], smoothstep(0.0, 1.0, u));
+        let tangent = mix3([0.0, 9.181920, 15.111025], [17.405124, 9.902093, 0.0], u);
+        zip(value, tangent, |x, m| x + m * (u * (1.0 - u)))
+    } else if t <= 65.0 {
         let b = if t <= 19.0 { 0.0 } else { 138.5177312231 * (t - 10.0).ln() - 305.0447927307 };
         [255.0, 99.4708025861 * t.ln() - 161.1195681661, b]
     } else {
@@ -169,7 +215,7 @@ pub fn develop_base(original: V3, p: &DevelopParams) -> V3 {
         c = zip(c, gain, |x, g| x * g / lg);
     }
     c = scale(c, p.exposure.exp2());
-    c = log_contrast(c, p.contrast, 0.18);
+    c = contrast_curve(c, p.contrast, 0.18);
     if p.highlights != 0.0 {
         c = scale(c, (p.highlights * 1.35 * smoothstep(0.45, 0.95, perceptual_luma(c))).exp2());
     }
@@ -194,29 +240,13 @@ pub fn develop_base(original: V3, p: &DevelopParams) -> V3 {
             scale(c, (p.blacks * 2.0 * w).exp2())
         };
     }
-    if p.vibrance != 0.0 {
-        let lab = to_oklab(map(c, |x| x.max(0.0)));
-        let chroma = lab[1].hypot(lab[2]);
-        let hue = lab[2].atan2(lab[1]);
-        let new_chroma = chroma * (1.0 + p.vibrance * (1.0 - smoothstep(0.02, 0.22, chroma))).max(0.0);
-        c = from_oklab([lab[0], new_chroma * hue.cos(), new_chroma * hue.sin()]);
-    }
-    if p.saturation != 0.0 {
-        let lab = to_oklab(map(c, |x| x.max(0.0)));
-        let k = (1.0 + p.saturation).max(0.0);
-        c = from_oklab([lab[0], lab[1] * k, lab[2] * k]);
-    }
-    if p.dehaze != 0.0 {
-        let y = luma709(c);
-        let haze = smoothstep(0.08, 0.80, perceptual_luma(c));
-        let contrasty = log_contrast(c, p.dehaze * 0.45, 0.18);
-        let saturated = mix3([y; 3], c, 1.0 + p.dehaze * 0.25);
-        let dehazed = mix3(contrasty, saturated, 0.35);
-        c = if p.dehaze >= 0.0 {
-            mix3(c, dehazed, p.dehaze * haze)
-        } else {
-            mix3(c, zip([y; 3], [0.08, 0.09, 0.1], |a, b| a + b), -p.dehaze * 0.35)
-        };
+    c = apply_chroma(c, p.vibrance, p.saturation);
+    if p.dehaze > 0.0 {
+        let haze = smoothstep(0.06, 0.55, perceptual_luma(c));
+        c = contrast_curve(c, p.dehaze * haze * 0.8, 0.34);
+    } else if p.dehaze < 0.0 {
+        let air = map([0.08, 0.09, 0.1], |x| x + luma709(c));
+        c = mix3(c, air, -p.dehaze * 0.35);
     }
     if p.color_crossover != 0.0 {
         let shift = mix3([-0.02, 0.01, 0.04], [0.04, 0.01, -0.02], smoothstep(0.15, 0.85, perceptual_luma(c)));
@@ -232,13 +262,12 @@ pub fn develop_base(original: V3, p: &DevelopParams) -> V3 {
         c = map(c, |x| film_density(x, p));
     }
     if p.protect_highlights != 0.0 {
-        let y_orig = luma709(original).max(0.0);
-        let y_adj = luma709(c).max(0.0);
-        if y_adj > y_orig && y_adj > 0.5 {
-            let excess = y_adj - 0.5;
-            let rolled = 0.5 + 0.5 * (excess / (excess + 0.5));
-            let target = mix(y_adj, y_orig.max(rolled), p.protect_highlights);
-            c = scale(c, target / y_adj.max(1e-6));
+        let before = peak_rgb(original);
+        let peak = peak_rgb(c);
+        if peak > before && peak > 0.5 {
+            let excess = peak - 0.5;
+            let rolled = 0.5 + 0.5 * excess / (excess + 0.5);
+            c = scale(c, mix(peak, before.max(rolled), p.protect_highlights) / peak);
         }
     }
     c
@@ -285,7 +314,14 @@ fn apply_curves(c: V3, p: &DevelopParams, table: Option<&[f32]>) -> V3 {
     let (true, Some(table)) = (p.switches[2] != 0.0, table) else { return c };
     let e = map(c, srgb_encode_extended);
     let (ends0, ends1) = (curve_at(table, 0.0), curve_at(table, 1.0));
-    let master = map(e, |x| extend(x, curve_at(table, x)[3], ends0[3], ends1[3]));
+    let curve = |x| extend(x, curve_at(table, x)[3], ends0[3], ends1[3]);
+    let master = if p.light_curve > 0.5 {
+        let y = luma709(c);
+        let next = srgb_decode_extended(curve(srgb_encode_extended(y)));
+        let pedestal = srgb_decode_extended(ends0[3]);
+        let gain = if y > 0.0 { 1.0 + (next - pedestal - y) / y.max(0.00001) } else { 1.0 };
+        map(c, |v| srgb_encode_extended(next + (v - y) * gain))
+    } else { map(e, curve) };
     let graded = [0, 1, 2].map(|k| extend(master[k], curve_at(table, master[k])[k], ends0[k], ends1[k]));
     map(graded, srgb_decode_extended)
 }
@@ -356,7 +392,7 @@ fn apply_grading(c: V3, p: &DevelopParams) -> V3 {
     if p.switches2[0] == 0.0 {
         return c;
     }
-    let mut lab = to_oklab(map(c, |x| x.max(0.0)));
+    let lab = to_oklab(c);
     let pl = lab[0].clamp(0.0, 1.0);
     let b = 0.5 - p.switches[0] * 0.5;
     let sw = 1.0 - smoothstep(0.05, mix(0.25, 0.55, b), pl);
@@ -364,11 +400,29 @@ fn apply_grading(c: V3, p: &DevelopParams) -> V3 {
     let mw = (1.0 - sw - hw).clamp(0.0, 1.0);
     let sum = (sw + mw + hw).max(1e-5);
     let w = [sw / sum, mw / sum, hw / sum];
+    let offsets = p.grading.map(|wheel| wheel[2] * 0.15);
+    let steep = ((offsets[0] - offsets[1]) / (0.20 + 0.30 * b))
+        .max((offsets[1] - offsets[2]) / (0.53 - 0.30 * b));
+    let shift = offsets.iter().zip(w).map(|(x, weight)| x * weight).sum::<f32>()
+        / (steep / 0.60).max(1.0);
+    let level = lab[0].max(0.0);
+    let span = if shift > 0.0 { (1.0 - level).max(0.0) } else { level };
+    let next = level + shift * span / (span + shift.abs()).max(1e-6);
+    let toned = if shift > 0.0 && level < 1.0 {
+        let y = level * level * level;
+        mix3(c, [1.0; 3], (next * next * next - y) / (1.0 - y).max(1e-6))
+    } else if shift < 0.0 && level > 0.0 {
+        let gain = next / level;
+        scale(c, gain * gain * gain)
+    } else { c };
+    let mut push = [0.0, 0.0];
     for (zone, weight) in p.grading.iter().zip(w) {
-        lab[1] += zone[0].cos() * zone[1] * 0.12 * weight;
-        lab[2] += zone[0].sin() * zone[1] * 0.12 * weight;
+        push[0] += zone[0].cos() * zone[1] * 0.12 * weight;
+        push[1] += zone[0].sin() * zone[1] * 0.12 * weight;
     }
-    lab[0] += p.grading.iter().zip(w).map(|(zone, weight)| zone[2] * 0.15 * weight).sum::<f32>();
-    lab[0] = lab[0].clamp(0.0, 1.2);
-    map(from_oklab(lab), |x| x.max(0.0))
+    if push == [0.0, 0.0] {
+        return toned;
+    }
+    let [l, a, b] = to_oklab(toned);
+    limit_chroma(toned, from_oklab([l, a + push[0], b + push[1]]))
 }

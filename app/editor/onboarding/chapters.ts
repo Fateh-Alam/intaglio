@@ -71,7 +71,7 @@ export function buildChapters({ studio }: { studio: boolean }): IntroChapter[] {
       title: "Shape the light itself.",
       body: "Exposure, contrast, highlights, shadows, whites and blacks work in linear light, the way a sensor counted the photons. Nothing clips that you did not ask to clip.",
       gesture: "Move across the photograph: sideways for exposure, up and down for contrast.",
-      capabilities: ["Exposure ±5 EV", "Contrast", "Highlights", "Shadows", "Whites", "Blacks", "Protect highlights", "Live histogram", "Camera RAW"],
+      capabilities: ["Exposure ±5 EV", "Contrast", "Highlights", "Shadows", "Whites", "Blacks", "Protect highlights", "Live histogram", "RAW development", "Sensor exposure", "Develop RAW"],
       frame: (t, pointer) => {
         const exposure = pointer.live ? (pointer.x - 0.5) * 2.6 : 0.9 * wave(t, 0.55);
         const contrast = pointer.live ? (0.5 - pointer.y) * 1.1 : 0.32 * wave(t, 0.37, 1);
@@ -104,7 +104,7 @@ export function buildChapters({ studio }: { studio: boolean }): IntroChapter[] {
       title: "Grade like a colorist.",
       body: "Three-way color wheels, a curve per channel, film density with toe and shoulder, and a node graph you can reorder. Save a grade as a recipe or bake it into a LUT.",
       gesture: "Circle the centre of the photograph to turn the shadow hue. Highlights take the opposite color.",
-      capabilities: ["Color wheels", "Balance", "RGB tone curves", "Film toe and shoulder", "Node graph", ".cube LUT import", "LUT Studio", "Reference match"],
+      capabilities: ["Color wheels", "Balance", "RGB tone curves", "Film toe and shoulder", "Edit order", "View nodes", "Scopes", "Color looks", "Import .cube", "Export look as .cube"],
       frame: (t, pointer) => {
         const angle = pointer.live ? (Math.atan2(pointer.y - 0.5, pointer.x - 0.5) / (Math.PI * 2) + 1) % 1 : (0.55 + t * 0.035) % 1;
         const strength = pointer.live ? clamp(Math.hypot(pointer.x - 0.5, pointer.y - 0.5) * 2.2, 0.15, 0.85) : 0.5;
@@ -124,7 +124,7 @@ export function buildChapters({ studio }: { studio: boolean }): IntroChapter[] {
       title: "Give an edit a boundary.",
       body: "A mask selects where an edit applies. Paint it with a brush, draw a shape, or select a range of colors or brightness. Combine masks to refine the area.",
       gesture: "Your pointer carries a window of light. Everything outside it stays dim.",
-      capabilities: ["Radial", "Linear", "Brush with pressure", "Luminance range", "Color range", "Add · Subtract · Intersect", "Coverage overlay"],
+      capabilities: ["Radial", "Linear", "Brush with pressure", "Luminance range", "Color range", "Add · Subtract · Intersect", "Coverage overlay", "Object mask", "Depth mask"],
       frame: (t, pointer) => {
         // Idle, the window travels the pale wall and the chrome, where light reads clearly.
         const at = pointer.live ? pointer : { x: 0.5 + 0.3 * wave(t, 0.41) + 0.05 * wave(t, 1.3), y: 0.3 + 0.17 * wave(t, 0.29, 1.7) };
@@ -143,7 +143,7 @@ export function buildChapters({ studio }: { studio: boolean }): IntroChapter[] {
       title: `${STOCKS.length} film stocks, modeled.`,
       body: "Each stock carries its own color response, density curve and grain. Halation blooms red around bright edges the way it does when light scatters through film.",
       gesture: "Move sideways to scrub through every stock.",
-      capabilities: [`${STOCKS.length} film looks`, "Grain by tone", "Halation", "Bloom", "Look strength", ...(studio ? ["Your own film stocks"] : [])],
+      capabilities: [`${STOCKS.length} film looks`, "Grain by tone", "Halation", "Bloom", "Film amount", "Border opacity", ...(studio ? ["Your own film stocks"] : [])],
       frame: (t, pointer) => {
         const index = pointer.live ? Math.min(STOCKS.length - 1, Math.floor(pointer.x * STOCKS.length)) : Math.floor(t / 1.7) % STOCKS.length;
         const stock = STOCKS[index];
@@ -173,7 +173,7 @@ export function buildChapters({ studio }: { studio: boolean }): IntroChapter[] {
       title: `${EFFECTS.length} ways to remake a frame.`,
       body: "ASCII, halftone, dither, risograph, LEGO, glass, glitch and more, each tunable, stackable and confined to a mask if you like. Here, one sits inside a lens.",
       gesture: "Move the lens. Click to change the effect.",
-      capabilities: [`${EFFECTS.length} creative effects`, "Stackable", "Masked effects", "Custom palettes", "Animated phase", "Video export"],
+      capabilities: [`${EFFECTS.length} creative effects`, "Photography styles", "Fine tune", "Stackable", "Masked effects", "Custom palettes", "Animated phase", "Video export"],
       frame: (t, pointer) => {
         const at = wander(t, pointer, 2.1);
         const effect = effectAt(Math.floor(t / 1.9));
@@ -193,7 +193,7 @@ export function buildChapters({ studio }: { studio: boolean }): IntroChapter[] {
       title: "Straighten, correct, sharpen.",
       body: "Rotate and keystone with live guides, correct lens distortion, then bring out texture with clarity, dehaze and sharpening, inspected at a true one-to-one loupe.",
       gesture: "Sideways rotates. Up and down corrects vertical perspective.",
-      capabilities: ["Crop and aspect", "Straighten", "Keystone", "Lens correction", "Clarity", "Dehaze", "Sharpening", "1:1 loupe"],
+      capabilities: ["Crop and aspect", "Straighten", "Keystone", "Lens correction", "Clarity", "Dehaze", "Sharpening", "1:1 loupe", "Photo tools"],
       frame: (t, pointer) => {
         const rotate = pointer.live ? (pointer.x - 0.5) * 20 : 7 * wave(t, 0.4);
         const keystoneV = pointer.live ? (pointer.y - 0.5) * 0.3 : 0.08 * wave(t, 0.31, 1);
@@ -210,7 +210,7 @@ export function buildChapters({ studio }: { studio: boolean }): IntroChapter[] {
     title: "Make a still move.",
     body: "Paint motion into water and sky, blend a second exposure through a mask, and build film stocks you can reuse. Export any of it as an MP4 loop.",
     gesture: "Open Studio from the toolbar once you are in.",
-    capabilities: ["Motion Prints", "Double Exposure", "Film Stock builder", "MP4 loops"],
+    capabilities: ["Motion Prints", "Double Exposure", "Nine blend modes", "Film Stock builder", "MP4 loops"],
     frame: (t) => ({
       settings: { filmEmulation: STOCKS[3]?.id ?? "none", filmEmulationStrength: 0.8, halation: 0.4, grain: 0.1, brightness: 0.1 * wave(t, 0.6) },
       readouts: [{ label: "Studio", value: "Motion · Exposure · Stock" }],
@@ -221,7 +221,7 @@ export function buildChapters({ studio }: { studio: boolean }): IntroChapter[] {
     title: "All of it, on this device.",
     body: "Every frame you just watched was rendered here, live, by the same engine that exports your photographs. Nothing was uploaded, and it all works offline.",
     gesture: "Begin with your own photograph, or the one you just met.",
-    capabilities: ["JPEG · PNG · WebP", "Batch export", "Projects with history", "Look recipes", "Snapshots and versions", "Works offline", "No account"],
+    capabilities: ["JPEG · PNG · WebP", "Preview export", "Save this file", "Batch export", ".silvergrain projects", ".slvr recipes", "Snapshots and versions", "Works offline", "No account"],
     frame: (t) => ({
       settings: { brightness: 0.15, contrast: 0.18, highlights: -0.3, shadows: 0.25, vibrance: 0.25, filmEmulation: STOCKS[0]?.id ?? "none", filmEmulationStrength: 0.55, grain: 0.06, halation: 0.25, vignette: 0.25 + 0.04 * wave(t, 0.5) },
       readouts: [],

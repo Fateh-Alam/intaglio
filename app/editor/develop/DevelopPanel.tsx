@@ -9,12 +9,15 @@ import { useShell } from "../shell/useShell";
 import { useDevelop } from "./useDevelop";
 import { HistogramView } from "./HistogramView";
 import { formatHistogramCaption } from "./histogramLayout";
+import { PhotoTools } from "./PhotoTools";
+import { RawControls } from "./RawControls";
 import { LookSection } from "./LookSection";
 import { BasicSection } from "./BasicSection";
 import { ToneCurveSection } from "./ToneCurveSection";
 import { ColorMixerSection } from "./ColorMixerSection";
 import { ColorGradingSection } from "./ColorGradingSection";
 import { DetailSection, EffectsSection, FilmResponseSection, GeometrySection } from "./EffectsSections";
+import { FeedbackContext } from "../../ui/Interface";
 
 const SECTIONS = ["look", "basic", "curve", "mixer", "grading", "detail", "geometry", "effects", "film"] as const;
 type SectionId = (typeof SECTIONS)[number];
@@ -35,11 +38,19 @@ const DEFAULT_OPEN: SectionId[] = ["look", "basic"];
 export function DevelopSections({ focusSection, onSectionFocused }: DevelopFocusProps = {}) {
   const shell = useShell();
   const dev = useDevelop();
-  const [open, setOpen] = useState<Set<SectionId>>(() => new Set(
-    readPreference<StoredSectionId[]>(OPEN_KEY, DEFAULT_OPEN, (value): value is StoredSectionId[] =>
+  const { imageSrc } = useEditorState();
+  const tactile = React.useContext(FeedbackContext) && !dev.local;
+  const openKey = tactile ? "silvergrain.personality.sections" : OPEN_KEY;
+  const [byMode, setByMode] = useState<Record<string, Set<SectionId>>>({});
+  const initialOpen = React.useMemo(() => new Set(
+    readPreference<StoredSectionId[]>(openKey, tactile ? ["basic"] : DEFAULT_OPEN, (value): value is StoredSectionId[] =>
       Array.isArray(value) && value.every((id) => id === "creative" || (SECTIONS as readonly unknown[]).includes(id)))
       .filter((id): id is SectionId => id !== "creative"),
-  ));
+  ), [openKey, tactile]);
+  const open = byMode[openKey] ?? initialOpen;
+  const setOpen = React.useCallback((change: (prior: Set<SectionId>) => Set<SectionId>) => {
+    setByMode(all => ({...all,[openKey]: change(all[openKey] ?? initialOpen)}));
+  }, [openKey, initialOpen]);
   const sectionTarget = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
     if (!focusSection) return;
@@ -51,7 +62,7 @@ export function DevelopSections({ focusSection, onSectionFocused }: DevelopFocus
       onSectionFocused?.();
     });
     return () => cancelAnimationFrame(frame);
-  }, [focusSection, onSectionFocused]);
+  }, [focusSection, onSectionFocused, setOpen]);
 
   const toggle = (id: SectionId) => (solo: boolean) => {
     setOpen((current) => {
@@ -60,28 +71,37 @@ export function DevelopSections({ focusSection, onSectionFocused }: DevelopFocus
         if (next.has(id)) next.delete(id);
         else next.add(id);
       }
-      writePreference(OPEN_KEY, [...next]);
+      writePreference(openKey, [...next]);
       return next;
     });
   };
 
   const props = (id: SectionId) => ({ dev, open: open.has(id), onToggle: toggle(id) });
 
-  return (
+  const looks = (
     <>
+      {!dev.local && <RawControls key={imageSrc} />}
       <LookSection {...props("look")} onBrowse={() => { shell.setLeftTab("looks"); shell.setLeftOpen(true); }} />
       {!dev.local && (
-        <div className="border-b border-[var(--ui-line)] px-3 py-1.5">
+        <div className="sg-browse border-b border-[var(--ui-line)] px-3 py-1.5">
           <Button variant="ghost" className="w-full justify-start" icon={<IconLayersIntersect size={15} />} onClick={shell.openEffects}>
             Browse effects
           </Button>
+          <PhotoTools />
         </div>
       )}
-      <div ref={focusSection === "basic" ? sectionTarget : undefined}><BasicSection {...props("basic")} /></div>
+    </>
+  );
+
+  return (
+    <>
+      {!tactile && looks}
+      <div className="sg-basic" ref={focusSection === "basic" ? sectionTarget : undefined}><BasicSection {...props("basic")} /></div>
+      {tactile && looks}
       <ToneCurveSection {...props("curve")} />
       <div ref={focusSection === "mixer" ? sectionTarget : undefined}><ColorMixerSection {...props("mixer")} /></div>
       <ColorGradingSection {...props("grading")} />
-      {!dev.local && <DetailSection {...props("detail")} />}
+      <DetailSection {...props("detail")} />
       {!dev.local && <div ref={focusSection === "geometry" ? sectionTarget : undefined}><GeometrySection {...props("geometry")} /></div>}
       {!dev.local && <div ref={focusSection === "effects" ? sectionTarget : undefined}><EffectsSection {...props("effects")} /></div>}
       <FilmResponseSection {...props("film")} />
@@ -96,7 +116,7 @@ export function DevelopPanel(focus: DevelopFocusProps = {}) {
   const showDockedHistogram = shell.histogramVisible && !shell.histogramDetached;
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="sg-develop flex h-full flex-col">
       {showDockedHistogram && (
         <HistogramView
           histogram={histogram}

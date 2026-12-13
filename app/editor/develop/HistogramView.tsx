@@ -97,7 +97,7 @@ export function HistogramPlot({ histogram, showClipping, onToggleClipping, capti
 
   return (
     <>
-      <div className="relative overflow-hidden rounded-[10px] bg-black/35 ring-1 ring-inset ring-[var(--ui-line)]">
+      <div className="sg-meter relative overflow-hidden rounded-[10px] bg-black/35 ring-1 ring-inset ring-[var(--ui-line)]">
         <canvas ref={canvasRef} className="block w-full" style={{ height: HEIGHT }} aria-label="Histogram" role="img" />
         <div className="absolute inset-x-1 top-1 flex justify-between">
           {triangle("left", shadowClip, "Shadow")}

@@ -151,3 +151,36 @@ export function sortRgba(pixels: Uint8Array, width: number, height: number, laye
     if (run.length) flush();
   }
 }
+
+// Matches the packed grid constants in etch-core/creative_raster.rs.
+export function rasterPlan(layer:CreativeEffect,w:number,h:number){
+ const sort=layer.effect==="pixel-sort",small=Math.min(w,h);
+ const cell=Math.max(1,sort?Math.max(w,h)/1024:layer.size*small/720,Math.sqrt(w*h)/1024);
+ const width=Math.max(1,Math.round(w/cell)),height=Math.max(1,Math.round(h/cell));
+ const params=new Array<number>(16).fill(0);
+ if(sort){
+  const vertical=Math.abs(layer.angle)>45&&Math.abs(layer.angle)<135;
+  params[0]=1;
+  params.splice(12,4,+vertical,+(layer.angle< -45||layer.angle>=135),Math.max(2,Math.round(layer.size*Math.min(width,height)/190)),layer.detail*255);
+  return {width,height,constants:new Float32Array(params),nx:vertical?width:height,ny:1,dispatches:1,bytes:16};
+ }
+ const colors=layer.palette==="custom"?layer.customPalette:DITHER_PALETTES[layer.palette].colors;
+ params[1]=colors.length;
+ params[2]=+["mono","gray4","gray8","gameboy","amber","sepia","blueprint"].includes(layer.palette);
+ params[3]=+layer.invert;
+ for(const color of colors){
+  const [r,g,b]=hexRgb(color).map(v=>Math.round(v*255));
+  params.push(r,g,b,luma(r,g,b));
+ }
+ if(isDiffusionMethod(layer.dither)){
+  const {divisor,taps}=diffusion[layer.dither];params[4]=taps.length;
+  for(const [dx,dy,tap] of taps)params.push(dx,dy,tap*layer.detail/divisor,0);
+  return {width,height,constants:new Float32Array(params),nx:1,ny:1,dispatches:Math.ceil(width*height/4096),bytes:16*(1+width*height)};
+ }
+ const n=layer.dither==="dots"?7:layer.dither==="diagonal"?6:layer.dither==="radial"?-1:layer.dither==="noise"?0:16;
+ params[5]=(layer.palette==="original"?51:255)*layer.detail;
+ const t=layer.angle*Math.PI/180;
+ params.splice(8,4,Math.cos(t),Math.sin(t),layer.phase*(bayerSizes[layer.dither]??16),n);
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++)params.push(threshold(layer.dither,x,y),0,0,0);
+ return {width,height,constants:new Float32Array(params),nx:Math.ceil(width/64),ny:height,dispatches:1,bytes:16};
+}

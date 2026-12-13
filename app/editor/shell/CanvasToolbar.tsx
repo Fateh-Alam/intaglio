@@ -44,8 +44,34 @@ export function CanvasToolbar({ scale, fit, onZoom }: {
   const shell = useShell();
   const { open: openCrop } = useCrop();
 
+  const { viewToolsOpen, setViewToolsOpen } = shell;
+  const toolsRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!viewToolsOpen) return;
+    const trigger = document.getElementById("sg-view-toggle");
+    if (trigger?.matches(":focus-visible")) {
+      toolsRef.current?.querySelector("button")?.focus({ preventScroll: true });
+    }
+    const outside = (event: PointerEvent) => {
+      const node = event.target as Node;
+      if (!toolsRef.current?.contains(node) && !trigger?.contains(node)) setViewToolsOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || toolsRef.current?.querySelector('[role="menu"]')) return;
+      setViewToolsOpen(false);
+      trigger?.focus();
+    };
+    window.addEventListener("pointerdown", outside);
+    window.addEventListener("keydown", escape);
+    return () => {
+      window.removeEventListener("pointerdown", outside);
+      window.removeEventListener("keydown", escape);
+    };
+  }, [viewToolsOpen, setViewToolsOpen]);
+
   return (
-    <div className="ui-glass absolute bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center rounded-[14px] p-1">
+    <div id="sg-view" ref={toolsRef} data-open={viewToolsOpen || undefined} className="sg-view ui-glass absolute bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center rounded-[14px] p-1">
       <IconButton
         label={shell.compare === "before" ? "Showing before" : "Show before"}
         shortcut="\"
@@ -76,7 +102,7 @@ export function CanvasToolbar({ scale, fit, onZoom }: {
 
       <Divider />
 
-      <IconButton label="Crop & Straighten" shortcut="R" tooltipSide="top" onClick={openCrop}>
+      <IconButton label="Crop & Straighten" shortcut="R" tooltipSide="top" onClick={() => { setViewToolsOpen(false); openCrop(); }}>
         <IconCrop size={17} stroke={1.6} />
       </IconButton>
       <Popover
@@ -111,7 +137,7 @@ export function CanvasToolbar({ scale, fit, onZoom }: {
 
       <Divider />
 
-      <IconButton label="Zoom out" shortcut="⌘−" tooltipSide="top" onClick={() => scale !== null && onZoom(stepScale(scale, fit, -1))} disabled={scale === null}>
+      <IconButton className="sg-step" label="Zoom out" shortcut="⌘−" tooltipSide="top" onClick={() => scale !== null && onZoom(stepScale(scale, fit, -1))} disabled={scale === null}>
         <IconMinus size={16} stroke={1.8} />
       </IconButton>
       <Popover
@@ -141,7 +167,7 @@ export function CanvasToolbar({ scale, fit, onZoom }: {
           </>
         )}
       </Popover>
-      <IconButton label="Zoom in" shortcut="⌘+" tooltipSide="top" onClick={() => onZoom(stepScale(scale ?? fit, fit, 1))} disabled={scale !== null && scale >= MAX_SCALE}>
+      <IconButton className="sg-step" label="Zoom in" shortcut="⌘+" tooltipSide="top" onClick={() => onZoom(stepScale(scale ?? fit, fit, 1))} disabled={scale !== null && scale >= MAX_SCALE}>
         <IconPlus size={16} stroke={1.8} />
       </IconButton>
     </div>

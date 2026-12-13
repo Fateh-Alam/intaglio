@@ -93,7 +93,7 @@ async function pixelsFromBlob(blob: Blob): Promise<Uint8ClampedArray> {
   return context.getImageData(0, 0, canvas.width, canvas.height).data;
 }
 
-interface ProbeMetrics { combined: ParityMetrics; raster: ParityMetrics; pngRoundTrip: ParityMetrics; decodedRasterOverlay: ParityMetrics; tiled: ParityMetrics; tiledNeutral: ParityMetrics; jpeg90: ParityMetrics; webp90: ParityMetrics; signatures: { png: string; jpeg: string; webp: string }; stages: Record<string, ParityMetrics>; correctness: Record<string, ParityMetrics>; effectScale: Record<string, number> }
+interface ProbeMetrics { combined: ParityMetrics; raster: ParityMetrics; pngRoundTrip: ParityMetrics; decodedRasterOverlay: ParityMetrics; tiled: ParityMetrics; tiledNeutral: ParityMetrics; jpegBands: ParityMetrics; jpeg90: ParityMetrics; webp90: ParityMetrics; signatures: { png: string; jpeg: string; webp: string }; stages: Record<string, ParityMetrics>; correctness: Record<string, ParityMetrics>; effectScale: Record<string, number> }
 
 async function effectScaleChecks(renderer: THREE.WebGLRenderer, graph: IntaglioRenderer, exporter: ExportEngine) {
   const source = document.createElement("canvas");
@@ -194,6 +194,7 @@ async function runProbe(): Promise<ProbeMetrics> {
       };
       const rasterPng = await exportEngine.exportImage(sourceTexture, settings, { format: "image/png", quality: 1, width: WIDTH, height: HEIGHT });
       const png = await exportEngine.exportImage(sourceTexture, settings, { format: "image/png", quality: 1, width: WIDTH, height: HEIGHT, overlays });
+      const jpegBands = await exportEngine.exportImage(sourceTexture, settings, { format: "image/jpeg", quality: 0.9, width: WIDTH, height: HEIGHT, overlays, maxTileSize: 160 });
       const jpeg90 = await exportEngine.exportImage(sourceTexture, settings, { format: "image/jpeg", quality: 0.9, width: WIDTH, height: HEIGHT, overlays });
       const webp90 = await exportEngine.exportImage(sourceTexture, settings, { format: "image/webp", quality: 0.9, width: WIDTH, height: HEIGHT, overlays });
       const tiledPng = await exportEngine.exportImage(sourceTexture, settings, { format: "image/png", quality: 1, width: WIDTH, height: HEIGHT, overlays, maxTileSize: 160 });
@@ -225,7 +226,20 @@ async function runProbe(): Promise<ProbeMetrics> {
           adjustmentLayers: settings.adjustmentLayers,
           masks: settings.masks,
         }),
+        detail: await tilePair({
+          ...DEFAULT_SETTINGS, structure: 0.35, sharpness: 0.12, noiseReduction: 0.45,
+          masks: settings.masks,
+          adjustmentLayers: settings.adjustmentLayers.map(layer => ({
+            ...layer, params: { structure: -0.3, noiseReduction: 0.8, sharpness: 0.2, dehaze: 0.3 },
+          })),
+        }),
         grain: await tilePair({ ...DEFAULT_SETTINGS, grain: settings.grain }),
+        optical: await tilePair({ ...DEFAULT_SETTINGS, aberration: 0.015, anamorphicStreaks: 0.85, godLightStrength: 0.4 }),
+        glowStack: await tilePair({
+          ...DEFAULT_SETTINGS, crop: { x: 0.1, y: 0.08, width: 0.81, height: 0.85 },
+          halation: 0.55, halationThreshold: 0.55, halationRadius: 0.72,
+          bloom: 0.4, bloomThreshold: 0.5, bloomRadius: 0.33, structure: 0.15,
+        }),
         bloom: await tilePair({ ...DEFAULT_SETTINGS, bloom: 0.6, bloomThreshold: 0.45 }),
         halation: await tilePair({ ...DEFAULT_SETTINGS, halation: 0.6, halationThreshold: 0.45 }),
       };
@@ -257,6 +271,7 @@ async function runProbe(): Promise<ProbeMetrics> {
         decodedRasterOverlay: measureParity(decodedContext.getImageData(0, 0, WIDTH, HEIGHT).data, pngPixels),
         tiled: measureParity(pngPixels, await pixelsFromBlob(tiledPng)),
         tiledNeutral: measureParity(await pixelsFromBlob(neutralPng), await pixelsFromBlob(neutralTiledPng)),
+        jpegBands: measureParity(previewPixels, await pixelsFromBlob(jpegBands)),
         jpeg90: measureParity(previewPixels, await pixelsFromBlob(jpeg90)),
         webp90: measureParity(previewPixels, await pixelsFromBlob(webp90)),
         signatures: { png: await signature(png, 8), jpeg: await signature(jpeg90, 3), webp: await signature(webp90, 12) },

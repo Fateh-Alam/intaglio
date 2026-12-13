@@ -1,4 +1,3 @@
-import type { EditorSettings } from "../../types/editor";
 
 // Order is shared with fs_second and the native blend selector.
 export const EXPOSURE_BLENDS = [
@@ -65,10 +64,4 @@ export function normalizeExposure(value: Partial<SecondExposure> | null | undefi
     luminance: typeof value.luminance === "number" ? clamp(value.luminance, 0.5, 0, 1) : null,
     feather: clamp(value.feather, 0.2, 0.01, 1),
   };
-}
-
-export function usesStudioRenderer(settings: EditorSettings): boolean {
-  return Boolean(settings.secondExposure || settings.filmStock || settings.creativeEffects.some(
-    (layer) => layer.enabled && layer.opacity > 0 && layer.maskPlateId,
-  ));
 }

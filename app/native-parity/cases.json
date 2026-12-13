@@ -1,5 +1,13 @@
 {
   "defaults": {},
+  "parallel-masked": {"hslBlueSat": 0.4, "brightness": 2.0, "masks": [{"id": "spot", "name": "Spot", "type": "radial", "blendMode": "ADD", "opacity": 1, "params": {"center": {"x": 0.5, "y": 0.5}, "radiusX": 0.33, "radiusY": 0.27, "angle": 0, "feather": 0.5, "invert": false}}], "adjustmentLayers": [{"id": "local", "name": "Local contrast", "maskIds": ["spot"], "opacity": 1, "blendMode": "normal", "params": {"brightness": 0.9}}], "customNodes": [{"kind": "develop", "params": {"brightness": 0.45}}, {"kind": "oklch-mixer", "opacity": 0.7, "mixWithPrevious": "parallel", "maskPlateId": "local"}, {"kind": "lut", "enabled": false}]},
+  "layer-masked": {"hslBlueSat": 0.4, "brightness": 2.0, "masks": [{"id": "spot", "name": "Spot", "type": "radial", "blendMode": "ADD", "opacity": 1, "params": {"center": {"x": 0.5, "y": 0.5}, "radiusX": 0.33, "radiusY": 0.27, "angle": 0, "feather": 0.5, "invert": false}}], "adjustmentLayers": [{"id": "local", "name": "Local contrast", "maskIds": ["spot"], "opacity": 1, "blendMode": "normal", "params": {"brightness": 0.9}}], "customNodes": [{"kind": "develop", "params": {"brightness": 0.45}}, {"kind": "oklch-mixer", "opacity": 0.7, "mixWithPrevious": "layer", "maskPlateId": "local"}, {"kind": "lut", "enabled": false}]},
+  "depth-light": {"masks": [{"id": "a", "type": "brush", "opacity": 1, "blendMode": "ADD", "params": {"selection": {"kind": "depth", "width": 2, "height": 1, "data": "AP8=", "angle": 0, "low": 0.5, "high": 1, "falloff": 0.12, "invert": false}, "strokes": []}}], "adjustmentLayers": [{"id": "layer", "maskIds": ["a"], "opacity": 0.8, "params": {"curvePoints": {"master": [{"x": 0, "y": 0}, {"x": 0.4, "y": 0.73}, {"x": 1, "y": 1}], "red": [{"x": 0, "y": 0}, {"x": 1, "y": 1}], "green": [{"x": 0, "y": 0}, {"x": 1, "y": 1}], "blue": [{"x": 0, "y": 0}, {"x": 1, "y": 1}]}, "lightCurve": true}}]},
+  "object-intersect": {"masks": [{"id": "a", "type": "brush", "opacity": 1, "blendMode": "ADD", "params": {"selection": {"kind": "object", "width": 2, "height": 1, "data": "AP8=", "angle": 0, "low": 0.5, "high": 1, "falloff": 0.12, "invert": true}, "strokes": []}}, {"id": "l", "type": "linear", "blendMode": "INTERSECT", "opacity": 1, "params": {"start": {"x": 0, "y": 0.6}, "end": {"x": 0, "y": 0.9}}}], "adjustmentLayers": [{"id": "layer", "maskIds": ["a", "l"], "opacity": 0.8, "params": {"brightness": 1}}]},
+  "second-screen": {"masks": [{"id": "a", "type": "brush", "opacity": 1, "blendMode": "ADD", "params": {"selection": {"kind": "depth", "width": 2, "height": 1, "data": "AP8=", "angle": 0, "low": 0.5, "high": 1, "falloff": 0.12, "invert": false}, "strokes": []}}], "adjustmentLayers": [{"id": "layer", "maskIds": ["a"], "opacity": 0.8, "params": {}}], "secondExposure": {"assetId": "parity", "x": 0.12, "y": -0.08, "angle": 26, "scale": 1.4, "blend": "screen", "luminance": 0.22, "feather": 0.25, "opacity": 0.72, "maskPlateId": "layer"}},
+  "second-multiply": {"secondExposure": {"assetId": "parity", "x": 0.12, "y": -0.08, "angle": 26, "scale": 1.4, "blend": "multiply", "luminance": null, "feather": 0.25, "opacity": 0.72, "maskPlateId": null}},
+  "stock-response": {"filmStock": {"shadowGrain": 0.5, "highlightGrain": 0.2, "haloColor": "#44aaee", "exposureShift": 0.7}, "halation": 0.4, "halationThreshold": 0.42, "grain": 0.18},
+  "masked-studio": {"masks": [{"id": "a", "type": "brush", "opacity": 1, "blendMode": "ADD", "params": {"selection": {"kind": "depth", "width": 2, "height": 1, "data": "AP8=", "angle": 0, "low": 0.5, "high": 1, "falloff": 0.12, "invert": false}, "strokes": []}}], "adjustmentLayers": [{"id": "layer", "maskIds": ["a"], "opacity": 0.8, "params": {}}], "creativeEffects": [{"effect": "duotone", "maskPlateId": "layer"}, {"effect": "scanline", "opacity": 0.5, "maskPlateId": "layer"}]},
   "exposure": {
     "brightness": 0.8
   },
@@ -1211,6 +1219,18 @@
       }
     ]
   },
+  "photo-glow": { "creativeEffects": [{ "effect": "glow" }] },
+  "photo-retrolux": { "creativeEffects": [{ "effect": "retrolux" }] },
+  "photo-vintage": { "creativeEffects": [{ "effect": "vintage" }] },
+  "photo-black-white": { "creativeEffects": [{ "effect": "black-white" }] },
+  "photo-hdr-scape": { "creativeEffects": [{ "effect": "hdr-scape" }] },
+  "photo-drama": { "creativeEffects": [{ "effect": "drama" }] },
+  "photo-noir": { "creativeEffects": [{ "effect": "noir" }] },
+  "photo-grunge": { "creativeEffects": [{ "effect": "grunge" }] },
+  "photo-motion-blur": { "creativeEffects": [{ "effect": "motion-blur" }] },
+  "photo-studio-frame": { "creativeEffects": [{ "effect": "studio-frame" }] },
+  "photo-aberration": { "creativeEffects": [{ "effect": "aberration" }] },
+  "photo-bloom": { "creativeEffects": [{ "effect": "bloom" }] },
   "creative-duotone": { "creativeEffects": [{ "effect": "duotone" }] },
   "creative-mosaic": { "creativeEffects": [{ "effect": "mosaic", "size": 72 }] },
   "creative-print": { "creativeEffects": [{ "effect": "halftone", "size": 90, "angle": 12 }] },
@@ -1244,6 +1264,24 @@
   "custom-lut-glow-and-sharpen": {
     "lutFile": "native-fixture.cube", "halationRadius": 0.8, "bloomRadius": 0.9, "vignette": 0.2,
     "customNodes": [{ "kind": "halation", "params": { "halation": 0.4 } }, { "kind": "lut", "params": { "lutStrength": 0.55 } }, { "kind": "sharpen", "params": { "sharpness": 0.45 } }, { "kind": "bloom", "opacity": 0.6, "params": { "bloom": 0.35 } }, { "kind": "optical" }]
+  },
+  "noise-reduction": { "noiseReduction": 1.0 },
+  "local-clarity": {
+    "masks": [{ "id": "spot", "type": "radial", "name": "Radial", "opacity": 1, "blendMode": "ADD", "params": { "center": { "x": 0.5, "y": 0.5 }, "radiusX": 0.45, "radiusY": 0.36, "feather": 0.4 } }],
+    "adjustmentLayers": [{ "id": "detail", "name": "Detail", "blendMode": "normal", "maskIds": ["spot"], "opacity": 0.8, "params": { "structure": 0.85 } }]
+  },
+  "local-sharpen": {
+    "masks": [{ "id": "l", "type": "linear", "name": "Linear", "opacity": 1, "blendMode": "ADD", "params": { "start": { "x": 0.4, "y": 0.5 }, "end": { "x": 0.8, "y": 0.5 } } }],
+    "adjustmentLayers": [{ "id": "detail", "name": "Detail", "blendMode": "normal", "maskIds": ["l"], "opacity": 0.75, "params": { "sharpness": 0.5 } }]
+  },
+  "local-noise": {
+    "adjustmentLayers": [{ "id": "detail", "name": "Detail", "blendMode": "normal", "maskIds": [], "opacity": 1, "params": { "noiseReduction": 1 } }]
+  },
+  "local-detail-stack": {
+    "crop": { "x": 0.125, "y": 0, "width": 0.75, "height": 1 },
+    "masks": [{ "id": "spot", "type": "radial", "name": "Radial", "opacity": 1, "blendMode": "ADD", "params": { "center": { "x": 0.5, "y": 0.5 }, "radiusX": 0.42, "radiusY": 0.4, "feather": 0.25 } }],
+    "adjustmentLayers": [{ "id": "local", "name": "Detail", "blendMode": "normal", "maskIds": ["spot"], "opacity": 0.82, "params": { "structure": -0.25, "dehaze": 0.55, "sharpness": 0.15, "noiseReduction": 0.85 } }],
+    "customNodes": [{ "kind": "plate-composite", "opacity": 0.75 }, { "kind": "sharpen", "params": { "noiseReduction": 0.35, "structure": 0.1 } }, { "kind": "lut", "enabled": false }]
   },
   "custom-plate-opacity": {
     "hslBlueSat": 0.4, "brightness": 2.0,

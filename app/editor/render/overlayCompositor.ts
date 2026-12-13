@@ -1,11 +1,17 @@
 import type { TextOverlaySettings } from "../../components/CinematicTextOverlay";
 import type { WatermarkSettings } from "../../types/editor";
 import { drawTitles, requiredFonts } from "../text/titleEngine";
-import { resolveTitles } from "../text/titleModel";
+import { hasVisibleTitles, resolveTitles } from "../text/titleModel";
 
 export interface OverlayRenderInput {
   text: TextOverlaySettings;
   watermark: WatermarkSettings;
+}
+
+// Matte bars and the gradient behind titles can be used on their own.
+export function hasVisibleOverlays(input: OverlayRenderInput): boolean {
+  const titles = resolveTitles(input.text);
+  return hasVisibleTitles(titles) || titles.scrim > 0 || (input.watermark.enabled && input.watermark.text.trim().length > 0);
 }
 
 const overlayLayerCache = new Map<string, HTMLCanvasElement>();
@@ -49,8 +55,25 @@ function drawOverlaysDirect(ctx: CanvasRenderingContext2D, width: number, height
   }
 }
 
+/** Draw in document space, clipping to one JPEG band. Never cache a
+ * full-resolution transparent canvas on this memory-limited path. */
+export function renderOverlayBand(ctx: CanvasRenderingContext2D, width: number, height: number, top: number, input: OverlayRenderInput) {
+  if (!hasVisibleOverlays(input)) return;
+  const layer = document.createElement("canvas");
+  layer.width = width;
+  layer.height = ctx.canvas.height;
+  const g = layer.getContext("2d");
+  if (!g) throw new Error("Cannot allocate an overlay strip. Choose a smaller scale.");
+  try {
+    g.translate(0, -top);
+    drawOverlaysDirect(g, width, height, input);
+    ctx.drawImage(layer, 0, 0);
+  } finally { layer.width = layer.height = 1; }
+}
+
 /** Draw a context-independent cached overlay layer to keep glyph edges identical across outputs. */
 export function renderOverlays(ctx: CanvasRenderingContext2D, width: number, height: number, input: OverlayRenderInput): void {
+  if (!hasVisibleOverlays(input)) return;
   const key = `${width}x${height}:${JSON.stringify(input)}`;
   let layer = overlayLayerCache.get(key);
   if (!layer) {

@@ -1,5 +1,4 @@
-//! CPU logical-grid effects from app/editor/render/creative/raster.ts. Rows
-//! here are in GL readback order (bottom first), including threshold phases.
+//! Logical-grid dispatch and small ordered-dither lookup tables.
 use std::sync::OnceLock;
 
 use crate::creative::PreparedCreative;
@@ -121,10 +120,6 @@ fn fract(value: f64) -> f64 {
     value - value.floor()
 }
 
-fn js_round(value: f64) -> f64 {
-    (value + 0.5).floor()
-}
-
 fn white_noise(x: i32, y: i32) -> f64 {
     let hash = (x as u32)
         .wrapping_mul(374761393)
@@ -199,162 +194,71 @@ pub(crate) fn grid_size((width, height): (u32, u32), layer: &PreparedCreative) -
     )
 }
 
-pub(crate) fn apply(pixels: &mut [u8], (width, height): (u32, u32), layer: &PreparedCreative) {
-    if layer.effect == "dither" {
-        dither(pixels, width as usize, height as usize, layer);
-    } else {
-        sort(pixels, width as usize, height as usize, layer);
+/// Only method constants are prepared on the host. Neither the logical
+/// grid nor the error field crosses the GPU boundary.
+pub(crate) fn plan(layer: &PreparedCreative, (w, h): (u32, u32)) -> (Vec<[f32; 4]>, [u32; 3], u64) {
+    let mut p = vec![[0f32; 4]; 4];
+    if layer.effect == "pixel-sort" {
+        let vertical = layer.angle.abs() > 45. && layer.angle.abs() < 135.;
+        let reverse = layer.angle < -45. || layer.angle >= 135.;
+        p[0][0] = 1.;
+        p[3] = [
+            vertical as u8 as f32,
+            reverse as u8 as f32,
+            (layer.size * f64::from(w.min(h)) / 190.).round().max(2.) as f32,
+            (layer.detail * 255.) as f32,
+        ];
+        return (p, [if vertical { w } else { h }, 1, 1], 16);
     }
-}
-
-fn dither(pixels: &mut [u8], width: usize, height: usize, layer: &PreparedCreative) {
     let mono = matches!(
         layer.palette.as_str(),
         "mono" | "gray4" | "gray8" | "gameboy" | "amber" | "sepia" | "blueprint"
     );
-    let palette: Vec<_> = layer
-        .colors
-        .iter()
-        .map(|rgb| {
-            let color = rgb.map(f64::from);
-            (color, luma(color))
-        })
-        .collect();
-    let kernel = diffusion(&layer.dither);
-    let mut errors = kernel.map(|_| vec![[0_f32; 3]; width * height]);
-    let (sin, cos) = layer.angle.to_radians().sin_cos();
-    let amplitude = if layer.palette == "original" {
-        51.0
-    } else {
-        255.0
+    p[0] = [
+        0.,
+        layer.colors.len() as f32,
+        mono as u8 as f32,
+        layer.invert as u8 as f32,
+    ];
+    for color in &layer.colors {
+        let [r, g, b] = color.map(f32::from);
+        p.push([r, g, b, luma(color.map(f64::from)) as f32]);
+    }
+    if let Some((divisor, taps)) = diffusion(&layer.dither) {
+        p[1][0] = taps.len() as f32;
+        for &(x, y, v) in taps {
+            p.push([x as f32, y as f32, (v * layer.detail / divisor) as f32, 0.]);
+        }
+        return (
+            p,
+            [1, 1, (w * h).div_ceil(4096)],
+            16 * (1 + u64::from(w * h)),
+        );
+    }
+    let (s, c) = layer.angle.to_radians().sin_cos();
+    let n = match layer.dither.as_str() {
+        "dots" => 7,
+        "diagonal" => 6,
+        "radial" => -1,
+        "noise" => 0,
+        _ => 16,
     };
-    let phase = layer.phase * f64::from(bayer_size(&layer.dither).unwrap_or(16));
-    for y in (0..height).rev() {
-        let forward = (height - 1 - y).is_multiple_of(2);
-        let direction = if forward { 1 } else { -1 };
-        for column in 0..width {
-            let x = if forward { column } else { width - 1 - column };
-            let index = y * width + x;
-            let pixel = &mut pixels[index * 4..][..4];
-            if pixel[3] == 0 {
-                continue;
-            }
-            let mut value = [
-                f64::from(pixel[0]),
-                f64::from(pixel[1]),
-                f64::from(pixel[2]),
-            ];
-            if mono {
-                value = [luma(value); 3];
-            }
-            let bias = if errors.is_some() {
-                0.0
-            } else {
-                let (x, y) = (x as f64, y as f64);
-                (0.5 - threshold(
-                    &layer.dither,
-                    js_round(x * cos - y * sin + phase) as i32,
-                    js_round(x * sin + y * cos) as i32,
-                )) * amplitude
-                    * layer.detail
-            };
-            for channel in 0..3 {
-                value[channel] += bias;
-                if layer.invert {
-                    value[channel] = 255.0 - value[channel];
-                }
-                if let Some(errors) = &errors {
-                    value[channel] += f64::from(errors[index][channel]);
-                }
-            }
-            let lightness = luma(value);
-            let mut closest =
-                value.map(|channel| (channel.clamp(0.0, 255.0) / 51.0).round() * 51.0);
-            let mut least = f64::INFINITY;
-            for &(color, luminance) in &palette {
-                let [r, g, b] = std::array::from_fn(|channel| value[channel] - color[channel]);
-                let distance = if mono {
-                    (lightness - luminance).powi(2)
-                } else {
-                    r * r * 0.24 + g * g * 0.62 + b * b * 0.14
-                };
-                if distance < least {
-                    least = distance;
-                    closest = color;
-                }
-            }
-            for (out, channel) in pixel.iter_mut().zip(closest) {
-                *out = channel as u8;
-            }
-            if let (Some(errors), Some((divisor, taps))) = (&mut errors, kernel) {
-                let weight = layer.detail / divisor;
-                for &(dx, dy, tap) in taps {
-                    let tx = x as isize + dx * direction;
-                    let ty = y as isize - dy;
-                    if tx < 0 || tx >= width as isize || ty < 0 {
-                        continue;
-                    }
-                    let dest = &mut errors[ty as usize * width + tx as usize];
-                    for channel in 0..3 {
-                        dest[channel] = (f64::from(dest[channel])
-                            + (value[channel] - closest[channel]) * weight * tap)
-                            as f32;
-                    }
-                }
-            }
+    p[1][1] = (layer.detail
+        * if layer.palette == "original" {
+            51.
+        } else {
+            255.
+        }) as f32;
+    p[2] = [
+        c as f32,
+        s as f32,
+        (layer.phase * f64::from(bayer_size(&layer.dither).unwrap_or(16))) as f32,
+        n as f32,
+    ];
+    for y in 0..n {
+        for x in 0..n {
+            p.push([threshold(&layer.dither, x, y) as f32, 0., 0., 0.]);
         }
     }
-}
-
-fn sort(pixels: &mut [u8], width: usize, height: usize, layer: &PreparedCreative) {
-    let magnitude = layer.angle.abs();
-    let vertical = magnitude > 45.0 && magnitude < 135.0;
-    let descending = layer.angle < -45.0 || layer.angle >= 135.0;
-    let (lines, length) = if vertical {
-        (width, height)
-    } else {
-        (height, width)
-    };
-    let limit = (layer.size * width.min(height) as f64 / 190.0)
-        .round()
-        .max(2.0) as usize;
-    let threshold = layer.detail * 255.0;
-    let mut run: Vec<(f64, [u8; 3])> = Vec::new();
-    for line in 0..lines {
-        let at = |offset| {
-            (if vertical {
-                (height - 1 - offset) * width + line
-            } else {
-                line * width + offset
-            }) * 4
-        };
-        let mut start = 0;
-        for offset in 0..=length {
-            if offset < length {
-                let i = at(offset);
-                let color = [pixels[i], pixels[i + 1], pixels[i + 2]];
-                let value = luma(color.map(f64::from));
-                if value >= threshold && pixels[i + 3] != 0 {
-                    if run.is_empty() {
-                        start = offset;
-                    }
-                    run.push((value, color));
-                    if run.len() < limit {
-                        continue;
-                    }
-                }
-            }
-            run.sort_by(|a, b| {
-                if descending {
-                    b.0.total_cmp(&a.0)
-                } else {
-                    a.0.total_cmp(&b.0)
-                }
-            });
-            for (index, (_, color)) in run.drain(..).enumerate() {
-                let i = at(start + index);
-                pixels[i..i + 3].copy_from_slice(&color);
-            }
-        }
-    }
+    (p, [w.div_ceil(64), h, 1], 16)
 }

@@ -32,9 +32,9 @@ export class RenderGraph {
   private readonly copyScene = new THREE.Scene();
   private readonly copyCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly copyMaterial = new THREE.ShaderMaterial({
-    uniforms: { map: { value: null }, base: { value: null }, opacity: { value: 1 } },
+    uniforms: { sum: { value: null }, parallel: {value:false}, map: { value: null }, base: { value: null }, opacity: { value: 1 } },
     vertexShader: 'varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader: 'uniform sampler2D map; uniform sampler2D base; uniform float opacity; varying vec2 vUv; void main(){gl_FragColor=mix(texture2D(base,vUv),texture2D(map,vUv),opacity);}',
+    fragmentShader: 'uniform sampler2D map; uniform sampler2D base; uniform sampler2D sum; uniform bool parallel; uniform float opacity; varying vec2 vUv; void main(){vec4 b=texture2D(base,vUv);vec4 s=parallel?texture2D(sum,vUv):b;gl_FragColor=s+(texture2D(map,vUv)-b)*opacity;}',
     depthTest: false, depthWrite: false,
   });
   private readonly nodeBase = new PingPongTarget(1, 1);
@@ -69,7 +69,16 @@ export class RenderGraph {
     return current;
   }
 
-  private copy(renderer: THREE.WebGLRenderer, input: RenderInput, target: THREE.WebGLRenderTarget | null, base: RenderInput = input, opacity = 1): THREE.WebGLRenderTarget | null {
+  // Detail reads the untouched neighbourhood. The mask still samples the
+  // original layer input and blends once, after detail and local colour.
+  private gradePlate(renderer: THREE.WebGLRenderer, settings: EditorSettings, base: RenderInput): RenderInput {
+    const detail = this.runPasses(renderer, [this.globalPasses[4]], settings, base);
+    return this.runPasses(renderer, this.platePasses, settings, detail);
+  }
+
+  private copy(renderer: THREE.WebGLRenderer, input: RenderInput, target: THREE.WebGLRenderTarget | null, base: RenderInput = input, opacity = 1, parallel?: RenderInput): THREE.WebGLRenderTarget | null {
+    this.copyMaterial.uniforms.sum.value = textureFromRenderInput(parallel??base);
+    this.copyMaterial.uniforms.parallel.value=Boolean(parallel);
     this.copyMaterial.uniforms.map.value = textureFromRenderInput(input);
     this.copyMaterial.uniforms.base.value = textureFromRenderInput(base);
     this.copyMaterial.uniforms.opacity.value = opacity;
@@ -100,7 +109,7 @@ export class RenderGraph {
     for (const plate of settings.adjustmentLayers) {
       const stableBase = this.copy(renderer, accumulator, this.plateAccumulationTarget.read)!;
       const plateSettings = plateRenderSettings(settings, plate.params);
-      const graded = this.runPasses(renderer, this.platePasses, plateSettings, stableBase);
+      const graded = this.gradePlate(renderer, plateSettings, stableBase);
       if (this.maskBlendPass) {
         this.maskBlendPass.updateForPlate(plate, settings.masks, sourceAspect, settings.crop, Boolean(runtime.liveBrush));
         this.maskBlendPass.renderBlend(renderer, graded, stableBase, this.pingPongTarget.write);
@@ -141,14 +150,20 @@ export class RenderGraph {
     this.maskBlendPass?.pruneBrushes(settings.masks);
     const dimensions = dimensionsFromRenderInput(input, 1);
     let current: RenderInput = input;
-    for (const node of nodes) {
-      if (!node.enabled || node.opacity === 0 || node.kind === 'source' || node.kind === 'output') continue;
-      if (runtime.colorOnly && ['plate-composite', 'halation', 'bloom', 'optical', 'sharpen'].includes(node.kind)) continue;
-      const base = node.opacity < 1 ? this.copy(renderer, current, this.nodeBase.read)! : current;
+    const active=nodes.filter(n=>n.enabled && n.opacity>0 && n.kind!=="source" && n.kind!=="output"
+      && !(runtime.colorOnly && (n.maskPlateId || ["plate-composite","halation","bloom","optical","sharpen"].includes(n.kind))));
+    for (const [index,node] of active.entries()) {
+      const mix=index>1 ? node.mixWithPrevious : undefined;
+      const previous=mix?this.copy(renderer,current,this.nodeBase.write)!:undefined;
+      const base:RenderInput=mix?this.nodeBase.read:
+        (node.opacity<1||node.maskPlateId||(index>0&&active[index+1]?.mixWithPrevious))?this.copy(renderer,current,this.nodeBase.read)!:current;
+      const selected=node.maskPlateId?settings.adjustmentLayers.find(p=>p.id===node.maskPlateId && p.maskIds.length):undefined;
+      if(node.maskPlateId && !selected)continue;
+      if(mix)current=base;
       if (node.kind === 'plate-composite') {
         for (const plate of settings.adjustmentLayers) {
           const stableBase = this.copy(renderer, current, this.plateAccumulationTarget.read)!;
-          const graded = this.runPasses(renderer, this.platePasses, plateRenderSettings(settings, plate.params), stableBase);
+          const graded = this.gradePlate(renderer, plateRenderSettings(settings, plate.params), stableBase);
           if (this.maskBlendPass) {
             this.maskBlendPass.updateForPlate(plate, settings.masks, dimensions.width / dimensions.height, settings.crop, Boolean(runtime.liveBrush));
             this.maskBlendPass.renderBlend(renderer, graded, stableBase, this.pingPongTarget.write);
@@ -162,8 +177,15 @@ export class RenderGraph {
         if (!(runtime.colorOnly && node.kind === 'geometry')) current = this.runPasses(renderer, [pass], gradeNodeSettings(settings, node), current);
         if (node.kind === 'geometry') current = this.runPasses(renderer, [this.sourcePasses[1]], settings, current);
       }
-      if (node.opacity < 1) {
-        this.copy(renderer, current, this.pingPongTarget.write, base, node.opacity);
+      const under=mix==="layer"?previous!:base;
+      if(selected && this.maskBlendPass){
+        this.maskBlendPass.updateForPlate(selected, settings.masks, dimensions.width / dimensions.height, settings.crop, Boolean(runtime.liveBrush));
+        this.maskBlendPass.renderBlend(renderer,current,under,this.pingPongTarget.write);
+        this.pingPongTarget.swap();
+        current=this.pingPongTarget.read;
+      }
+      if (node.opacity < 1 || mix) {
+        this.copy(renderer, current, this.pingPongTarget.write, under, node.opacity, mix==="parallel"?previous:undefined);
         this.pingPongTarget.swap();
         current = this.pingPongTarget.read;
       }

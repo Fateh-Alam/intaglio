@@ -1,20 +1,13 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { SerwistProvider } from "@serwist/turbopack/react";
-import {
-  Bebas_Neue,
-  Geist_Mono,
-  IBM_Plex_Mono,
-  Instrument_Serif,
-  Inter,
-  Newsreader,
-  Playfair_Display,
-} from "next/font/google";
 import { BRAND } from "./lib/brand";
 import { ColophonNote } from "./components/ColophonNote";
 import MobileFileSave from "./components/MobileFileSave";
 import SerwistUpdatePrompt from "./components/SerwistUpdatePrompt";
 import "./globals.css";
+import "./fonts/newsreader.css";
+import "./fonts/editor.css";
 
 const edgeprint = localFont({
   src: "./fonts/Edgeprint.woff2",
@@ -23,57 +16,10 @@ const edgeprint = localFont({
   display: "swap",
 });
 
-// Newsreader is retained for the personal First Light keepsake.
-const brandSerif = Newsreader({
-  weight: ["300", "400", "500"],
-  style: ["normal", "italic"],
-  variable: "--font-brand-serif",
-  subsets: ["latin"],
-});
-
 const brandSans = localFont({
   src: "./fonts/SchibstedGrotesk.woff2",
   weight: "400 900",
   variable: "--font-brand-sans",
-});
-
-const brandMono = IBM_Plex_Mono({
-  weight: ["400", "500"],
-  variable: "--font-brand-mono",
-  subsets: ["latin"],
-});
-
-// Kept for existing text-overlay presets.
-const bebasNeue = Bebas_Neue({
-  weight: "400",
-  variable: "--font-bebas",
-  subsets: ["latin"],
-});
-
-// Caption typefaces offered for titles on photos (saved title documents
-// reference them by name). They are not part of the Silvergrain brand.
-const captionSerif = Instrument_Serif({
-  weight: "400",
-  style: ["normal", "italic"],
-  variable: "--font-caption-serif",
-  subsets: ["latin"],
-});
-
-const captionMono = Geist_Mono({
-  variable: "--font-caption-mono",
-  subsets: ["latin"],
-});
-
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-});
-
-// Editorial serif for text-overlay presets.
-const playfairDisplay = Playfair_Display({
-  weight: ["400", "700"],
-  variable: "--font-playfair",
-  subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
@@ -138,11 +84,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${edgeprint.variable} ${brandSerif.variable} ${brandSans.variable} ${brandMono.variable}`}
+    <html lang="en" className={`${edgeprint.variable} ${brandSans.variable}`}
       data-etch-desktop={process.env.NEXT_PUBLIC_ETCH_TARGET === "desktop" ? "" : undefined}>
-      <body id="top"
-        className={`${bebasNeue.variable} ${inter.variable} ${playfairDisplay.variable} ${captionSerif.variable} ${captionMono.variable} antialiased`}
-      >
+      <body id="top" className="antialiased">
         <SerwistProvider
           swUrl="/etch-sw.js"
           // The desktop app ships its files locally, so it needs no service worker.

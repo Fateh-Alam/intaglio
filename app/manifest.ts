@@ -31,8 +31,8 @@ export default function manifest(): MetadataRoute.Manifest {
       {
         action: "/editor",
         accept: {
-          [FORMAT.archiveMimeType]: [`.${FORMAT.archiveExtension}`],
-          [FORMAT.legacyArchiveMimeType]: FORMAT.legacyArchiveExtensions.map((ext) => `.${ext}`),
+          [FORMAT.archiveMimeType]: [`.${FORMAT.archiveExtension}`, ".etch"],
+          [FORMAT.legacyArchiveMimeType]: [".intaglio"],
         },
         icons: [
           {

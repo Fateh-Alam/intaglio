@@ -4,7 +4,7 @@ test("preview readback and decoded PNG export satisfy the full render contract",
   await page.goto("/render-contract");
   const output = page.getByTestId("render-contract-result");
   await expect(output).toHaveAttribute("data-status", /passed|failed/, { timeout: 45_000 });
-  const result = JSON.parse(await output.textContent() || "{}") as { status: string; error?: string; metrics?: { [key: string]: unknown; combined: { ssim: number; meanDeltaE: number; p99DeltaE: number }; tiled: { ssim: number; meanDeltaE: number; p99DeltaE: number }; jpeg90: { ssim: number; meanDeltaE: number; p99DeltaE: number }; webp90: { ssim: number; meanDeltaE: number; p99DeltaE: number }; signatures: { png: string; jpeg: string; webp: string } }; features: string[] };
+  const result = JSON.parse(await output.textContent() || "{}") as { status: string; error?: string; metrics?: { [key: string]: unknown; combined: { ssim: number; meanDeltaE: number; p99DeltaE: number }; tiled: { ssim: number; meanDeltaE: number; p99DeltaE: number }; jpegBands: { ssim: number; meanDeltaE: number }; jpeg90: { ssim: number; meanDeltaE: number; p99DeltaE: number }; webp90: { ssim: number; meanDeltaE: number; p99DeltaE: number }; signatures: { png: string; jpeg: string; webp: string } }; features: string[] };
   expect(result.status, result.error).toBe("passed");
   expect(result.features).toEqual(expect.arrayContaining(["geometry", "lut", "plates", "radial-mask", "linear-mask", "luminance-mask", "color-range-mask", "brush-mask", "text", "watermark"]));
   expect(result.metrics?.combined.ssim, `${testInfo.project.name} SSIM; diagnostics ${JSON.stringify(result.metrics)}`).toBeGreaterThanOrEqual(0.9995);
@@ -13,11 +13,14 @@ test("preview readback and decoded PNG export satisfy the full render contract",
   expect(result.metrics?.tiled.ssim, `${testInfo.project.name} tiled SSIM; diagnostics ${JSON.stringify(result.metrics)}`).toBeGreaterThanOrEqual(0.9995);
   expect(result.metrics?.tiled.meanDeltaE, `${testInfo.project.name} tiled mean CIEDE2000; diagnostics ${JSON.stringify(result.metrics)}`).toBeLessThanOrEqual(0.25);
   expect(result.metrics?.tiled.p99DeltaE, `${testInfo.project.name} tiled p99 CIEDE2000; diagnostics ${JSON.stringify(result.metrics)}`).toBeLessThanOrEqual(0.75);
-  const stages = result.metrics?.stages as Record<string, { ssim: number; meanDeltaE: number }>;
-  for (const key of ["croppedMasks", "croppedCreative", "bloom", "halation", "grain"]) {
+  const stages = result.metrics?.stages as Record<string, { ssim: number; meanDeltaE: number; p99DeltaE: number }>;
+  expect(stages.detail.p99DeltaE, "detail tile boundary colour").toBeLessThanOrEqual(0.75);
+  for (const key of ["detail", "croppedMasks", "croppedCreative", "optical", "glowStack", "bloom", "halation", "grain"]) {
     expect(stages[key]?.ssim, key).toBeGreaterThanOrEqual(0.9995);
     expect(stages[key]?.meanDeltaE, key).toBeLessThanOrEqual(0.25);
   }
+  expect(result.metrics?.jpegBands.ssim, "JPEG strip boundaries and overlays").toBeGreaterThanOrEqual(0.995);
+  expect(result.metrics?.jpegBands.meanDeltaE, "JPEG strip colour").toBeLessThanOrEqual(1);
   expect(result.metrics?.jpeg90.ssim, `${testInfo.project.name} MozJPEG SSIM; diagnostics ${JSON.stringify(result.metrics)}`).toBeGreaterThanOrEqual(0.995);
   expect(result.metrics?.jpeg90.meanDeltaE, `${testInfo.project.name} MozJPEG mean CIEDE2000; diagnostics ${JSON.stringify(result.metrics)}`).toBeLessThanOrEqual(1);
   expect(result.metrics?.webp90.ssim, `${testInfo.project.name} WebP SSIM; diagnostics ${JSON.stringify(result.metrics)}`).toBeGreaterThanOrEqual(0.995);

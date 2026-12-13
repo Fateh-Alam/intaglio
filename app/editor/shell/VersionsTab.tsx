@@ -3,11 +3,12 @@
 import React, { useState } from "react";
 import { IconCamera, IconColumns2, IconPlus, IconTrash } from "@tabler/icons-react";
 import { useEditorState } from "../hooks/useEditorState";
+import { FeedbackContext } from "../../ui/Interface";
 import { Button, IconButton } from "../../ui/Controls";
 import { useShell } from "./useShell";
 
 function Heading({ children }: { children: React.ReactNode }) {
-  return <div className="px-1.5 pb-1.5 pt-3 text-[10.5px] font-medium uppercase tracking-[0.08em] text-[var(--ui-text-3)]">{children}</div>;
+  return <div className="sg-task-label px-1.5 pb-1.5 pt-3 text-[10.5px] font-medium uppercase tracking-[0.08em] text-[var(--ui-text-3)]">{children}</div>;
 }
 
 /** Named versions of the edit (virtual copies) and image snapshots for comparison. */
@@ -17,6 +18,7 @@ export function VersionsTab() {
     snapshots, handleTakeSnapshot, handleCompareSnapshot, handleDeleteSnapshot, settings, updateSetting,
   } = useEditorState();
   const shell = useShell();
+  const personality = React.useContext(FeedbackContext);
   const [renaming, setRenaming] = useState<string | null>(null);
 
   const rename = (id: string, name: string) => {
@@ -26,8 +28,8 @@ export function VersionsTab() {
   };
 
   return (
-    <div className="ui-scroll h-full overflow-y-auto px-2 pb-4" onPointerLeave={() => shell.setPreview(null)}>
-      <Heading>Versions</Heading>
+    <div className="sg-versions ui-scroll h-full overflow-y-auto px-2 pb-4" onPointerLeave={() => shell.setPreview(null)}>
+      <Heading>{personality ? "Editable copies" : "Versions"}</Heading>
       <p className="px-1.5 pb-2 text-[11.5px] leading-relaxed text-[var(--ui-text-3)]">
         Save the current edit as a version, try something bold, and switch back any time.
       </p>
@@ -39,7 +41,10 @@ export function VersionsTab() {
         return (
           <div
             key={copy.id}
-            onPointerEnter={() => shell.setPreview(copy.settings)}
+            data-current={active || undefined}
+            data-preview={shell.preview === copy.settings || undefined}
+            onPointerLeave={personality ? () => shell.setPreview(current => current === copy.settings ? null : current) : undefined}
+            onPointerEnter={event => { if (!personality || event.pointerType !== "touch") shell.setPreview(copy.settings); }}
             className={`group/version flex items-center gap-2 rounded-[9px] px-2 py-1.5 transition-colors ${active ? "bg-white/[0.08]" : "hover:bg-white/[0.05]"}`}
           >
             {renaming === copy.id ? (
@@ -58,12 +63,17 @@ export function VersionsTab() {
                 type="button"
                 onClick={() => { shell.setPreview(null); handleRestoreVirtualCopy(copy.id); }}
                 onDoubleClick={() => setRenaming(copy.id)}
+                onFocus={personality ? event => {
+                  if (event.currentTarget.matches(":focus-visible")) shell.setPreview(copy.settings);
+                } : undefined}
+                onBlur={personality ? () => shell.setPreview(current => current === copy.settings ? null : current) : undefined}
                 title="Click to switch · double-click to rename"
                 className="ui-focus min-w-0 flex-1 truncate rounded-[6px] py-1 text-left text-[12px] text-[var(--ui-text)]"
               >
                 {copy.name}
               </button>
             )}
+            {personality && !active && shell.preview === copy.settings && <span className="sg-moment">Preview</span>}
             {active && <span className="text-[10.5px] text-[var(--ui-accent-strong)]">Current</span>}
             <IconButton label="Delete version" size="sm" className="opacity-0 group-hover/version:opacity-100" onClick={() => handleDeleteVirtualCopy(copy.id)}>
               <IconTrash size={14} />

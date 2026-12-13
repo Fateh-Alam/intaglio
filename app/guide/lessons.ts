@@ -34,22 +34,23 @@ const files = chapter("Save & share");
 
 export const lessons: Lesson[] = [
   begin("first-edit", "Your first edit", "Sample Photograph → Edit → Basic",
-    "Make a photo a little brighter, give it the feel of film and save a copy you can send. You can try the whole lesson with the sample photograph. Your original file stays untouched.", [
+    "Make a photo a little brighter, give it the feel of film and save a copy you can send. Choose Browse sample photos on the opening screen. Try the lesson on Firebird, or explore low light with Blue hour and Aurora. Your original file stays untouched.", [
       "On the sample, look at the dark wheel of the car and the pale wall around the window. Aim to reveal the wheel rim while keeping texture in the wall. On your own photo, pick one shadow and one bright area.",
       "On the right, open Edit → Basic. Drag Exposure a little to the right. Try +0.30. Watch the wheel brighten. If the wall loses texture, ease back and raise Shadows instead.",
       "Open Looks on the left. If the panel is hidden, press L. Under Film stocks, try Portrait 400. Back in Edit → Look, lower Film Amount to about 60%. Look at how the color of the wall changes.",
       "Press Y. Drag the divider across the wheel. Press Y again to return. To keep the brighter picture without the film, choose None under Film stocks. Undo also takes you back one change at a time.",
-      "Choose File → Save project for an editable .etch file. Then open Export, choose JPG (JPEG) at 1× and about 90% quality, and save the picture. Open that JPEG to check it."
+      "Choose File → Save as Project for an editable .silvergrain file. Then open Export, choose JPG (JPEG) at 1× and about 90% quality, and save the picture. Open that JPEG to check it."
     ], "Can you see more of the subject without losing detail in bright areas? Keep the project to edit again and send the JPEG."),
   begin("open", "Open a photo or RAW file", "Start screen → Open Photograph",
     "A JPEG already has the camera’s interpretation of light and color. A RAW file holds camera data that Silvergrain has to turn into a viewable picture. The two can look different even when they show the same moment.", [
-      "On a first visit, explore First Light or leave the tour with Escape. Take the tour on the start screen replays it. Choose Sample Photograph to experiment without picking a file.",
+      "On Mac, watch First Light or choose Skip film to go to the interface choice. The web editor opens directly. Choose Sample Photograph to experiment without picking a file.",
       "Choose Open Photograph or drop a JPEG, PNG, WebP or supported RAW file onto the start screen. With another photo open, save that project first, then use File → Open photo.",
       "Wait for Developing RAW to finish before judging detail. Cancel stops that conversion. A large file may need more memory than a JPEG.",
-      "Open Info on the left to check the name and pixel dimensions. For a saved edit, use Open a project instead. A .etchlook contains instructions for a photo you already opened."
+      "Open Info on the left to check the name and pixel dimensions. For a saved edit, use Open a project instead. A .slvr contains instructions for a photo you already opened."
     ], "If a camera file fails, keep the original and try a full-size JPEG or PNG copy. Renaming an extension cannot convert a file.", [
+      ["RAW development", "In Edit, keep As-shot white balance for the camera’s interpretation. Switch it off to choose Temperature in kelvin and adjust Tint. If a cloud loses detail, compare Highlights → Recover with Camera default. Choose Develop RAW to read the file again. Fully clipped channels may have no detail left."],
       ["RAW support", "DNG, CR2, CR3, NEF, ARW, RAF, ORF and RW2 are recognized. Support varies by camera and recording mode."],
-      ["First Light", "Follow the chapter controls and try dragging across the photograph. Open a tool from the tour to try it on a sample if you have no photo open."],
+      ["First Light", "Choose Replay First Light on the Mac start screen. Pause for details, then choose a style at the end. Both styles include every editing tool."],
       ["On a phone", "Read the guide here. Use a larger screen and a mouse or trackpad for precise masks, type and grading."],
     ]),
   begin("workspace", "Find a tool and adjust it", "Editor → Search commands",
@@ -60,14 +61,14 @@ export const lessons: Lesson[] = [
       "Option-click or Alt-click a section heading to work with just that section open. A section reset affects the controls in that group. Use Undo if you wanted to keep one.",
       "Click Search commands or press Command+K on Mac or Ctrl+K in a browser on Windows. Type a goal such as ‘crop’. Use the arrow keys and Enter to run it. Escape dismisses the list."
     ], "If a shortcut types a letter, finish editing the text field and click outside it first. Press / in the editor for shortcut help."),
-  begin("tour", "Try First Light and the film library", "Start screen → Take the tour",
-    "First Light lets you try one idea at a time on a moving sample. It is a tour. Opening the editor gives you controls for making your own edit.", [
-      "On the website, scroll through the opening photo or choose a chapter. In Library, filter the example effects by family to see how they differ on one picture. Tools lists the capabilities. Journal holds the changes between releases.",
-      "In the editor’s introduction, use the chapter buttons or arrow keys. Home and End jump to the beginning and end. Skip or Escape takes you out of the tour.",
-      "On Light, move sideways over the photograph to change exposure and vertically for contrast. On Color the same movements change temperature and tint. Circle the center in Grade and watch the shadows and highlights change in opposite directions.",
-      "Move across Masks to carry a patch of light and across Film to change stocks. On Optics the light follows you. On Effects move the lens and click for a different treatment. On Detail move sideways to rotate and vertically to correct perspective.",
-      "Choose a chapter’s tool to try it, or finish with Deliver and start with the sample or your own picture. Look for the book icon in the editor to reopen this guide without leaving your photo."
-    ], "The tour shows what a tool can do. Recreate the setting you liked in the editor before saving. WebGL, the browser’s graphics system, is needed for live previews."),
+  { ...begin("tour", "Watch First Light and choose an interface", "Mac start screen → Replay First Light",
+    "Follow the Firebird from a dark wheel to a signed print. You can watch it all in one go. The website opens straight into the editor.", [
+      "Choose Play film. The iris opens on the wheel. Watch the tread as exposure changes, then follow the same detail through the color and masking tools.",
+      "Press Space to pause and read the tool notes. Open Chapters to find a particular effect, film stock or preset. Close the list to return to the film.",
+      "Watch how the recipe carries the grade while the project holds the original, masks and history. Use Skip film at any time to go to the interface choice.",
+      "Try the same exposure in Personality and Deadass. Personality adds sculpted controls and feedback. Deadass keeps the layout quiet. Both use the same editor and rendering engine.",
+      "Choose Edit this photo to continue with the Firebird and your adjustments, or Open a photo to pick your own. Use the Interface menu to switch later."
+    ], "If you replay the film while editing a picture, the sample stays separate from that picture."), mac: true },
   begin("performance", "When the preview is slow or soft", "Search commands → Set Performance Mode",
     "The preview is a working view. Silvergrain can draw fewer pixels to help the controls keep up while you edit. Export has its own size settings.", [
       "Open a photo and search commands for ‘performance’. Choose Draft on a struggling device. Try moving Exposure again while watching the subject.",
@@ -77,22 +78,22 @@ export const lessons: Lesson[] = [
     ], "A Draft performance mode changes preview workload. A saved draft is a recovery copy of an edit. These two uses of the word are independent."),
   { ...begin("mac", "Work with Finder and Mac menus", "Mac app → File, Edit, Photo, View and Help",
     "The Mac app adds native menus and file pickers. A saved project travels between the Mac app and web editor. Recent items and automatic recovery stay with the app that created them.", [
-      "Open a photograph with Finder’s Open With, or double-click an associated .etch project. To reuse a .etchlook, start with its destination photo open. Choose File → Open Recent to revisit a file. Clear Menu clears the list and leaves the files on disk.",
+      "Choose Open photo or Open a project. To reuse a .slvr recipe, start with its destination photo open. Choose File → Open Recent to revisit a file. Clear Menu clears the list and leaves the files on disk.",
       "In Edit, choose Create Virtual Copy before experimenting. Command+Shift+C copies edit settings and Command+Shift+V pastes them. In a text field, ordinary Command+C and Command+V work on the selected words.",
-      "Photo opens Crop & Straighten. View takes you to panels, comparison, clipping, the histogram or full screen. Help contains Search Commands, Keyboard Shortcuts, the walkthrough and Creative Studio Tutorials.",
-      "Choose Save Project and select the destination in the Save sheet. If you use Check for Updates from the application menu, finish saving first. Installing an update restarts the app."
-    ], "Some Mac menus still say Etch. The .etch extension is the project format Silvergrain uses. If a recent item was moved or renamed, locate it in Finder and open it again."), mac: true },
-  begin("projects", "Save, reopen and recover work", "File → Save project",
+      "Photo opens Crop & Straighten. View takes you to panels, comparison, clipping, the histogram or full screen. Help contains Search Commands, Keyboard Shortcuts, Replay First Light and Creative Studio Tutorials.",
+      "Choose Save as Project and select the destination in the Save sheet. If you use Check for Updates from the application menu, finish saving first. Installing an update restarts the app."
+    ], "Preview builds keep their own preferences and do not replace your existing file associations. If a recent item was moved or renamed, locate it in Finder and open it again."), mac: true },
+  begin("projects", "Save, reopen and recover work", "File → Save as Project",
     "A project is the copy to keep. It bundles the photograph with its edit instructions and associated assets. A recovery copy is a convenience on this device. Clearing site data can erase it.", [
-      "Choose Save project after an important change. Keep the .etch file somewhere you back up. It can be large because it includes the source. Treat a shared project as sharing the original photograph.",
-      "On the start screen, choose Open a project and select the .etch file. Check the crop, masks and text. Older .intaglio projects can also open. Save a new copy before replacing an old one.",
+      "Choose Save as Project after an important change. Keep the .silvergrain file somewhere you back up. It can be large because it includes the source. Treat a shared project as sharing the original photograph.",
+      "On the start screen, choose Open a project and select the .silvergrain file. Check the crop, masks and text. Older .etch and .intaglio projects can also open. Save a new copy before replacing an old one.",
       "After an interruption, return to the same app or browser profile and site. Choose Continue editing beside the right photo, then save a project. Discard removes that recovery copy.",
       "Check the save message. If local saving fails, leave the tab open, save a project to disk and verify it before freeing space. Do not clear browser storage to fix a missing edit."
     ], "Test your backup by opening the project. A JPEG will reopen as one finished picture, without separate sliders and masks."),
   begin("offline", "Work privately and offline", "Browser or Mac app",
     "The editing work happens on your device. A visit to the website still downloads the app. Your edits do not automatically travel between a browser, another computer and the Mac app.", [
       "While online, load the editor, wait for the app to finish loading and open the sample. If your browser offers Install or Add to Dock, you can use it for a separate app window.",
-      "Save an .etch project to a local folder. Before a trip, go offline and reopen the editor and your file. Check that you can export a small copy before relying on the setup.",
+      "Save a .silvergrain project to a local folder. Before a trip, go offline and reopen the editor and your file. Check that you can export a small copy before relying on the setup.",
       "If the page is unavailable, reconnect and load the editor fully again. Private browsing, storage cleanup or an incomplete first load can remove files needed offline.",
       "On Mac, use the native File menu and Save sheets. Open a project in Finder or use Open With for a photograph. Move projects between devices as files. Keep a backup before installing an update."
     ], "If you used the older Etch website, use its recovery editor in the same browser profile to save a project, then open that file in Silvergrain."),
@@ -142,6 +143,8 @@ export const lessons: Lesson[] = [
       "Raise Vibrance for muted colors. It gives quieter colors more attention. Saturation changes the strength of colors more broadly. Try lowering it all the way for a quick black-and-white study.",
       "Use Clarity for contrast in midtone textures such as stone. Pull left for a softer look. Watch skin and the edges of buildings for exaggerated outlines.",
       "For a hazy hill, try a little Dehaze. It can deepen the darks and intensify color, so revisit Exposure. Negative values give a mistier appearance.",
+      "In Detail, try Noise reduction on a shadow. Press P for Focus peaking. The highlighted edges show strong local contrast, which can include grain. Press P again before judging color.",
+      "On a compatible Mac display, try Extended range preview in Detail. Bright reflections may look more intense. Choose the output range separately in Export → PNG → PNG colour and range.",
       "Press Z and open Detail. Raise Sharpening until edges look clean. Stop before a bright outline appears beside a dark edge. Return to Fit."
     ], "Sharpening emphasizes existing edges. If it mostly makes noise more obvious, reduce it. For smoothing, try Reduce Noise in the left Effects panel."),
   edit("curves", "Shape contrast with a tone curve", "Edit → Tone Curve",
@@ -200,7 +203,7 @@ export const lessons: Lesson[] = [
       "Under Film Response, raise Toe to soften the transition into deep black and Shoulder to ease the brightest tones toward white. Use Density above 1 for darker midtones or below 1 to lighten them.",
       "Try Color crossover for cooler shadows and warmer highlights. Tonal desaturation quiets color at the light and dark extremes. Check white fabric and dark hair.",
       "Open Edit → Effects and judge Grain at 100%. Return to Fit and add a small Vignette to darken distracting corners. Compare the center and corners together.",
-      "Under Lens character, try Color fringing to separate colors near the edges. It deliberately adds a lens flaw. Switch on Film border to frame the image like a scan."
+      "Under Lens character, try Color fringing to separate colors near the edges. It deliberately adds a lens flaw. Switch on Film border to frame the image like a scan. Lower Border opacity to reveal more edge detail."
     ], "A strong border can cover edge details. Inspect the final crop and text. For movable layers like dust, choose Effects on the left."),
   lens("beam", "Put a beam of light through a window", "Edit → Effects → Light beam",
     "Directional light can draw attention to one part of a photograph. Use an existing light source to decide where a believable beam should begin.", [
@@ -231,6 +234,13 @@ export const lessons: Lesson[] = [
       "For a red coat, create a Color range mask. Pick from photo on the fabric or use the hue strip. Increase Range until both the sunlit and shaded red are covered.",
       "Adjust Saturation within the mask. If red signs change too, subtract them with a brush or intersect the mask with a shape around the wearer."
     ], "A grey object has little reliable hue. Try a brightness selection or brush when the color picker includes unexpected areas."),
+  local("subject", "Keep an effect inside a subject", "Masks → Object mask",
+    "A few marks teach the selection which colors to keep and where to stop. Try the dark car against the wall in the sample.", [
+      "Choose Foreground and drag inside the car. Change to Background and mark the road. Avoid crossing the outline. The red area previews your selection.",
+      "Increase Edge snapping if the red spills onto the wall. For fine hair, mark the colors on both sides and try Refine hair. Use Undo stroke if you cross the edge.",
+      "Choose Apply mask. Paint or erase remaining gaps. In the local Tone Curve, try Light only. In a creative effect, choose this mask under Apply to and hide the red overlay with O in Masks.",
+      "If you have a matching depth map, choose Depth mask. On Mac, try Read depth from photo on a compatible portrait. Click your distance, then Intersect with the existing selection to keep only their overlap."
+    ], "Toggle the effect. If part of the background changes, refine the mask. A shadow with the same color as the car can need extra strokes."),
   local("combine", "Combine selections without spill", "Masks → Add, Subtract, Intersect",
     "One mask can have several parts sharing the same adjustment. Use a separate new mask when the second area needs a different adjustment.", [
       "Make a Radial gradient around a bright window. With the overlay visible, choose Add → Brush and paint in a corner the oval missed. Add keeps either selection.",
@@ -246,13 +256,13 @@ export const lessons: Lesson[] = [
       "Save your favorite treatment in Versions. Compare at Fit for color, then at 100% for texture. Expand Grain & halation under the applied stock to change Film grain and Film halo. These affect the whole edit, even if you later remove the stock."
     ], "If the stock barely changes the photo, check Amount. A stock can inherit a low strength from the previous choice."),
   style("recipes", "Reuse a look on another picture", "Looks → Recipes or File → Save look",
-    "A recipe can change several groups of sliders at once. Keep it as a .etchlook when you want the same treatment on a different photograph.", [
+    "A recipe can change several groups of sliders at once. Keep it as a .slvr when you want the same treatment on a different photograph.", [
       "Save a version. Open Looks → Recipes, search by mood or tag, preview a result and click to apply. Check the actual slider values, especially Exposure and film settings.",
-      "For your own recipe, choose File → Save look as .etchlook. Give it a descriptive name and optional description. Under Included Settings, choose the groups worth carrying over.",
+      "For your own recipe, choose File → Save look as .slvr. Give it a descriptive name and optional description. Under Included Settings, choose the groups worth carrying over.",
       "For a reusable portrait treatment, include Color & Temperature, Tone Curves and Film Emulation. Leave out Transform and Masking if the next face will be in a different place. Choose Save Recipe.",
-      "Open a second picture and choose File → Apply .etchlook look. Select the recipe, then refine exposure for the light in this frame. Legacy .int recipes are recognized too.",
+      "Open a second picture and choose File → Apply .slvr look. Select a .slvr recipe or a supported older .etchlook or .int recipe, then refine exposure for the light in this frame. Legacy .int recipes are recognized too.",
       "For a quick transfer use File → Copy edit settings, then Paste edit settings in the same session. This copies values. Keep a project for original files and attached assets."
-    ], "On the website’s Recipes page, search by mood, select a tag or mark favorites. Preview takes you to the editor. Import .etchlook accepts multiple files. Download the looks you want to keep, then apply them from File with the photograph open."),
+    ], "On the website’s Recipes page, search by mood, select a tag or mark favorites. Preview takes you to the editor. Import .slvr accepts multiple files. Download the looks you want to keep, then apply them from File with the photograph open."),
   style("effects", "Stack and tune creative effects", "Left panel → Effects → Individual effects",
     "An effect is one treatment. A stack feeds the result of one treatment into the next. The left Effects library is separate from the grain and lens controls in Edit → Effects.", [
       "Search by name or choose a category. Hover over a thumbnail to preview or use its eye to hold a preview. Click the effect to add it. A preview alone won’t appear in a saved picture.",
@@ -286,27 +296,36 @@ export const lessons: Lesson[] = [
       "Lower the LUT Amount in Look. This is separate from Film Amount. Try halfway and compare. If the grade looks washed out or extreme, check that the table expects the kind of image you supplied.",
       "Use Remove LUT to take only the table off. Resetting the whole Look section removes the film as well."
     ], "Matching two photos with very different contents can give a strong cast. A forest full of greens is a poor reference for a portrait in a red room. Try a closer match or lower Amount."),
-  grade("author", "Build and export a color table", "Grade → LUT Studio",
+  grade("author", "Build and export a color table", "Grade → Color looks",
     "Author a new table for a simple reusable color change. Bake a grade when you want to combine several existing color adjustments into a single file for another program.", [
-      "Open Author LUT or Edit → Look → Create LUT. Name the table. Try a Quick preset and Reset, then use Lift for the shadows, Gamma for midtones and Gain for highlights.",
+      "Open Create LUT here or go to Edit → Look → Create LUT. Name the table. Try a Quick preset and Reset, then use Lift for the shadows, Gamma for midtones and Gain for highlights.",
       "Refine Saturation and Temperature. Inspect the Preview. Choose Export .cube for the table alone or Apply to Image to load it into the current photo. The creator uses a 17-point grid along each color axis.",
-      "To save the combined treatment, return to LUT Studio → Bake this grade. Choose 33³ for a standard grid or 65³ for more samples and a larger file. The grid describes red, green and blue values, not image resolution.",
-      "Choose Export color grade .cube. Test it on an ungraded sRGB copy, using the same standard color space for input and output. Loading it over the same adjustments will apply the treatment twice."
-    ], "Baking includes Develop, curves, mixer, wheels, LUT and film in graph order with opacity and bypass. It cannot carry the crop, masks, grain, glow, optical effects, sharpening, creative effects, titles or watermark. Keep an .etch project too."),
-  grade("graph", "Change the order of edits", "Grade → Graph",
+      "To save the combined treatment, return to Color looks and open Export options. Choose 33³ for a standard grid or 65³ for more samples and a larger file. The grid sets the number of samples along the red, green and blue axes.",
+      "Choose Export look as .cube. Test it on an ungraded sRGB copy, using the same standard color space for input and output. Loading it over the same adjustments will apply the treatment twice."
+    ], "Baking includes Develop, curves, mixer, wheels, LUT and film in graph order with opacity and bypass. It cannot carry the crop, masks, grain, glow, optical effects, sharpening, creative effects, titles or watermark. Keep a .silvergrain project too."),
+  grade("graph", "Change the order of edits", "Grade → Edit order",
     "A node is one processing step. The next step sees the result of the previous one. Brightening a picture before a glow can make more pixels bright enough to glow. Brightening afterward may leave a smaller halo.", [
-      "Save a project first. Make a visible adjustment in Edit. In Grade → Graph → Layers, select its stage. OKLCH Mixer is the Color Mixer. Plate Composite brings local mask adjustments back into the picture.",
-      "Toggle Enabled to bypass a step and compare. Opacity mixes that step with its input where supported. A slider shown for a selected step can change the same setting you see in Edit.",
-      "Choose a movable step and use Move earlier or Move later one position at a time. Check the picture after each move. Reverse the move to compare. An inactive adjustment can move without a visible result.",
-      "Switch to Nodes to see connections. Dragging a box arranges the diagram. Use the move buttons for processing order. Select a mask reference to trace its connection, then return to Masks to edit it."
+      "Save a project first. Make a visible adjustment in Edit. In Grade → Edit order, open that step. Color mixer controls individual colors. Masked adjustments brings your local edits back into the picture.",
+      "Toggle Apply to compare the picture with and without a step. Step strength mixes the result with the input. A slider shown for a selected step can change the same setting you see in Edit.",
+      "Try Node mask to restrict a step to a selection. By default steps run in series. Parallel adds the change computed from a shared input. Layer blends another version of that input over the previous result. Reduce Step strength to soften it.",
+      "Choose a movable step and use Earlier or Later to move one position at a time. Check the picture after each move. Reverse the move to compare. An inactive adjustment can move without a visible result.",
+      "Choose View nodes to see connections. Dragging a box arranges the diagram. Use the move buttons for processing order. Select a mask reference to trace its connection, then return to Masks to edit it."
     ], "Source, Geometry, Display and Output have fixed roles. Disabled controls mark limits on the operation. If a graph warning appears, reopen a known-good project before exporting."),
+  edit("photo-tools", "Retouch or combine photographs", "Edit → Photo tools",
+    "Each tool starts with the original photo. Switch between tools freely. Local recovery and Save as Project keep your strokes, guides, depth map and extra frames. Reset tool clears only the current tool. Choose Save copy and open that file to grade the result.", [
+      "Choose Healing & cloning. Click clean texture to sample it, then paint across the distraction in a short stroke. Healing adjusts the copied color to the surrounding area. Cloning keeps the sampled color.",
+      "Use Frequency separation to change fine texture while preserving broader color. Choose Before to check skin detail, then Show result to continue. For a scan, choose Film negative and click the clear border to remove the film base color.",
+      "For Perspective, click the four corners of a rectangular subject clockwise from its top left. The guides stretch that rectangle to fill the frame. For Depth lens blur, load an aligned grayscale map or use an existing depth mask, then pick your focus distance on the photo.",
+      "For a tripod sequence, use Focus stack across focus distances or Exposure merge across equally spaced exposures. Use equal dimensions. Auto-align frames can correct small shifts and changes in scale. In Exposure merge, try Reduce ghosts if a person moves between shots. Check for doubled edges before saving."
+    ], "Save copy uses 16-bit sRGB for a developed RAW or a supported 16-bit sRGB PNG. Other inputs use 8-bit sRGB. In Exposure merge, Save HDR produces a 16-bit PQ PNG. Check that file in an HDR viewer. The preview compresses highlights."),
   grade("scopes", "Read the color scopes", "Grade → Scopes",
     "A scope draws a measurement of the displayed photo. Start with a photo with a bright window on one side and a dark wall on the other.", [
       "Choose Luma waveform. Left and right correspond to the image horizontally. Higher dots are brighter, wherever they appear vertically in the photo. Find the bright window.",
       "Change Exposure in Edit and return. A cluster pressed against the top suggests lost highlight detail. Check with J. The histogram counts brightness across the whole picture, while the waveform also shows where it occurs across the frame.",
       "Choose RGB waveform. Red, green and blue traces close together on a known grey area suggest a neutral tone. A much higher red trace may indicate warmth. Colorful objects naturally separate the traces.",
+      "Try RGB parade to compare the channels side by side. Check every pixel measures the whole edited crop. On Mac, enable HDR · BT.2020 PQ to see levels in nits. Above 203 nits marks highlights above reference white. At the PQ limit the signal has no more headroom.",
       "Choose Vectorscope. Near the center is grey. Distance shows color intensity, and direction represents hue. Lower Saturation and watch the pattern draw inward. The gold line is a skin hue reference."
-    ], "These are samples of the preview. A tiny highlight can escape the graph. Check the photo as well, and keep natural variation in skin and lighting."),
+    ], "The live preview is sampled. A tiny highlight can escape the graph until you check every pixel. Check the photo as well, and keep natural variation in skin and lighting."),
   words("titles", "Make a title card or caption", "Text → Title cards · T",
     "A title card arranges words in the frame. A layer is one independently editable piece of text. Try making a location card for a photograph from a trip.", [
       "Finish the crop. Press T and choose a title card. Opening title gives the scene a name, Subtitled frame carries dialogue, Location card places the scene, End credits lists contributors and Poster combines a larger composition. Try Field note for a travel title, Imprint for a caption on a dark label or Cover line for an open sky.",
@@ -402,7 +421,7 @@ export const lessons: Lesson[] = [
     "If a slider seems broken or a saved picture looks different, first find out whether you are seeing a temporary preview, a local adjustment or the final edit.", [
       "Move the pointer off History and Looks. Release any held Effects preview with its eye. Turn off Before, split or a snapshot comparison. A guide or red mask overlay is only visible in the workspace.",
       "Press E to edit the whole photograph. For a local adjustment, select the correct mask, turn its eye on and press O to inspect coverage. Check Amount, any intersected part and the effect of an inverted selection.",
-      "For a dimmed control, activate its parent. Raise Bloom or Halation for spread and threshold. Move a mixer slider for skin protection. Make a wheel adjustment for Balance. Check Grade → Graph for disabled stages.",
+      "For a dimmed control, activate its parent. Raise Bloom or Halation for spread and threshold. Move a mixer slider for skin protection. Make a wheel adjustment for Balance. Check Grade → Edit order for steps that are off.",
       "For a missing title, check the layer eye, text, opacity and crop. For MP4, enable Include titles and watermark. An exported .cube cannot contain any lettering.",
       "If a file will not save, check free space, use a smaller scale and check the download or selected folder. Keep your tab open until you have a project or verified recovery copy."
     ], "Before resetting several tools, save a version or project. Reproduce the issue with one change on a copy. This makes it much easier to see which setting matters."),

@@ -12,10 +12,10 @@ export const BRAND = {
 export const LEGACY_WEB_ORIGIN = "https://etch.fatehalam.com";
 
 export const FORMAT = {
-  recipeExtension: "etchlook",
-  legacyRecipeExtensions: ["int"] as readonly string[],
-  archiveExtension: "etch",
-  legacyArchiveExtensions: ["intaglio"] as readonly string[],
+  recipeExtension: "slvr",
+  legacyRecipeExtensions: ["etchlook", "int"] as readonly string[],
+  archiveExtension: "silvergrain",
+  legacyArchiveExtensions: ["etch", "intaglio"] as readonly string[],
   recipeName: "Look Recipe",
   archiveName: "Silvergrain Project",
   appId: "etch-darkroom",

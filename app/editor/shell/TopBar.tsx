@@ -11,8 +11,9 @@ import { FORMAT } from "../../lib/brand";
 import { Button, IconButton } from "../../ui/Controls";
 import { MenuItem, Popover } from "../../ui/Popover";
 import { useShell } from "./useShell";
+import { InterfaceMenu } from "../../ui/Interface";
 
-function MenuAction({ label, shortcut, onSelect, children }: { label: string; shortcut?: string; onSelect?: () => void; children?: React.ReactNode }) {
+function MenuAction({ label, shortcut, onSelect, children, disabled }: { label: string; disabled?: boolean; shortcut?: string; onSelect?: () => void; children?: React.ReactNode }) {
   const className = "ui-focus flex h-8 w-full cursor-pointer items-center justify-between rounded-[8px] px-2.5 text-left text-[12px] text-[var(--ui-text-2)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ui-text)]";
   const body = (
     <>
@@ -21,7 +22,7 @@ function MenuAction({ label, shortcut, onSelect, children }: { label: string; sh
       {children}
     </>
   );
-  return onSelect ? <button type="button" role="menuitem" onClick={onSelect} className={className}>{body}</button> : <label role="menuitem" className={className}>{body}</label>;
+  return onSelect ? <button type="button" role="menuitem" disabled={disabled} onClick={onSelect} className={className + " disabled:opacity-40"}>{body}</button> : <label role="menuitem" className={className}>{body}</label>;
 }
 
 const Separator = () => <div className="my-1 h-px bg-white/[0.07]" />;
@@ -36,14 +37,13 @@ export function TopBar({ onOpenStudio, onGuide }: { onOpenStudio?: () => void; o
   const edited = historyIndex > 0;
 
   return (
-    <header className="relative z-50 flex h-12 shrink-0 items-center gap-2 border-b border-[var(--ui-line)] bg-[var(--ui-chrome)] px-2.5">
+    <header className="sg-top relative z-50 flex h-12 shrink-0 items-center gap-2 border-b border-[var(--ui-line)] bg-[var(--ui-chrome)] px-2.5">
       <div className="flex min-w-0 flex-1 items-center gap-1">
-        <div className="hidden items-center gap-2 px-1.5 text-[var(--ui-text)] min-[360px]:flex">
+        <div className="sg-logo hidden items-center gap-2 px-1.5 text-[var(--ui-text)] min-[360px]:flex">
           <SilvergrainMark size={27} title="Silvergrain" />
           <span aria-hidden="true" className="hidden xl:block"><SilvergrainWordmark /></span>
         </div>
-        {onOpenStudio && <button type="button" onClick={onOpenStudio} className="ui-focus rounded-[8px] px-2.5 py-2 text-[12.5px] text-[var(--ui-text-2)] hover:bg-white/[0.06] hover:text-[var(--ui-text)]">Studio</button>}
-        <span role="status" title={draftStatus} className={draftStatus.startsWith("Local save failed") ? "text-xs text-amber-300" : "sr-only lg:not-sr-only lg:text-xs lg:text-[var(--ui-text-3)]"}>{draftStatus}</span>
+        {onOpenStudio && <button type="button" onClick={onOpenStudio} data-key="studio" className="ui-focus rounded-[8px] px-2.5 py-2 text-[12.5px] text-[var(--ui-text-2)] hover:bg-white/[0.06] hover:text-[var(--ui-text)]">Studio</button>}
         <Popover
           side="bottom"
           align="start"
@@ -51,6 +51,7 @@ export function TopBar({ onOpenStudio, onGuide }: { onOpenStudio?: () => void; o
           trigger={({ open, toggle }) => (
             <button
               type="button"
+              data-key="file"
               onClick={toggle}
               aria-expanded={open}
               className={`ui-focus flex h-8 items-center gap-1 rounded-[8px] px-2.5 text-[12.5px] font-medium transition-colors ${open ? "bg-white/[0.08] text-[var(--ui-text)]" : "text-[var(--ui-text-2)] hover:bg-white/[0.06] hover:text-[var(--ui-text)]"}`}
@@ -61,9 +62,26 @@ export function TopBar({ onOpenStudio, onGuide }: { onOpenStudio?: () => void; o
         >
           {(close) => (
             <>
+              <div className="sg-find">
+                <MenuAction label="Silvergrain guide" onSelect={() => { onGuide(); close(); }} />
+                <MenuAction label="Search commands" onSelect={() => { setIsCommandBarOpen(true); close(); }} />
+                <MenuAction label={shell.leftOpen ? "Hide editor library" : "Show editor library"}
+                  onSelect={() => { shell.setLeftOpen(!shell.leftOpen); close(); }} />
+                <MenuAction label={shell.histogramVisible ? "Hide histogram" : "Show histogram"}
+                  onSelect={() => { shell.setHistogramVisible(!shell.histogramVisible); close(); }} />
+                <Separator />
+              </div>
               <MenuAction label="Open photo…" shortcut="⌘O" onSelect={() => { openImagePicker(); close(); }} />
+              <MenuAction label="Browse sample photos…" disabled={draftStatus !== "Saved on this device"} onSelect={() => {
+                close();
+                // Start with a fresh document so an existing grade, RAW
+                // source or project media cannot carry into a sample.
+                const url = new URL(window.location.href);
+                url.searchParams.set("sample", "photos");
+                window.location.assign(url);
+              }} />
               <MenuAction label="Open project…" shortcut="⇧⌘O" onSelect={() => { openProjectPicker(); close(); }} />
-              <MenuAction label="Save project" shortcut="⌘S" onSelect={() => { void handleSaveProjectSession(); close(); }} />
+              <MenuAction label="Save as Project…" shortcut="⌘S" onSelect={() => { void handleSaveProjectSession(); close(); }} />
               <Separator />
               <MenuAction label={`Save look as .${FORMAT.recipeExtension}…`} onSelect={() => { setIsPresetModalOpen(true); close(); }} />
               <MenuAction label={`Apply .${FORMAT.recipeExtension} look…`} onSelect={() => { openRecipePicker(); close(); }} />
@@ -79,6 +97,7 @@ export function TopBar({ onOpenStudio, onGuide }: { onOpenStudio?: () => void; o
         </Popover>
         <IconButton
           label={shell.leftOpen ? "Hide editor library" : "Show editor library"}
+          className="sg-library"
           shortcut="L"
           active={shell.leftOpen}
           onClick={() => shell.setLeftOpen(!shell.leftOpen)}
@@ -91,6 +110,7 @@ export function TopBar({ onOpenStudio, onGuide }: { onOpenStudio?: () => void; o
           width={220}
           trigger={({ open, toggle }) => (
             <IconButton
+              className="sg-histogram-key"
               label="Histogram"
               active={open || shell.histogramVisible}
               aria-pressed={undefined}
@@ -151,9 +171,10 @@ export function TopBar({ onOpenStudio, onGuide }: { onOpenStudio?: () => void; o
             </>
           )}
         </Popover>
+        <span role="status" title={draftStatus} className={draftStatus.startsWith("Local save failed") ? "text-xs text-amber-300" : "sr-only lg:not-sr-only lg:min-w-0 lg:truncate lg:text-xs lg:text-[var(--ui-text-3)]"}>{draftStatus}</span>
       </div>
 
-      <div className="sr-only min-w-0 max-w-[40%] items-center gap-2 text-[12.5px] sm:not-sr-only sm:flex">
+      <div className="sg-file sr-only min-w-0 max-w-[40%] items-center gap-2 text-[12.5px] sm:not-sr-only sm:flex">
         <span className="truncate font-medium text-[var(--ui-text)]">{imageName}</span>
         {edited && <span className="shrink-0 rounded-full bg-white/[0.07] px-2 py-0.5 text-[10.5px] text-[var(--ui-text-2)]">Edited</span>}
       </div>
@@ -165,15 +186,16 @@ export function TopBar({ onOpenStudio, onGuide }: { onOpenStudio?: () => void; o
         <IconButton label="Redo" shortcut="⇧⌘Z" onClick={handleRedo} disabled={historyIndex >= history.length - 1}>
           <IconArrowForwardUp size={17} stroke={1.6} />
         </IconButton>
-        <IconButton label="Silvergrain guide" onClick={onGuide}>
+        <IconButton className="sg-guide-trigger" label="Silvergrain guide" onClick={onGuide}>
           <IconBook2 size={16} stroke={1.75} />
         </IconButton>
-        <IconButton label="Search commands" shortcut="⌘K" onClick={() => setIsCommandBarOpen(true)}>
+        <InterfaceMenu />
+        <IconButton className="sg-command" label="Search commands" shortcut="⌘K" onClick={() => setIsCommandBarOpen(true)}>
           <IconCommand size={16} stroke={1.6} />
         </IconButton>
         <span className="mx-1 h-5 w-px bg-white/10" aria-hidden />
-        <Button variant="primary" icon={<IconDownload size={15} stroke={2} />} onClick={() => setIsExportModalOpen(true)}>
-          Export
+        <Button aria-label="Export" variant="primary" icon={<IconDownload size={15} stroke={2} />} onClick={() => setIsExportModalOpen(true)}>
+          <span className="sg-export-label">Export</span>
         </Button>
       </div>
     </header>

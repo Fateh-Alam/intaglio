@@ -5,7 +5,7 @@ import type { EditorSettings } from '../../types/editor';
 const keys: Record<string, string[]> = {
   develop: ['brightness', 'contrast', 'highlights', 'shadows', 'whites', 'blacks', 'temperature', 'tint', 'vibrance', 'saturation', 'dehaze', 'filmToeStrength', 'filmToeLength', 'filmShoulderStrength', 'filmShoulderLength', 'filmGamma', 'colorCrossover', 'lumaDesat'],
   'oklch-mixer': ['Red', 'Orange', 'Yellow', 'Green', 'Aqua', 'Blue', 'Purple', 'Magenta'].flatMap(channel => ['Hue', 'Sat', 'Lum'].map(axis => `hsl${channel}${axis}`)), lut: ['lutStrength'], film: ['filmEmulationStrength'],
-  halation: ['halation'], bloom: ['bloom'], optical: ['vignette'], sharpen: ['sharpness'],
+  halation: ['halation'], bloom: ['bloom'], optical: ['vignette'], sharpen: ['sharpness', 'structure', 'noiseReduction'],
 };
 export function gradeNodeSettings(settings: EditorSettings, node: GradeNode): EditorSettings {
   const patch: Record<string, number> = {};

@@ -1,6 +1,8 @@
 import { makeExposureAsset, prepareExposure } from "../studio/exposureAsset";
 import { normalizeExposure } from "../studio/model";
 import { VirtualCopy, ExportFormat, ExportRecipeId, ExportSafetyWarning, createHistoryState, ExportRecipe, EXPORT_RECIPES, PERFORMANCE_MODES, COMPOSITION_GUIDES, isExportFormat, isExportRecipeId, ImageFileInfo } from "../pageTypes";
+import { capturePhotoTools, emptySessions, restorePhotoTools } from "../../lib/photoSessions";
+import { tools as photoTools, type Tool as PhotoTool } from "../../lib/photoTools";
 import type { EditorSettings, EditorSettingKey, EditorSettingValue, CompositionGuide, HistogramData, ImageBounds, PerformanceMode, SerializableEditorSettings, WatermarkSettings, AssetMetadataSettings, AppCommand, GridOverlayMode } from "../../types/editor";
 
 
@@ -16,7 +18,7 @@ import { TUTORIAL_CONTENT, getSeenTutorials, markTutorialSeen } from "../../util
 import { ExportEngine } from "../render/ExportEngine";
 import { dimensionsFromRenderInput } from "../render/RenderPass";
 import type { NativeSnapshotProvider } from "../render/nativeViewport";
-import { loadRenderSource, markPhotoTexture, type LinearSourceBuffer } from "../render/sourceTexture";
+import { loadExportSource, markPhotoTexture, type LinearSourceBuffer } from "../render/sourceTexture";
 import { DEFAULT_RAW_DEVELOP_STATE, type AssetReference, type GradeGraph, type IntaglioDocumentV2, type RawDevelopState, type RuntimeAssetStore } from "../../types/document";
 import { createRuntimeAssetStore, createIntaglioDocument } from "../../lib/intaglioDocument";
 import { createIntaglioContainer, openIntaglioContainer, triggerContainerDownload } from "../../lib/intaglioContainer";
@@ -207,11 +209,14 @@ function useEditorStateController() {
   const [isProofSheetOpen, setIsProofSheetOpen] = useState(false);
   const [isBatchExportOpen, setIsBatchExportOpen] = useState(false);
   const [activePlateId, setActivePlateId] = useState<string>("base");
+  const [photoSessions, setPhotoSessions] = useState(emptySessions);
+  const [photoTool, setPhotoTool] = useState<PhotoTool | null>(null);
   const [isCommandBarOpen, setIsCommandBarOpen] = useState(false);
   const [isShortcutHelpOpen, setIsShortcutHelpOpen] = useState(false);
 
   // Export Settings
   const [exportFormat, setExportFormat] = useState<ExportFormat>("image/jpeg");
+  const [exportProfile, setExportProfile] = useState<import("../render/metalExport").OutputProfile>("srgb");
   const [exportQuality, setExportQuality] = useState(90);
   const [exportScale, setExportScale] = useState(1);
   const [activeExportRecipeId, setActiveExportRecipeId] =
@@ -527,6 +532,38 @@ function useEditorStateController() {
     });
   };
 
+  async function redevelopRaw(state:RawDevelopState){
+    if(!rawDevelop.enabled || !sourceFile || rawAbortRef.current)return;
+    const runtime=runtimeAssetsRef.current;
+    const file=sourceFile instanceof File?sourceFile:new File([sourceFile],imageName||"original.raw",{type:sourceFile.type});
+    const controller=new AbortController();
+    rawAbortRef.current=controller;
+    try{
+      const result=await decodeRawFile(file,state,controller.signal,(progress,stage)=>{if(!controller.signal.aborted)setRawProgress({progress,stage})});
+      if(controller.signal.aborted || runtime!==runtimeAssetsRef.current)return;
+      if(result.width!==imageInfo?.width||result.height!==imageInfo.height)throw new Error("This decoder changes the frame size. Keep the current development to preserve mask alignment.");
+      const previous=runtime.sourceUrl;
+      const url=URL.createObjectURL(result.preview);
+      runtime.sourceUrl=url;
+      runtime.rawWorkingBuffer={width:result.width,height:result.height,pixels:result.pixels16};
+      setRawSourceEntry({imageUrl:url,buffer:runtime.rawWorkingBuffer});
+      setRawDevelop(result.rawDevelop);setSourceCameraMetadata(result.metadata);setImageSrc(url);
+      if(previous?.startsWith("blob:")) URL.revokeObjectURL(previous);
+    }catch(e){if(!controller.signal.aborted)void showError(e instanceof Error?e.message:String(e))}
+    finally{if(rawAbortRef.current===controller){rawAbortRef.current=null;setRawProgress(null)}}
+  }
+  // Only switch documents after the replacement has decoded. A failed
+  // open must leave even the pending keyboard edit on the original intact.
+  const endDocumentInteraction = useCallback(() => {
+    if (historyTimeoutRef.current) clearTimeout(historyTimeoutRef.current);
+    pendingHistoryRef.current = null;
+    pointerDownRef.current = false;
+    comparisonRequest.current += 1;
+    setHistogram(null);
+    setActivePlateId("base");
+    setIsExportModalOpen(false);
+  }, []);
+
   const loadImageFile = useCallback(async (file: File) => {
     rawAbortRef.current?.abort();
     const controller = new AbortController();
@@ -557,6 +594,21 @@ function useEditorStateController() {
       }
       if (controller.signal.aborted) return false;
       const objectUrl = URL.createObjectURL(displayFile);
+      endDocumentInteraction();
+      // A look chosen in Presets before the first import belongs to it.
+      // Subsequent photos get their own grade, masks and undo timeline.
+      if (imageSrc) {
+        setSettings(DEFAULT_SETTINGS);
+        setHistoryState({ entries: [createHistoryState(DEFAULT_SETTINGS, "Initial State")], index: 0 });
+        setSettingsSnapshots([]);
+        setActiveVirtualCopyId(null);
+        setDiffVirtualCopyId(null);
+        setSnapshots(current => {
+          current.forEach(snapshot => URL.revokeObjectURL(snapshot.url));
+          return [];
+        });
+        setTextOverlay(DEFAULT_TEXT_OVERLAY);
+      }
       setRawDevelop(rawDevelopment);
       setImageSrc(prevSrc => {
         if (prevSrc && prevSrc.startsWith('blob:')) {
@@ -567,6 +619,8 @@ function useEditorStateController() {
       setImageName(file.name);
       setImageInfo(nextImageInfo);
       setSourceFile(file);
+      setPhotoSessions(emptySessions);
+      setPhotoTool(null);
       setDocumentAssets([]);
       setGradeGraph(createDefaultGradeGraph());
       runtimeAssetsRef.current = createRuntimeAssetStore();
@@ -594,7 +648,7 @@ function useEditorStateController() {
         setRawProgress(null);
       }
     }
-  }, []);
+  }, [imageSrc, endDocumentInteraction]);
 
   const handleUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -624,6 +678,7 @@ function useEditorStateController() {
   // Every LUT source (file, LUT Creator, Palette Match) is installed as a .cube
   // asset so the grade renders identically and round-trips through archives.
   const installCubeLut = async (cubeText: string, originalName: string): Promise<boolean> => {
+    const runtime = runtimeAssetsRef.current;
     const lut = parseCubeData(cubeText);
     if (!lut) return false;
     const file = new File([cubeText], originalName, { type: "application/x-cube-lut" });
@@ -643,8 +698,9 @@ function useEditorStateController() {
         ...(lut.title ? { title: lut.title } : {}),
       },
     };
+    if (runtime !== runtimeAssetsRef.current) return false;
     const texture = createLut3DTexture(lut);
-    runtimeAssetsRef.current.lutFiles.set(asset.id, file);
+    runtime.lutFiles.set(asset.id, file);
     setDocumentAssets((current) => [...current.filter((item) => item.kind !== "lut"), asset]);
     setSettings((prev) => ({ ...prev, lutTexture: texture, lutStrength: 1.0 }));
     addToHistory({ ...settings, lutTexture: texture, lutStrength: 1.0 }, `Apply LUT: ${lut.title ?? originalName}`);
@@ -659,8 +715,9 @@ function useEditorStateController() {
   const handleLutUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    const runtime = runtimeAssetsRef.current;
     file.text()
-      .then((text) => installCubeLut(text, file.name))
+      .then((text) => runtime !== runtimeAssetsRef.current || installCubeLut(text, file.name))
       .then((installed) => { if (!installed) void showError("Failed to parse LUT file"); })
       .catch(() => void showError("Failed to read LUT file"));
   };
@@ -676,12 +733,14 @@ function useEditorStateController() {
   };
 
   const handleFontUpload = async (file: File) => {
+    const runtime = runtimeAssetsRef.current;
     if (!/\.(woff2|ttf|otf)$/i.test(file.name)) throw new Error("Silvergrain embeds .woff2, .ttf, or .otf fonts only.");
     const sha256 = await sha256Hex(file);
     const extension = file.name.split(".").pop()?.toLowerCase() ?? "woff2";
     const family = `Intaglio-${sha256.slice(0, 12)}`;
     const face = new FontFace(family, await file.arrayBuffer());
     await face.load();
+    if (runtime !== runtimeAssetsRef.current) return;
     document.fonts.add(face);
     const asset: AssetReference = { id: `font-${sha256.slice(0, 16)}`, kind: "font", sha256, path: `assets/fonts/${sha256}.${extension}`, mimeType: file.type || `font/${extension}`, byteLength: file.size, originalName: file.name };
     runtimeAssetsRef.current.fontFiles.set(asset.id, file);
@@ -730,13 +789,14 @@ function useEditorStateController() {
     const file = event.target.files?.[0];
     if (!file) return;
 
+    const runtime = runtimeAssetsRef.current;
     const reader = new FileReader();
     reader.onload = async (e) => {
       const refUrl = e.target?.result as string;
       if (!imageSrc) return;
       try {
         const lut = await generatePaletteMatchLut(imageSrc, refUrl);
-        await handleApplyGeneratedLut(lut);
+        if (runtime === runtimeAssetsRef.current) await handleApplyGeneratedLut(lut);
       } catch (err) {
         console.error("Reference match failed", err);
         void showError("Failed to match palette.");
@@ -766,14 +826,16 @@ function useEditorStateController() {
     [settings]
   );
 
-  // Apply a portable Silvergrain V2 recipe (.etchlook or legacy .int) to the open photo. Generic JSON is unsupported.
+  // Apply a portable Silvergrain V2 recipe (.slvr, .etchlook or legacy .int) to the open photo. Generic JSON is unsupported.
   const applyRecipeFile = useCallback(async (file: File) => {
+    const destination = runtimeAssetsRef.current;
     try {
-      if (!isRecipeFilename(file.name)) throw new Error(`Only portable .${FORMAT.recipeExtension} or legacy .int V2 recipes are supported.`);
+      if (!isRecipeFilename(file.name)) throw new Error(`Choose a V2 recipe file (.${FORMAT.recipeExtension}, .etchlook or .int).`);
       const { manifest, runtime } = await openIntaglioContainer(file);
       if (manifest.kind !== "recipe") throw new Error(`Choose a .${FORMAT.recipeExtension} recipe, not a project file.`);
       compileGradeGraph(manifest.document.graph);
       const recipeSettings = await hydratePortableAssets(hydrateEditorSettings(manifest.document.editorSettingsSnapshot), manifest.document.assets, runtime);
+      if (destination !== runtimeAssetsRef.current) return;
       const mergedSettings: EditorSettings = {
         ...settings,
         ...recipeSettings,
@@ -782,7 +844,12 @@ function useEditorStateController() {
       };
       setSettings(mergedSettings);
       setGradeGraph(manifest.document.graph);
-      setDocumentAssets(manifest.document.assets.filter((asset) => asset.kind === "lut" || asset.kind === "font"));
+      // A previous version or undo step may still refer to the exposure.
+      const incoming = manifest.document.assets.filter(asset => asset.kind === "lut" || asset.kind === "font");
+      setDocumentAssets(current => [
+        ...current.filter(asset => asset.kind !== "lut" && !incoming.some(item => item.id === asset.id)),
+        ...incoming,
+      ]);
       for (const [id, blob] of runtime.lutFiles) runtimeAssetsRef.current.lutFiles.set(id, blob);
       for (const [id, blob] of runtime.fontFiles) runtimeAssetsRef.current.fontFiles.set(id, blob);
       addToHistory(mergedSettings, `Load Recipe: ${manifest.document.title}`);
@@ -814,33 +881,28 @@ function useEditorStateController() {
     }
   };
 
-  // Paste settings from system clipboard
+  // Settings can cross documents. Asset IDs and textures belong to the
+  // destination, unless it already contains the referenced photograph.
   const handlePasteSettings = async () => {
+    const runtime = runtimeAssetsRef.current;
+    let patch: Partial<SerializableEditorSettings> | null;
     try {
       const text = await navigator.clipboard.readText();
-      const presetData = JSON.parse(text) as {
-        settings?: Partial<EditorSettings>;
-      };
-      if (presetData.settings) {
-        const mergedSettings: EditorSettings = {
-          ...settings,
-          ...presetData.settings,
-          // Preserve current textures
-          lutTexture: settings.lutTexture,
-          compareTexture: settings.compareTexture,
-        };
-        setSettings(mergedSettings);
-        addToHistory(mergedSettings, "Paste Settings");
-        return;
-      }
+      patch = JSON.parse(text)?.settings ?? null;
     } catch {
-      // Fallback to internal clipboard
-      if (clipboard) {
-        const mergedSettings: EditorSettings = { ...settings, ...clipboard };
-        setSettings(mergedSettings);
-        addToHistory(mergedSettings, "Paste Settings");
-      }
+      patch = clipboard;
     }
+    if (!patch || runtime !== runtimeAssetsRef.current) return;
+    const merged: EditorSettings = {
+      ...settings, ...patch,
+      lutTexture: settings.lutTexture,
+      compareTexture: settings.compareTexture,
+    };
+    if (merged.secondExposure && !runtime.exposureFiles?.has(merged.secondExposure.assetId)) {
+      merged.secondExposure = settings.secondExposure;
+    }
+    setSettings(merged);
+    addToHistory(merged, "Paste Settings");
   };
 
   const applyExportRecipe = useCallback((recipe: ExportRecipe) => {
@@ -874,6 +936,7 @@ function useEditorStateController() {
         watermark,
         metadata: assetMetadata,
         exportFormat,
+        exportProfile,
         exportQuality,
         exportScale,
         exportRecipeId: activeExportRecipeId,
@@ -896,14 +959,19 @@ function useEditorStateController() {
         })),
         activeVirtualCopyId,
       });
-      return { snapshot: { document, textOverlay, watermark }, runtime };
+      const photoFiles = await capturePhotoTools(document, photoSessions);
+      // Keep an immutable media list for an in-flight save. Resetting the
+      // next edit may drop files that this checkpoint still references.
+      return { snapshot: { document, textOverlay, watermark }, runtime: { ...runtime, photoFiles } };
   }, [
     activeExportRecipeId,
     exportFormat,
+    exportProfile,
     exportQuality,
     exportScale,
     assetMetadata,
     documentAssets,
+    photoSessions,
     gradeGraph,
     rawDevelop,
     sourceCameraMetadata,
@@ -948,6 +1016,7 @@ function useEditorStateController() {
         watermark,
         metadata: { ...assetMetadata, description: recipe.description },
         exportFormat,
+        exportProfile,
         exportQuality,
         exportScale,
         exportRecipeId: activeExportRecipeId,
@@ -961,7 +1030,7 @@ function useEditorStateController() {
       console.error("Failed to save Silvergrain recipe:", error);
       void showError(error instanceof Error ? error.message : "Could not create a portable Silvergrain recipe.");
     }
-  }, [activeExportRecipeId, assetMetadata, documentAssets, exportFormat, exportQuality, exportScale, gradeGraph, rawDevelop, settings.lutStrength, settings.lutTexture, textOverlay, watermark]);
+  }, [activeExportRecipeId, assetMetadata, documentAssets, exportFormat, exportProfile, exportQuality, exportScale, gradeGraph, rawDevelop, settings.lutStrength, settings.lutTexture, textOverlay, watermark]);
 
   const restoreProjectSession = useCallback(async (document: IntaglioDocumentV2, runtime: RuntimeAssetStore) => {
     compileGradeGraph(document.graph);
@@ -972,6 +1041,7 @@ function useEditorStateController() {
     const restoredExport = document.exportProfiles.find((profile) => profile.id === document.activeExportProfileId) ?? document.exportProfiles[0];
     const source = document.source;
     if (!source || !runtime.sourceFile) throw new Error("This project does not contain its original photograph.");
+    const restoredTools = await restorePhotoTools(document, runtime);
     let displayUrl = runtime.sourceUrl;
     if (document.rawDevelop.enabled) {
       const rawName = source.originalName || "restored.raw";
@@ -983,6 +1053,8 @@ function useEditorStateController() {
       runtime.sourceUrl = displayUrl;
     }
     if (!displayUrl) throw new Error("This project cannot create a display proxy for its photograph.");
+    rawAbortRef.current?.abort();
+    endDocumentInteraction();
     setRawSourceEntry(runtime.rawWorkingBuffer ? { imageUrl: displayUrl, buffer: runtime.rawWorkingBuffer } : null);
     setImageSrc((current) => {
       if (current?.startsWith("blob:")) URL.revokeObjectURL(current);
@@ -990,7 +1062,12 @@ function useEditorStateController() {
     });
     setSourceFile(runtime.sourceFile);
     runtimeAssetsRef.current = runtime;
-    setDocumentAssets(document.assets.filter((asset) => asset.kind !== "source"));
+    setPhotoSessions(restoredTools);
+    setPhotoTool(null);
+    // Attachments live with the individual tools. Rebuild the table on
+    // capture so removing a frame really removes it from the next archive.
+    runtime.photoFiles?.clear();
+    setDocumentAssets(document.assets.filter((asset) => asset.kind !== "source" && asset.kind !== "photo-tool"));
     setGradeGraph(document.graph);
     setRawDevelop(document.rawDevelop);
     setSourceCameraMetadata(source.cameraMetadata);
@@ -1012,8 +1089,8 @@ function useEditorStateController() {
     const subtitle = document.overlays.textBlocks.find((block) => block.role === "subtitle");
     const date = document.overlays.textBlocks.find((block) => block.role === "date");
     const billing = document.overlays.textBlocks.find((block) => block.role === "billing");
-    setTextOverlay((current) => ({
-      ...current,
+    setTextOverlay({
+      ...DEFAULT_TEXT_OVERLAY,
       subtitleEnabled: subtitle?.enabled ?? false,
       subtitleText: subtitle?.text ?? "",
       subtitleX: ((subtitle?.x ?? 0.5) - 0.5) * 100,
@@ -1027,9 +1104,9 @@ function useEditorStateController() {
       billingX: ((billing?.x ?? 0.5) - 0.5) * 100,
       billingY: (1 - (billing?.y ?? 0.95)) * 100,
       customFontEnabled: Boolean(subtitle?.fontAssetId),
-      customFontName: subtitle?.fontFamily ?? current.customFontName,
+      customFontName: subtitle?.fontFamily ?? DEFAULT_TEXT_OVERLAY.customFontName,
       titles: document.overlays.titles,
-    }));
+    });
     setAssetMetadata(hydrateAssetMetadata(document.metadata as Partial<AssetMetadataSettings>));
     setWatermark(hydrateWatermark({
       enabled: document.overlays.watermark.enabled,
@@ -1051,6 +1128,8 @@ function useEditorStateController() {
     setExportScale(
       typeof restoredExport?.scale === "number" ? restoredExport.scale : 1
     );
+    const profile = restoredExport?.colorProfile;
+    setExportProfile(isDesktopApp() && navigator.platform.startsWith("Mac") && (profile === "pq" || profile === "p3") ? profile : "srgb");
     setActiveExportRecipeId(isExportRecipeId(restoredExport?.id) ? restoredExport.id : null);
     setPerformanceMode("balanced");
     setCompositionGuide("off");
@@ -1074,7 +1153,7 @@ function useEditorStateController() {
       ? { entries: restoredHistory, index: Math.min(document.historyIndex, restoredHistory.length - 1) }
       : { entries: [createHistoryState(restoredSettings, "Restore Silvergrain Project")], index: 0 });
     setRawProgress(null);
-  }, [hydratePortableAssets]);
+  }, [hydratePortableAssets, endDocumentInteraction]);
 
   const [drafts, setDrafts] = useState<DraftSummary[]>([]);
   const [draftStatus, setDraftStatus] = useState("");
@@ -1097,15 +1176,15 @@ function useEditorStateController() {
     // under another photo, or a partial checkpoint after a quota failure.
     writes.current = writes.current.then(async () => {
       if (pendingEdits.current.get(runtime) !== tick) return;
-      const { snapshot } = await captureProject(runtime);
+      const { snapshot, runtime: media } = await captureProject(runtime);
       const key = draftKeys.current.get(runtime) ?? { id: crypto.randomUUID(), revision: 0 };
-      const next = await saveDraft(key, snapshot, runtime);
+      const next = await saveDraft(key, snapshot, media);
       draftKeys.current.set(runtime, next);
       if (runtimeAssetsRef.current === runtime && pendingEdits.current.get(runtime) === tick) {
         setDraftStatus("Saved on this device");
       }
     }).catch(() => {
-      if (runtimeAssetsRef.current === runtime) setDraftStatus("Local save failed — use Save project");
+      if (runtimeAssetsRef.current === runtime) setDraftStatus("Local save failed — use Save as Project");
     });
   }, [captureProject, imageSrc, imageInfo]);
 
@@ -1131,9 +1210,9 @@ function useEditorStateController() {
 
   const openProjectFile = useCallback(async (file: File) => {
     try {
-      if (!isArchiveFilename(file.name)) throw new Error(`Only packaged .${FORMAT.archiveExtension} or legacy .intaglio V2 projects are supported.`);
+      if (!isArchiveFilename(file.name)) throw new Error(`Choose a V2 project file (.${FORMAT.archiveExtension}, .etch or .intaglio).`);
       const { manifest, runtime } = await openIntaglioContainer(file);
-      if (manifest.kind !== "project") throw new Error(`Choose an .${FORMAT.archiveExtension} project, not a recipe file.`);
+      if (manifest.kind !== "project") throw new Error(`Choose a .${FORMAT.archiveExtension} project file.`);
       await restoreProjectSession(manifest.document, runtime);
     } catch (error) {
       console.error("Failed to restore Silvergrain Project:", error);
@@ -1156,7 +1235,7 @@ function useEditorStateController() {
     input.click();
   }, [openProjectFile]);
 
-  /** Applies a saved look (.etchlook) to the open photo. */
+  /** Applies a saved look (.slvr) to the open photo. */
   const openRecipePicker = useCallback(() => {
     if (isDesktopApp()) {
       void pickDesktopFile("look").catch((error) => void showError(error instanceof Error ? error.message : "Could not open the look."));
@@ -1229,7 +1308,7 @@ function useEditorStateController() {
       });
       if (runtimeAssetsRef.current !== assets) return;
       if (!blob) {
-        const texture = await loadRenderSource(imageSrc, rawSource);
+        const texture = await loadExportSource(imageSrc, rawSource, imageInfo);
         const renderer = new ExportEngine();
         try {
           const sourceSize = dimensionsFromRenderInput(texture);
@@ -1307,25 +1386,36 @@ function useEditorStateController() {
     });
   };
 
+  // Both the one-click command and the optional inspection view consume the
+  // same immutable file. An inspection never triggers a second encode on Save.
+  const renderExportFile = async (maxEdge?: number, signal?: AbortSignal) => {
+    if (!imageSrc) throw new Error("Open a photograph first.");
+    if (rawProgress || (rawDevelop.enabled && !rawSource)) throw new Error("Wait for RAW development to finish.");
+    signal?.throwIfAborted();
+    const texture = await loadExportSource(imageSrc, rawSource, imageInfo);
+    const engine = new ExportEngine();
+    try {
+      const source = dimensionsFromRenderInput(texture);
+      const size = cropSize(source.width, source.height, settings.crop);
+      const scale = maxEdge ? Math.min(1, maxEdge / Math.max(size.width, size.height)) : exportScale;
+      const profile = exportFormat === "image/png" ? exportProfile : "srgb";
+      let renderer = "";
+      const blob = await engine.exportImage(texture, settings, {
+        gradeGraph, format: exportFormat, profile, quality: exportQuality / 100, scale,
+        overlays: { text: textOverlay, watermark }, signal, onRenderer: name => { renderer = name; },
+      });
+      signal?.throwIfAborted();
+      const ext = exportFormat.split("/")[1] || "jpeg";
+      const filename = `${toFileStem(imageName)}_${activeExportRecipeId ?? "custom"}_${createTimestampSlug()}.${ext}`;
+      return { blob, filename, renderer, profile };
+    } finally { engine.dispose(); texture.dispose(); }
+  };
+
   const handleExport = async (maxEdge?: number) => {
     if (!imageSrc) return;
     try {
-      const texture = await loadRenderSource(imageSrc, rawSource);
-      const engine = new ExportEngine();
-      const format = exportFormat;
-      let blob: Blob;
-      try {
-        const sourceSize = dimensionsFromRenderInput(texture);
-        const size = cropSize(sourceSize.width, sourceSize.height, settings.crop);
-        const scale = maxEdge ? Math.min(1, maxEdge / Math.max(size.width, size.height)) : exportScale;
-        blob = await engine.exportImage(texture, settings, {
-          gradeGraph, format, quality: exportQuality / 100, scale, overlays: { text: textOverlay, watermark },
-        });
-      } finally { engine.dispose(); texture.dispose(); }
-      // 3. Download in the browser, or the native Save sheet on desktop
-      const ext = format.split("/")[1] || "jpeg";
-      const recipeSlug = activeExportRecipeId ?? "custom";
-      const saved = await saveFile(blob, `${toFileStem(imageName)}_${recipeSlug}_${createTimestampSlug()}.${ext}`);
+      const { blob, filename } = await renderExportFile(maxEdge);
+      const saved = await saveFile(blob, filename);
       // Cancelling the Save sheet keeps the export settings open.
       if (saved) setIsExportModalOpen(false);
     } catch (error) {
@@ -1337,7 +1427,7 @@ function useEditorStateController() {
   const handleCarouselExport = async () => {
     if (!imageSrc) return;
     try {
-      const texture = await loadRenderSource(imageSrc, rawSource);
+      const texture = await loadExportSource(imageSrc, rawSource, imageInfo);
       const exportEngine = new ExportEngine();
       const format = exportFormat as 'image/jpeg' | 'image/png' | 'image/webp';
       const baseOpts = { format, quality: exportQuality / 100, scale: exportScale, overlays: { text: textOverlay, watermark } };
@@ -1433,16 +1523,16 @@ function useEditorStateController() {
       id: "load-project-session",
       title: "Open Silvergrain Project",
       section: "Project",
-      keywords: ["restore", "session", "archive", "etch", "intaglio"],
+      keywords: ["restore", "session", "archive", FORMAT.archiveExtension, ...FORMAT.legacyArchiveExtensions],
       run: openProjectPicker,
     },
     {
       id: "save-project-session",
-      title: "Save Silvergrain Project",
+      title: "Save as Project…",
       section: "Project",
       shortcut: "Ctrl+S",
       disabled: !imageSrc,
-      keywords: ["project", "session", "archive", "etch", "intaglio"],
+      keywords: ["project", "session", "archive", FORMAT.archiveExtension, ...FORMAT.legacyArchiveExtensions],
       run: handleSaveProjectSession,
     },
     {
@@ -1497,7 +1587,7 @@ function useEditorStateController() {
     })),
     {
       id: "create-preset",
-      title: `Create .${FORMAT.recipeExtension} Print Recipe`,
+      title: `Save look as .${FORMAT.recipeExtension}…`,
       section: "Recipes",
       disabled: !imageSrc,
       keywords: ["look", "recipe", "save"],
@@ -1505,10 +1595,10 @@ function useEditorStateController() {
     },
     {
       id: "apply-look",
-      title: "Apply a Saved Look…",
+      title: `Apply .${FORMAT.recipeExtension} look…`,
       section: "Looks",
       disabled: !imageSrc,
-      keywords: ["recipe", "etchlook", "preset", "style", "open"],
+      keywords: ["recipe", FORMAT.recipeExtension, ...FORMAT.legacyRecipeExtensions, "preset", "style", "open"],
       run: openRecipePicker,
     },
     {
@@ -1545,6 +1635,22 @@ function useEditorStateController() {
       keywords: ["lut", "cube", "profile"],
       run: () => setIsLUTCreatorOpen(true),
     },
+    ...(Object.keys(photoTools) as PhotoTool[]).map((key): AppCommand => ({
+      id: "photo-" + key,
+      title: photoTools[key],
+      section: "Photo tools",
+      disabled: !imageSrc,
+      keywords: {
+        heal: ["repair", "remove", "clone", "stamp", "retouch"],
+        separate: ["texture", "retouch", "smooth"],
+        blur: ["aperture", "portrait", "bokeh", "focus distance"],
+        perspective: ["straighten", "geometry", "guides", "keystone"],
+        negative: ["invert", "scan", "film base"],
+        merge: ["HDR", "bracket", "exposure merging"],
+        stack: ["focus stacking", "macro"],
+      }[key],
+      run: () => setPhotoTool(key),
+    })),
     {
       id: "show-shortcuts",
       title: "Show Shortcuts",
@@ -1664,7 +1770,7 @@ function useEditorStateController() {
     brushErasing, setBrushErasing,
     sourceFile,
     gradeGraph, setGradeGraph,
-    rawDevelop, rawProgress,
+    rawDevelop, rawProgress, redevelopRaw,
     rawSource,
     nativeSnapshotProvider,
     cancelRawDecode: () => rawAbortRef.current?.abort(),
@@ -1684,7 +1790,7 @@ function useEditorStateController() {
     openProjectPicker,
     openRecipePicker,
     openDroppedFile,
-    isCommandBarOpen, setIsCommandBarOpen,
+    isCommandBarOpen, setIsCommandBarOpen, photoTool, setPhotoTool, photoSessions, setPhotoSessions,
     isShortcutHelpOpen, setIsShortcutHelpOpen,
     handleCommand,
     compositionGuide, setCompositionGuide,
@@ -1695,7 +1801,7 @@ function useEditorStateController() {
     handleLutUpload,
     handleApplyGeneratedLut,
     handleFontUpload,
-    handleExport,
+    handleExport, renderExportFile,
     handleCarouselExport,
     handleCompareSnapshot,
     handleDeleteSnapshot,
@@ -1726,6 +1832,7 @@ function useEditorStateController() {
     setActiveExportRecipeId,
     setExportFormat,
     exportFormat,
+    exportProfile, setExportProfile,
     exportQuality,
     setExportQuality,
     setExportScale,

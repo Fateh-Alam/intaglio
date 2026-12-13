@@ -43,8 +43,8 @@ Updates are signed with Etch's own key, not Apple's. Installed copies trust only
 
 ### Publishing a release
 1. Bump `version` in `package.json` and record candidate changes in [the Journal source](journal.json). Run `pnpm changelog` and `pnpm changelog:check`. Once the build is published, verify its tag, assets and date and add the release entry as described in [the Journal guide](CHANGELOG.md).
-2. `pnpm desktop:build`. With the key present it signs `Etch.app.tar.gz`, writes `latest.json` and prints the exact `gh release create` command.
-3. Run the release checks below, then that command. It uploads the `.dmg` (for new installs), `Etch.app.tar.gz` and `latest.json` (for updates) to a release tagged `v<version>`.
+2. Run `pnpm desktop:build` for a normal build. When explicitly promoting a candidate to everyone, use `pnpm desktop:build --latest` to print the corresponding GitHub command. This signs `Etch.app.tar.gz` and writes `latest.json` if the update key is available. Keep the production identifier and archive name. The separate `pnpm desktop:rc` build has no updater.
+3. Run the release checks below, verify the exact commit, then push the matching tag and use the printed command. It uploads the `.dmg` (for new installs), `Etch.app.tar.gz` and `latest.json` (for updates) to a release tagged `v<version>`.
 4. Installed copies find it through `releases/latest/download/latest.json` within a day, or at once from **Check for Updates…**. A draft or pre-release isn't "latest", so mark the release as published only when it is ready.
 
 ### Release checks
@@ -53,3 +53,15 @@ Updates are signed with Etch's own key, not Apple's. Installed copies trust only
 - Open a photo, edit, **Export** (native Save sheet writes the file), **Save Project** and reopen it by double-clicking it in Finder, open a JPEG with **Open With → Etch**, use **File → Open Recent**, and drop a RAW file on the window.
 - Every menu item works, and ⌘O/⌘S/⌘E/⌘Z fire once (not twice).
 - The render contract matches Safari on the same machine.
+
+
+### Verify a signed Mac update without installing it
+
+From the repository root, keep the signed build under `src-tauri/target/release/bundle`. Run the first check before publishing and the second after GitHub marks the build Latest.
+
+```sh
+ETCH_CHECK_FEED=local cargo test --locked --manifest-path src-tauri/Cargo.toml --lib verify_release_download_without_installing -- --ignored
+ETCH_CHECK_FEED=live cargo test --locked --manifest-path src-tauri/Cargo.toml --lib verify_release_download_without_installing -- --ignored
+```
+
+The local check substitutes loopback URLs for the GitHub URLs. The live check uses the production endpoint unchanged. Both use the Tauri updater with the installed rc.2 version and production public key. They check that the offered version, archive URL, signed version, signature and bytes match the local build. Installation and restart are separate checks.

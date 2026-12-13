@@ -1,4 +1,6 @@
 import { test, expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { decodePng16, encodePng16 } from "../../app/lib/photoPng";
 
 const effects = [
   "Bloom", "Chromatic Aberration", "Motion Blur", "Glow", "Retrolux", "Vintage",
@@ -53,6 +55,39 @@ test("Photography groups twelve stack effects and four editor destinations", asy
   await results.getByRole("button", { name: "Text", exact: true }).click();
   await expect(page.getByRole("button", { name: /^Apply Opening title/ })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("Save copy preserves original 16-bit samples and auto-align can be disabled", async ({ page }) => {
+  const width = 128, height = 96;
+  const data = new Uint16Array(width * height * 4);
+  for (let i = 0; i < data.length; i += 4) {
+    const value = 109 + ((i * 13) % 65000);
+    data.set([value, value + 1, value + 2, 65535], i);
+  }
+  const png = encodePng16({ width, height, data });
+  const file = { name: "fine-ramp.png", mimeType: "image/png", buffer: Buffer.from(await png.arrayBuffer()) };
+  await page.goto("/editor");
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByText("Open Photograph", { exact: true }).click();
+  await (await chooser).setFiles(file);
+  await page.getByRole("button", { name: "Photo tools", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Photo tools" });
+  const choice = dialog.getByLabel("Photo tool", { exact: true });
+  await choice.selectOption("stack");
+  await dialog.locator('input[type=file]').setInputFiles(file);
+  const align = dialog.getByRole("switch", { name: "Auto-align frames" });
+  await expect(align).toBeChecked();
+  await align.click();
+  await expect(align).not.toBeChecked();
+  await expect(dialog.getByText(/16-bit sRGB PNG/)).toBeVisible();
+  const download = page.waitForEvent("download");
+  await dialog.getByRole("button", { name: "Save copy" }).click();
+  const bytes = await readFile((await (await download).path())!);
+  const decoded = decodePng16(bytes)!;
+  expect(Buffer.from(decoded.data.buffer)).toEqual(Buffer.from(data.buffer));
+  await choice.selectOption("merge");
+  await dialog.getByRole("switch", { name: "Reduce ghosts" }).click();
+  await expect(dialog.getByRole("switch", { name: "Reduce ghosts" })).toBeChecked();
 });
 
 test("a Darkroom look opens as editable Photography layers", async ({ page }) => {

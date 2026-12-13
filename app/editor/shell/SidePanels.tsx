@@ -6,6 +6,7 @@ import { TitlesPanel } from "../text/TitlesPanel";
 import { IconAdjustmentsHorizontal, IconBrush, IconTimeline, IconTypography, IconX } from "@tabler/icons-react";
 import { DevelopPanel, type DevelopFocusProps } from "../develop/DevelopPanel";
 import { MasksPanel } from "../masks/MasksPanel";
+import { FeedbackContext } from "../../ui/Interface";
 import { Segmented, IconButton } from "../../ui/Controls";
 import { useShell, type LeftTab, type RightMode } from "./useShell";
 import { LooksTab } from "./LooksTab";
@@ -27,10 +28,11 @@ const LEFT_TABS: ReadonlyArray<{ id: LeftTab; label: string }> = [
 
 export function LeftPanel({ studio, onPhotoDestination }: { studio: React.ReactNode; onPhotoDestination: (target: PhotoDestination) => void }) {
   const shell = useShell();
+  const tactile = React.useContext(FeedbackContext);
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-1 px-3 pb-2 pt-1.5">
-        {shell.leftTab === "studio" ? <div className="flex flex-1 items-center justify-between gap-2 pl-1">
+        {tactile ? <h2 className="sg-heading flex-1">{LEFT_TABS.find(t => t.id === shell.leftTab)?.label ?? "Studio"}</h2> : shell.leftTab === "studio" ? <div className="flex flex-1 items-center justify-between gap-2 pl-1">
           <span className="text-[13px] font-semibold">Creative Studio</span>
           <button type="button" className="ui-focus rounded px-2 py-1 text-xs text-[var(--ui-text-2)] hover:bg-white/10" onClick={() => shell.setLeftTab("effects")}>Effects</button>
         </div> : <Segmented appearance="tabs" label="Editor library tabs" className="flex-1 [&>button]:basis-auto [&>button]:px-1"
@@ -55,7 +57,7 @@ const RIGHT_MODES: ReadonlyArray<{ id: RightMode; label: React.ReactNode; hint: 
   { id: "develop", label: <><IconAdjustmentsHorizontal size={14} stroke={1.75} /> Edit</>, hint: "Adjust the whole photo (E)" },
   { id: "masks", label: <><IconBrush size={14} stroke={1.75} /> Masks</>, hint: "Adjust selected areas (M)" },
   { id: "text", label: <><IconTypography size={14} stroke={1.75} /> Text</>, hint: "Titles, captions and watermark (T)" },
-  { id: "grade", label: <><IconTimeline size={14} stroke={1.75} /> Grade</>, hint: "Pro grading: nodes, scopes and LUT Studio" },
+  { id: "grade", label: <><IconTimeline size={14} stroke={1.75} /> Grade</>, hint: "Change edit order, check tones, and save color looks" },
 ];
 
 /** Tool tabs, then that tool's controls. Grade is an opt-in mode beside Edit, Masks and Text. */
@@ -66,8 +68,9 @@ export function RightPanel(focus: DevelopFocusProps = {}) {
   if (crop.draft) return <div className="flex h-full flex-col"><CropControls /></div>;
   return (
     <div className="flex h-full flex-col">
-      <div className="px-3 pt-1.5">
+      <div className="sg-tools px-3 pt-1.5">
         <Segmented appearance="tabs" label="Editor tools" className="w-full" value={shell.rightMode} onChange={changeMode} options={RIGHT_MODES} />
+
       </div>
       <div className="min-h-0 flex-1">
         {shell.rightMode === "develop" && <DevelopPanel {...focus} />}

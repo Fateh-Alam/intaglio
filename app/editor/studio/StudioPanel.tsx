@@ -1,11 +1,16 @@
 "use client";
+import { ANGLE, PERCENT } from "../../ui/sliderValues";
 
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { IconBrush, IconBook2, IconMovie, IconPhotoPlus, IconPlayerPlay } from "@tabler/icons-react";
+import { FeedbackContext } from "../../ui/Interface";
+import { TaskThumbnail, TaskThumbnails } from "../shell/TaskThumbnail";
+import { exposureTexture } from "./exposureAsset";
 import { Button, Segmented } from "../../ui/Controls";
 import { DevSlider } from "../../ui/DevSlider";
 import { createMaskComponent } from "../../lib/maskGeometry";
 import type { AdjustmentLayer, EditorSettings } from "../../types/editor";
+import { aurora, firebird } from "../../lib/samplePhotos";
 import { useEditorState } from "../hooks/useEditorState";
 import { useShell } from "../shell/useShell";
 import { useSwitchRightMode } from "../shell/useSwitchRightMode";
@@ -22,7 +27,6 @@ export type StudioTool = (typeof STUDIO_TOOLS)[number]["id"];
 
 const field = "ui-focus w-full min-w-0 rounded-md border border-[var(--ui-line)] bg-[var(--ui-panel)] px-2 py-1.5 text-xs text-[var(--ui-text)]";
 const note = "text-xs leading-relaxed text-[var(--ui-text-2)]";
-const pct = (value: number) => `${Math.round(value * 100)}%`;
 const STORAGE = "etch:film-stocks:1";
 
 type StockTuning = Pick<EditorSettings, "grain" | "halation" | "halationRadius" | "halationThreshold" | "filmGamma">;
@@ -47,13 +51,50 @@ function savedStocks(): SavedStock[] {
   } catch { return []; }
 }
 
-export function StudioPanel({ tool, setTool, openGuide, exposureOnly = false }: {
+/** The second source is embedded in the project. Its original object URL has already been released. */
+function SourcePair({ image, name, exposure }: { image: string; name: string; exposure: SecondExposure }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    const source = exposureTexture(exposure.assetId)?.image as HTMLImageElement | undefined;
+    if (!canvas || !source) return;
+    const scale = Math.min(1, 320 / Math.max(source.width, source.height));
+    canvas.width = Math.max(1, Math.round(source.width * scale));
+    canvas.height = Math.max(1, Math.round(source.height * scale));
+    canvas.getContext("2d")?.drawImage(source, 0, 0, canvas.width, canvas.height);
+  }, [exposure.assetId]);
+  return <div className="sg-source-pair">
+    <figure>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={image} alt="" />
+      <figcaption>{name}</figcaption>
+    </figure>
+    <span aria-hidden>+</span>
+    <figure>
+      <canvas ref={ref} aria-hidden />
+      <figcaption>{exposure.name}</figcaption>
+    </figure>
+  </div>;
+}
+
+function StockSamples({ settings }: { settings: EditorSettings }) {
+  const baseline = useMemo(() => ({ ...settings, filmStock: null, grain: 0, halation: 0, filmGamma: 1 }), [settings]);
+  return <TaskThumbnails>
+    <div className="sg-source-pair">
+      <figure><TaskThumbnail settings={baseline} /><figcaption>Neutral grain and response</figcaption></figure>
+      <figure><TaskThumbnail settings={settings} /><figcaption>{settings.filmStock?.name || "Custom stock"}</figcaption></figure>
+    </div>
+  </TaskThumbnails>;
+}
+
+export function StudioPanel({ tool, setTool, openGuide, exposureOnly }: {
   exposureOnly?: boolean;
   tool: StudioTool;
   setTool: (tool: StudioTool) => void;
   openGuide: (tool: StudioTool) => void;
 }) {
-  const { settings, updateSettings, setActivePlateId, setBrushErasing, importSecondExposure } = useEditorState();
+  const personality = useContext(FeedbackContext);
+  const { settings, imageName, imageSrc, updateSettings, setActivePlateId, setBrushErasing, importSecondExposure } = useEditorState();
   const shell = useShell();
   const switchMode = useSwitchRightMode();
   const [playing, setPlaying] = useState(false);
@@ -141,10 +182,11 @@ export function StudioPanel({ tool, setTool, openGuide, exposureOnly = false }: 
     try {
       let image: File;
       if (pick === "practice") {
-        const response = await fetch("/studio/stillwater.jpg");
+        const sample = imageName === aurora.name ? firebird : aurora;
+        const response = await fetch(sample.photo);
         if (!response.ok) throw new Error("The practice photo could not be opened.");
         const bytes = await response.blob();
-        image = new File([bytes], "Stillwater Lift Bridge.jpg", { type: "image/jpeg" });
+        image = new File([bytes], sample.name, { type: sample.mime });
       } else image = pick;
       await importSecondExposure(image);
     }
@@ -164,7 +206,7 @@ export function StudioPanel({ tool, setTool, openGuide, exposureOnly = false }: 
   };
 
   return (
-    <section className="ui-scroll flex h-full flex-col gap-5 overflow-y-auto p-3.5 [&>*]:shrink-0" aria-label="Creative Studio">
+    <section className="sg-studio ui-scroll flex h-full flex-col gap-5 overflow-y-auto p-3.5 [&>*]:shrink-0" aria-label="Creative Studio">
       {!exposureOnly && <Segmented label="Creative studio tools" value={tool} onChange={(value) => { setTool(value); setPlaying(false); setStatus(""); }} options={STUDIO_TOOLS} />}
       {tool === "motion" && <>
         <div>
@@ -174,9 +216,9 @@ export function StudioPanel({ tool, setTool, openGuide, exposureOnly = false }: 
         {!motionPlate || !motionMask ? <Button variant="primary" icon={<IconBrush size={16} />} onClick={() => newBrush("motion")}>Paint motion</Button> : <>
           <Button icon={<IconBrush size={16} />} onClick={() => activateMask(motionPlate, motionMask)}>Edit motion mask</Button>
           {motion && <div className="space-y-3">
-            <DevSlider label="Strength" value={motion.detail} min={0} max={1} defaultValue={0.5} onChange={(detail) => adjustMotion({ detail })} format={pct} />
+            <DevSlider label="Strength" value={motion.detail} min={0} max={1} defaultValue={0.5} onChange={(detail) => adjustMotion({ detail })} display={PERCENT} />
             <DevSlider label="Ripple size" value={motion.size} min={1} max={120} defaultValue={12} onChange={(size) => adjustMotion({ size })} />
-            <DevSlider label="Phase" value={motion.phase} min={0} max={1} onChange={(phase) => adjustMotion({ phase })} format={pct} />
+            <DevSlider label="Phase" value={motion.phase} min={0} max={1} onChange={(phase) => adjustMotion({ phase })} display={PERCENT} />
           </div>}
           <div className="grid gap-2">
             {!motionEnabled && <p className={note}>Enable Ripple and raise its opacity in Effects to preview this Motion Print.</p>}
@@ -191,6 +233,7 @@ export function StudioPanel({ tool, setTool, openGuide, exposureOnly = false }: 
           <h2 className="text-base font-semibold">Double Exposure</h2>
           <p className={note}>Fit a second photograph over the current frame.</p>
         </div>
+        {personality && exposure && imageSrc && <SourcePair image={imageSrc} name={imageName} exposure={exposure} />}
         <input ref={file} hidden type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => {
           const image = event.target.files?.[0];
           event.target.value = "";
@@ -201,7 +244,7 @@ export function StudioPanel({ tool, setTool, openGuide, exposureOnly = false }: 
         </Button>
         {!exposure && <Button variant="ghost" onClick={() => void loadPhoto("practice")} disabled={loading}>Use practice overlay</Button>}
         {exposure && <>
-          <span title={exposure.name} className="truncate text-xs text-[var(--ui-text-2)]">{exposure.name}</span>
+          {!personality && <span title={exposure.name} className="truncate text-xs text-[var(--ui-text-2)]">{exposure.name}</span>}
           <label className={note}>Blend mode
             <select value={exposure.blend} className={field} onChange={(event) => adjustExposure({ blend: event.target.value as SecondExposure["blend"] })}>
               {EXPOSURE_BLENDS.map(mode =>
@@ -209,11 +252,11 @@ export function StudioPanel({ tool, setTool, openGuide, exposureOnly = false }: 
             </select>
           </label>
           <div className="space-y-3">
-            <DevSlider label="Opacity" value={exposure.opacity} defaultValue={0.6} min={0} max={1} onChange={(opacity) => adjustExposure({ opacity })} format={pct} />
-            <DevSlider label="Scale" value={exposure.scale} defaultValue={1} min={0.25} max={4} onChange={(scale) => adjustExposure({ scale })} format={pct} />
-            <DevSlider label="Move horizontally" value={exposure.x} min={-1} max={1} onChange={(x) => adjustExposure({ x })} format={pct} />
-            <DevSlider label="Move vertically" value={exposure.y} min={-1} max={1} onChange={(y) => adjustExposure({ y })} format={pct} />
-            <DevSlider label="Rotation" value={exposure.angle} min={-180} max={180} onChange={(angle) => adjustExposure({ angle })} format={(value) => `${Math.round(value)}°`} />
+            <DevSlider label="Opacity" value={exposure.opacity} defaultValue={0.6} min={0} max={1} onChange={(opacity) => adjustExposure({ opacity })} display={PERCENT} />
+            <DevSlider label="Scale" value={exposure.scale} defaultValue={1} min={0.25} max={4} onChange={(scale) => adjustExposure({ scale })} display={PERCENT} />
+            <DevSlider label="Move horizontally" value={exposure.x} min={-1} max={1} onChange={(x) => adjustExposure({ x })} display={PERCENT} />
+            <DevSlider label="Move vertically" value={exposure.y} min={-1} max={1} onChange={(y) => adjustExposure({ y })} display={PERCENT} />
+            <DevSlider label="Rotation" value={exposure.angle} min={-180} max={180} onChange={(angle) => adjustExposure({ angle })} display={ANGLE} />
           </div>
           <label className={note}>Blend area
             <select className={field} value={exposure.maskPlateId ?? (exposure.luminance !== null ? "light" : "frame")} onChange={(event) => {
@@ -226,8 +269,8 @@ export function StudioPanel({ tool, setTool, openGuide, exposureOnly = false }: 
             </select>
           </label>
           {exposure.luminance !== null && <div className="space-y-3">
-            <DevSlider label="Brightness threshold" value={exposure.luminance} defaultValue={0.5} min={0} max={1} onChange={(luminance) => adjustExposure({ luminance })} format={pct} />
-            <DevSlider label="Luminance feather" value={exposure.feather} defaultValue={0.2} min={0.01} max={1} onChange={(feather) => adjustExposure({ feather })} format={pct} />
+            <DevSlider label="Brightness threshold" value={exposure.luminance} defaultValue={0.5} min={0} max={1} onChange={(luminance) => adjustExposure({ luminance })} display={PERCENT} />
+            <DevSlider label="Luminance feather" value={exposure.feather} defaultValue={0.2} min={0.01} max={1} onChange={(feather) => adjustExposure({ feather })} display={PERCENT} />
           </div>}
           <Button icon={<IconBrush size={15} />} onClick={() => {
             if (exposurePlate && exposureMask) activateMask(exposurePlate, exposureMask);
@@ -241,6 +284,7 @@ export function StudioPanel({ tool, setTool, openGuide, exposureOnly = false }: 
           <h2 className="text-base font-semibold">Film Stock</h2>
           <p className={note}>Shape grain, halation, and how color responds across tones.</p>
         </div>
+        {personality && stock && <StockSamples settings={settings} />}
         {stocks.length > 0 && <label className={note}>Saved stocks
           <select value="" className={field} onChange={(event) => {
             const match = stocks.find((item) => item.stock.name === event.target.value);
@@ -255,13 +299,13 @@ export function StudioPanel({ tool, setTool, openGuide, exposureOnly = false }: 
             <input className={field} value={stock.name} maxLength={64} onChange={(event) => adjustStock({ name: event.target.value })} />
           </label>
           <div className="space-y-3">
-            <DevSlider label="Grain amount" value={settings.grain} min={0} max={1} onChange={(grain) => updateSettings({ grain }, "Grain Amount")} format={pct} />
-            <DevSlider label="Shadow grain" value={stock.shadowGrain} defaultValue={0.7} min={0} max={1} onChange={(shadowGrain) => adjustStock({ shadowGrain })} format={pct} />
-            <DevSlider label="Highlight grain" value={stock.highlightGrain} defaultValue={0.16} min={0} max={1} onChange={(highlightGrain) => adjustStock({ highlightGrain })} format={pct} />
-            <DevSlider label="Halation strength" value={settings.halation} min={0} max={1} onChange={(halation) => updateSettings({ halation }, "Halation Strength")} format={pct} />
-            <DevSlider label="Halation threshold" value={settings.halationThreshold} defaultValue={0.7} min={0} max={1} onChange={(halationThreshold) => updateSettings({ halationThreshold }, "Halation Threshold")} format={pct} />
+            <DevSlider label="Grain amount" value={settings.grain} min={0} max={1} onChange={(grain) => updateSettings({ grain }, "Grain Amount")} display={PERCENT} />
+            <DevSlider label="Shadow grain" value={stock.shadowGrain} defaultValue={0.7} min={0} max={1} onChange={(shadowGrain) => adjustStock({ shadowGrain })} display={PERCENT} />
+            <DevSlider label="Highlight grain" value={stock.highlightGrain} defaultValue={0.16} min={0} max={1} onChange={(highlightGrain) => adjustStock({ highlightGrain })} display={PERCENT} />
+            <DevSlider label="Halation strength" value={settings.halation} min={0} max={1} onChange={(halation) => updateSettings({ halation }, "Halation Strength")} display={PERCENT} />
+            <DevSlider label="Halation threshold" value={settings.halationThreshold} defaultValue={0.7} min={0} max={1} onChange={(halationThreshold) => updateSettings({ halationThreshold }, "Halation Threshold")} display={PERCENT} />
             <DevSlider label="Halation spread" value={settings.halationRadius} defaultValue={1} min={0.1} max={4} onChange={(halationRadius) => updateSettings({ halationRadius }, "Halation Spread")} />
-            <DevSlider label="Exposure color shift" value={stock.exposureShift} min={-1} max={1} onChange={(exposureShift) => adjustStock({ exposureShift })} format={pct} />
+            <DevSlider label="Exposure color shift" value={stock.exposureShift} min={-1} max={1} onChange={(exposureShift) => adjustStock({ exposureShift })} display={PERCENT} />
             <DevSlider label="Film gamma" value={settings.filmGamma} defaultValue={1} min={0.5} max={2} onChange={(filmGamma) => updateSettings({ filmGamma }, "Film Gamma")} />
           </div>
           <label className="flex items-center justify-between text-xs">Halation color

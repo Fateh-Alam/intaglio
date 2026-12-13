@@ -132,7 +132,7 @@ test("crop and straighten remain identical on save, reopen and export with a bru
 
   await page.getByRole("button", { name: "File", exact: true }).click();
   const saving = page.waitForEvent("download");
-  await page.getByRole("menuitem", { name: /^Save project/ }).click();
+  await page.getByRole("menuitem", { name: /^Save as Project/ }).click();
   const archive = await readFile((await (await saving).path())!);
   const entries = unzipSync(archive);
   const { document: project } = JSON.parse(strFromU8(entries["manifest.json"])) as { document: IntaglioDocumentV2 };
@@ -155,7 +155,7 @@ test("crop and straighten remain identical on save, reopen and export with a bru
 
   await page.reload();
   const open = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: /^Open Silvergrain \.etch/ }).click();
+  await page.getByRole("button", { name: /^Open Silvergrain \.silvergrain/ }).click();
   await (await open).setFiles({ name: "crop-fixture.etch", mimeType: "application/zip", buffer: archive });
   await expect(cropTool).toBeVisible();
   await expect.poll(async () => {

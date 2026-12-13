@@ -36,7 +36,7 @@ export const LESSONS: Record<StudioTool, {
         "Choose Export MP4. Try 5 s, 720p, and 24 fps for a quick proof. A shorter duration moves through the same full cycle faster.",
         "Include titles and watermark if they belong in the delivery. Keep the crop and aspect as previewed. On Mac, select a destination folder and Silvergrain names the movie for you.",
         "Open the saved MP4 and replay across the seam. Confirm the reflections move and the rest of the frame reads as still. Video compression can change small pixel values throughout the frame.",
-        "Save an .etch project to keep the editable mask and effect. The MP4 is a finished movie. If Export MP4 is disabled, check that Ripple is enabled and the local H.264 encoder is available.",
+        "Save a .silvergrain project to keep the editable mask and effect. The MP4 is a finished movie. If Export MP4 is disabled, check that Ripple is enabled and the local H.264 encoder is available.",
       ] },
     ],
   },
@@ -66,7 +66,7 @@ export const LESSONS: Record<StudioTool, {
         "Increase Luminance feather if the transition looks like a cutout. Choose Whole photo to see the unmasked blend again.",
       ] },
       { title: "Save a composite you can revisit", steps: [
-        "Save an .etch project, then reopen it and check the blend, transform, and mask. The archived exposure travels with the project.",
+        "Save a .silvergrain project, then reopen it and check the blend, transform, and mask. The archived exposure travels with the project.",
         "Use Export for a finished PNG or JPEG. Inspect a face, a boundary, and a bright region at 100 percent before exporting. An exposure composite needs a full-frame render, so reduce export size if it exceeds the GPU limit.",
         "To start over, Remove second photo clears the compositing layer. Use Undo to restore it. Replace second photo starts a fresh alignment for the new source.",
       ] },
@@ -98,7 +98,7 @@ export const LESSONS: Record<StudioTool, {
       { title: "Reuse the stock", steps: [
         "Choose Save stock. A saved stock is local to this app profile. Saving under the same name updates that entry.",
         "Open a different photo, open Film, and choose the stock from Saved stocks. Its settings become one undoable edit.",
-        "Test the stock on a second scene before calling it finished. Save a new name for a milder variant, and use .etch project files when you need to preserve a specific edit.",
+        "Test the stock on a second scene before calling it finished. Save a new name for a milder variant, and use .silvergrain project files when you need to preserve a specific edit.",
       ] },
     ],
   },

@@ -111,6 +111,7 @@ const SETTING_CATEGORIES: SettingCategory[] = [
       "aberration",
       "structure",
       "filmBorder",
+      "filmBorderStrength",
       "skinProtect",
     ],
   },
@@ -314,7 +315,7 @@ export default function PresetCreatorModal({
             <div className="flex items-start gap-2.5 rounded-[12px] bg-white/[0.03] p-3.5 ring-1 ring-inset ring-[var(--ui-line)]">
               <IconInfoCircle size={16} stroke={1.8} className="mt-0.5 shrink-0 text-[var(--ui-accent-strong)]" />
               <p className="text-[12.5px] leading-relaxed text-[var(--ui-text-2)]">
-                A <strong className="font-semibold text-[var(--ui-text)]">.{FORMAT.recipeExtension}</strong> file is an Silvergrain Look Recipe that stores your chosen settings to reuse on other photos. Save a <strong className="font-semibold text-[var(--ui-text)]">.{FORMAT.archiveExtension}</strong> project to preserve the full session.
+                A <strong className="font-semibold text-[var(--ui-text)]">.{FORMAT.recipeExtension}</strong> recipe stores the settings you choose without the original photo. Save a <strong className="font-semibold text-[var(--ui-text)]">.{FORMAT.archiveExtension}</strong> project to preserve the full session.
               </p>
             </div>
 
@@ -476,11 +477,11 @@ export default function PresetCreatorModal({
 
             <div className="rounded-[12px] bg-[var(--ui-accent-soft)] p-3.5 ring-1 ring-inset ring-[var(--ui-accent)]/25">
               <p className="text-[12px] leading-relaxed text-[var(--ui-text-2)]">
-                <strong className="font-semibold text-[var(--ui-text)]">How to use:</strong> Saved as a{" "}
+                To reuse this{" "}
                 <code className="rounded bg-white/10 px-1.5 py-0.5 text-[11px] text-[var(--ui-text)]">
                   .{FORMAT.recipeExtension}
                 </code>{" "}
-                file. Drag it onto Silvergrain or choose Load .{FORMAT.recipeExtension} in the File menu to apply it to any photo.
+                recipe, open another photo. Drop the recipe onto it or choose File → Apply .{FORMAT.recipeExtension} look.
               </p>
             </div>
 

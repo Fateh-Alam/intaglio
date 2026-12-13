@@ -93,6 +93,7 @@ export const applyRecipe = (
   
   // 5. Finishing & Structure
   if (recipe.settings.finishing) {
+    applyValue('noiseReduction', recipe.settings.finishing.noiseReduction);
     applyValue('sharpness', recipe.settings.finishing.sharpness);
     applyValue('structure', recipe.settings.finishing.structure);
     applyValue('dehaze', recipe.settings.finishing.dehaze);
@@ -101,11 +102,21 @@ export const applyRecipe = (
   
   // 6. Film
   if (recipe.settings.film) {
-    if (recipe.settings.film.filmEmulation !== undefined) {
-      newSettings.filmEmulation = intensity > 0.5 ? recipe.settings.film.filmEmulation : DEFAULT_SETTINGS.filmEmulation;
+    const film = recipe.settings.film;
+    // The no-stock default has amount 1 so the next stock starts at full
+    // strength. A recipe instead fades its own emulsion in from zero.
+    if (film.filmEmulation !== undefined) {
+      newSettings.filmEmulation = intensity > 0 ? film.filmEmulation : DEFAULT_SETTINGS.filmEmulation;
+      newSettings.filmEmulationStrength = intensity > 0
+        ? Math.min(1, intensity * (film.filmEmulationStrength ?? 1))
+        : DEFAULT_SETTINGS.filmEmulationStrength;
+    } else {
+      applyValue("filmEmulationStrength", film.filmEmulationStrength);
     }
-    applyValue('filmEmulationStrength', recipe.settings.film.filmEmulationStrength);
-    applyBoolean('filmBorder', recipe.settings.film.filmBorder);
+    if (film.filmBorder !== undefined) {
+      newSettings.filmBorder = film.filmBorder && intensity > 0;
+      newSettings.filmBorderStrength = newSettings.filmBorder ? Math.min(1, intensity) : 1;
+    }
   }
   
   // 7. Raw Fallback for properties that haven't been structured yet
@@ -114,6 +125,14 @@ export const applyRecipe = (
        if (!(key in DEFAULT_SETTINGS)) continue;
        if (typeof value === 'number') {
            applyValue(key as keyof EditorSettings, value);
+       } else if (key === "safeSkinEnabled" && value === true) {
+           // The hard switch overrides the continuous skin control.
+           // Fade that control first and engage the switch only at full strength.
+           newSettings.skinProtect = Math.max(0, Math.min(1, intensity));
+           newSettings.safeSkinEnabled = intensity >= 1;
+       } else if (key === "protectHighlights" && value === true) {
+           // The guard only acts on brightening introduced by a grade.
+           newSettings.protectHighlights = intensity > 0;
        } else if (typeof value === 'boolean') {
            applyBoolean(key as keyof EditorSettings, value);
        } else {

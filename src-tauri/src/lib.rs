@@ -1,15 +1,22 @@
-//! Etch desktop shell (roadmap §10, phase D1).
+//! Silvergrain desktop shell.
 //!
 //! Hosts the static export of the web editor (`out/`) in the system webview and
-//! gives it native file saving and dialogs. `etch-core` attaches here later.
+//! gives it native rendering, file saving and dialogs.
 
 #[cfg(target_os = "macos")]
 mod export_files;
 #[cfg(target_os = "macos")]
 mod batch_export;
+mod atomic_save;
 mod menu;
 #[cfg(target_os = "macos")]
 mod native_viewport;
+#[cfg(target_os = "macos")]
+mod metal_export;
+#[cfg(target_os = "macos")]
+mod wide;
+#[cfg(target_os = "macos")]
+mod raw_develop;
 mod opened_files;
 mod recent;
 mod updates;
@@ -60,9 +67,11 @@ async fn save_file(app: AppHandle, window: WebviewWindow, request: Request<'_>) 
         return Ok(false);
     };
     let path = choice.into_path().map_err(|error| error.to_string())?;
-    std::fs::write(&path, bytes).map_err(|error| format!("Could not save {}: {error}", path.display()))?;
+    atomic_save::save(&path, bytes).map_err(|error| format!("Could not save {}: {error}", path.display()))?;
     // Saved projects belong in Open Recent; exported images don't.
-    if path.extension().is_some_and(|extension| extension.eq_ignore_ascii_case("etch")) {
+    if path.extension().is_some_and(|extension| {
+        opened_files::PROJECT_EXTENSIONS.iter().any(|ext| extension.eq_ignore_ascii_case(ext))
+    }) {
         recent::remember(&app, &path);
     }
     Ok(true)
@@ -83,7 +92,7 @@ async fn save_video(
         .get(FILENAME_HEADER)
         .and_then(|value| value.to_str().ok())
         .map(suggested_file_name)
-        .unwrap_or_else(|| "Etch.mp4".to_owned());
+        .unwrap_or_else(|| "Silvergrain.mp4".to_owned());
     let Some(choice) = app
         .dialog()
         .file()
@@ -140,11 +149,31 @@ fn native_viewport_state() -> native_viewport::NativeViewport {
 #[cfg(not(target_os = "macos"))]
 fn native_viewport_state() {}
 
+/// Ask AppKit for one alignment tick. Non-haptic input devices remain silent.
+#[cfg(target_os = "macos")]
+#[tauri::command]
+fn control_detent(app: AppHandle) -> Result<(), String> {
+    use objc2_app_kit::{
+        NSHapticFeedbackManager, NSHapticFeedbackPattern, NSHapticFeedbackPerformanceTime,
+        NSHapticFeedbackPerformer,
+    };
+    app.run_on_main_thread(|| {
+        NSHapticFeedbackManager::defaultPerformer().performFeedbackPattern_performanceTime(
+            NSHapticFeedbackPattern::Alignment,
+            NSHapticFeedbackPerformanceTime::Now,
+        );
+    })
+    .map_err(|error| error.to_string())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let app = tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
+    let context = tauri::generate_context!();
+    let mut builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
+    if updates::enabled(&context.config().identifier) {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    let app = builder
         .manage(opened_files::OpenedFiles::default())
         .manage(native_viewport_state())
         .on_window_event(|window, event| {
@@ -174,6 +203,9 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
+            #[cfg(target_os = "macos")]
+            control_detent,
+            menu::interface_menu,
             save_file,
             #[cfg(target_os = "macos")]
             save_video,
@@ -189,6 +221,16 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             batch_export::batch_export_end,
             #[cfg(target_os = "macos")]
+            raw_develop::raw_develop,
+            #[cfg(target_os = "macos")]
+            raw_develop::camera_depth,
+            #[cfg(target_os = "macos")]
+            metal_export::metal_append,
+            #[cfg(target_os = "macos")]
+            metal_export::metal_finish,
+            #[cfg(target_os = "macos")]
+            metal_export::metal_cancel,
+            #[cfg(target_os = "macos")]
             native_viewport::viewport_open,
             #[cfg(target_os = "macos")]
             native_viewport::viewport_load,
@@ -196,6 +238,8 @@ pub fn run() {
             native_viewport::viewport_load_linear,
             #[cfg(target_os = "macos")]
             native_viewport::viewport_set_comparison,
+            #[cfg(target_os = "macos")]
+            native_viewport::viewport_set_exposure,
             #[cfg(target_os = "macos")]
             native_viewport::viewport_update,
             #[cfg(target_os = "macos")]
@@ -207,12 +251,14 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             native_viewport::viewport_sample,
             #[cfg(target_os = "macos")]
+            native_viewport::viewport_scopes,
+            #[cfg(target_os = "macos")]
             native_viewport::viewport_capture_snapshot,
             #[cfg(target_os = "macos")]
             native_viewport::viewport_pick_mask_color,
         ])
-        .build(tauri::generate_context!())
-        .expect("error while building Etch");
+        .build(context)
+        .expect("error while building Silvergrain");
 
     app.run(|handle, event| {
         // Finder double-click, "Open With" and drops on the Dock icon.

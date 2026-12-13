@@ -1,15 +1,33 @@
+import { isDesktopApp } from "../../lib/platform";
 import React, { useEffect } from "react";
-import { IconDownload, IconX } from "@tabler/icons-react";
+import { IconChevronDown, IconDownload, IconPhoto, IconX } from "@tabler/icons-react";
 import { useEditorState } from "../hooks/useEditorState";
 import { EXPORT_RECIPES } from "../pageTypes";
 import type { ExportRecipe } from "../pageTypes";
 import { ExportMatchIndicator } from "./ExportMatchIndicator";
 
+import { FeedbackContext } from "../../ui/Interface";
+import { hasVisibleOverlays } from "../render/overlayCompositor";
+import { ExportInspection } from "./ExportInspection";
+import { cropSize } from "../../lib/cropGeometry";
+import { TaskThumbnail, TaskThumbnails } from "../shell/TaskThumbnail";
+import "./delivery.css";
+
+const formatNames = { "image/jpeg": "JPG", "image/png": "PNG", "image/webp": "WebP" };
+
 export function ExportModal() {
+  const { isExportModalOpen } = useEditorState();
+  return isExportModalOpen ? <ExportSettings /> : null;
+}
+
+function ExportSettings() {
+  const [inspecting, setInspecting] = React.useState(false);
+  const personality = React.useContext(FeedbackContext);
   const {
-    isExportModalOpen,
+    imageInfo, imageName, settings, watermark, textOverlay,
     setIsExportModalOpen,
     exportFormat,
+    exportProfile, setExportProfile,
     setExportFormat,
     exportQuality,
     setExportQuality,
@@ -33,13 +51,14 @@ export function ExportModal() {
   }
 
   useEffect(() => {
-    if (!isExportModalOpen) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setIsExportModalOpen(false);
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (inspecting) setInspecting(false);
+      else setIsExportModalOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isExportModalOpen, setIsExportModalOpen]);
+  }, [inspecting, setIsExportModalOpen]);
 
   const applyExportRecipe = (recipe: ExportRecipe) => {
     setActiveExportRecipeId(recipe.id);
@@ -48,7 +67,105 @@ export function ExportModal() {
     setExportScale(recipe.scale);
   };
 
-  if (!isExportModalOpen) return null;
+  if (inspecting) return <ExportInspection back={() => setInspecting(false)} />;
+
+  if (personality) {
+    const size = imageInfo && cropSize(imageInfo.width, imageInfo.height, settings.crop, exportScale);
+    const overlays = hasVisibleOverlays({ text: textOverlay, watermark });
+    const close = () => setIsExportModalOpen(false);
+    return (
+      <div className="fixed inset-0 z-[100] grid place-items-center bg-black/65 p-3 backdrop-blur-md" onClick={close}>
+        <div className="sg-delivery" role="dialog" aria-modal="true" aria-labelledby="export-modal-title" onClick={e => e.stopPropagation()}>
+          <header>
+            <h3 id="export-modal-title"><span className="sg-mode-mark" />Export Image</h3>
+            <button type="button" aria-label="Close export modal" onClick={close}><IconX size={18} /></button>
+          </header>
+          <div className="delivery-body">
+            <figure>
+              <TaskThumbnails>
+                <TaskThumbnail settings={settings} fallback={<IconPhoto size={36} />} />
+              </TaskThumbnails>
+              <figcaption>
+                <strong>{imageName}</strong>
+                <span>{formatNames[exportFormat]}{size && ` · ${size.width} × ${size.height} px`}</span>
+                {overlays && <small>Use Preview export to check overlays.</small>}
+              </figcaption>
+            </figure>
+            <div className="delivery-settings">
+              <label htmlFor="delivery-recipe">Export preset</label>
+              <div className="delivery-select">
+                <select id="delivery-recipe" value={activeExportRecipeId ?? ""} onChange={e => {
+                  const recipe = EXPORT_RECIPES.find(item => item.id === e.target.value);
+                  if (recipe) applyExportRecipe(recipe);
+                  else setActiveExportRecipeId(null);
+                }}>
+                  <option value="">Custom</option>
+                  {EXPORT_RECIPES.map(recipe => <option key={recipe.id} value={recipe.id}>
+                    {recipe.name} · {formatNames[recipe.format]} · {recipe.scale}×
+                  </option>)}
+                </select>
+                <IconChevronDown size={16} />
+              </div>
+              {activeExportRecipeId?.startsWith("ig-") && <small>This preset keeps your current crop.</small>}
+              <fieldset>
+                <legend>Format</legend>
+                <div className="delivery-strip">
+                  {(["image/jpeg", "image/png", "image/webp"] as const).map(format =>
+                    <button type="button" key={format} aria-pressed={format === exportFormat}
+                      onClick={() => { setActiveExportRecipeId(null); setExportFormat(format); }}>
+                      {formatNames[format]}
+                    </button>)}
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>Scale</legend>
+                <div className="delivery-strip">
+                  {[0.5, 1, 2, 4].map(scale =>
+                    <button type="button" key={scale} aria-pressed={scale === exportScale}
+                      onClick={() => { setActiveExportRecipeId(null); setExportScale(scale); }}>
+                      {scale}×
+                    </button>)}
+                </div>
+              </fieldset>
+              {exportFormat === "image/png" && isDesktopApp() && navigator.platform.startsWith("Mac") && <>
+                <label htmlFor="delivery-profile">PNG colour and range</label>
+                <div className="delivery-select">
+                  <select id="delivery-profile" value={exportProfile} onChange={e => setExportProfile(e.currentTarget.value as typeof exportProfile)}>
+                    <option value="srgb">sRGB · 8 bit</option>
+                    <option value="p3">Display P3 · 16 bit</option>
+                    <option value="pq">HDR · Rec. 2020 PQ · 16 bit</option>
+                  </select>
+                  <IconChevronDown size={16} />
+                </div>
+              </>}
+              {exportFormat === "image/png" ? <p>Quality <strong>Lossless</strong></p> : <>
+                <label htmlFor="export-quality-range">Quality <strong>{exportQuality}%</strong></label>
+                <input id="export-quality-range" type="range" min="10" max="100" value={exportQuality}
+                  style={{ "--quality": ((exportQuality - 10) / 90 * 100) + "%" } as React.CSSProperties}
+                  onChange={e => { setActiveExportRecipeId(null); setExportQuality(Number(e.target.value)); }} />
+              </>}
+            </div>
+            <div className="delivery-checks">
+              <ExportMatchIndicator disabled={busy} inspect={() => setInspecting(true)} />
+              {!!exportSafetyWarnings.length && <details>
+                <summary>{exportSafetyWarnings.length} export {exportSafetyWarnings.length === 1 ? "note" : "notes"}</summary>
+                {exportSafetyWarnings.map(warning => <p key={warning.title}>
+                  <b data-tone={warning.tone}>{warning.title}</b> {warning.detail}
+                </p>)}
+              </details>}
+            </div>
+          </div>
+          <footer>
+            <button type="button" disabled={busy} className="delivery-copy" onClick={() => void prepare(() => handleExport(2048))}>Save a 2048 px copy</button>
+            <button type="button" disabled={busy} aria-label="Export Carousel (3-slide ZIP)" onClick={() => void prepare(handleCarouselExport)}>{exportFormat === "image/png" && exportProfile !== "srgb" ? "sRGB carousel · 3-slide ZIP" : "Carousel · 3-slide ZIP"}</button>
+            <button type="button" disabled={busy} onClick={() => void prepare(() => handleExport())}>
+              <IconDownload size={17} />{busy ? "Preparing…" : "Export Single"}
+            </button>
+          </footer>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -156,8 +273,21 @@ export function ExportModal() {
             </div>
           </div>
 
-          {/* Quality */}
-          <div className="space-y-2">
+          {exportFormat === "image/png" && isDesktopApp() && navigator.platform.startsWith("Mac") && (
+            <label className="block space-y-2 text-[12px]">PNG colour and range
+              <select aria-label="PNG colour and range" className="block w-full rounded-lg bg-[var(--ui-control)] p-2"
+                value={exportProfile} onChange={e => setExportProfile(e.currentTarget.value as typeof exportProfile)}>
+                <option value="srgb">sRGB · 8 bit</option>
+                <option value="p3">Display P3 · 16 bit</option>
+                <option value="pq">HDR · Rec. 2020 PQ · 16 bit</option>
+              </select>
+              <span className="block text-[var(--ui-text-3)]">{exportProfile === "pq"
+                ? "203 nit reference white. Use an HDR viewer that reads PNG cICP. Display effects limit highlights to SDR."
+                : exportProfile === "p3" ? "Includes a Display P3 profile. Colour managed viewers can show more saturated edits."
+                : "Standard colour for sharing."}</span>
+            </label>
+          )}
+          {exportFormat !== "image/png" && <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label htmlFor="export-quality-range" className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ui-text-3)]">
                 Quality
@@ -178,7 +308,7 @@ export function ExportModal() {
               }}
               className="w-full accent-[var(--ui-accent)]"
             />
-          </div>
+          </div>}
 
           {/* Scale */}
           <div className="space-y-2">
@@ -211,7 +341,7 @@ export function ExportModal() {
           </div>
 
           {/* Parity & Safety */}
-          <ExportMatchIndicator />
+          <ExportMatchIndicator disabled={busy} inspect={() => setInspecting(true)} />
 
           {exportSafetyWarnings.length > 0 && (
             <div className="space-y-2">
@@ -269,7 +399,7 @@ export function ExportModal() {
             onClick={() => void prepare(handleCarouselExport)}
             className="ui-focus h-10 flex-[1.6] rounded-[10px] bg-white px-4 text-[12.5px] font-semibold text-[#0c0c0d] transition-colors hover:bg-[#ececee]"
           >
-            Export Carousel (3-slide ZIP)
+            {exportFormat === "image/png" && exportProfile !== "srgb" ? "Export sRGB Carousel" : "Export Carousel (3-slide ZIP)"}
           </button>
         </div>
       </div>

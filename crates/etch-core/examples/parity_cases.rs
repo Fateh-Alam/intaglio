@@ -2,7 +2,7 @@
 //! web renderer (tests/browser/native-parity.spec.ts).
 //!
 //!   cargo run --example parity_cases -- make-fixture <out.png>
-//!   cargo run --example parity_cases -- render <fixture.png> <cases.json> <out-dir> [atlases.json]
+//!   cargo run --example parity_cases -- render <fixture.png> <cases.json> <out-dir> [atlases.json [overlay.png]]
 //!
 //! `render` writes `<out-dir>/<case>.rgba`: raw 8-bit sRGB RGBA, row-major.
 
@@ -46,7 +46,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             encoder.set_icc_profile(profile)?;
             encoder.write_image(&sample, sample.width(), sample.height(), image::ExtendedColorType::Rgba8)?;
         }
-        [mode, fixture_path, cases_path, out_dir, assets @ ..] if mode == "render" && assets.len() <= 1 => {
+        [mode, fixture_path, cases_path, out_dir, assets @ ..] if mode == "render" && assets.len() <= 2 => {
             let source = image::open(fixture_path)?.into_rgba8();
             // Each case is editor settings; `lutFile` (relative to the fixture) names a .cube to load.
             let cases: BTreeMap<String, serde_json::Value> = serde_json::from_str(&std::fs::read_to_string(cases_path)?)?;
@@ -59,6 +59,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 for (ramp, file) in atlases {
                     engine.set_creative_atlas(ramp, &std::fs::read(dir.join(file))?)?;
                 }
+            }
+            if let Some(overlay_path) = assets.get(1) {
+                let overlay = image::open(overlay_path)?.into_rgba8();
+                engine.set_exposure(overlay.width(), overlay.height(), &overlay)?;
+            } else {
+                engine.set_exposure(source.width(), source.height(), &source)?;
             }
             let photo = engine.upload(source.width(), source.height(), &source);
             let rgb16 = (0..source.height()).flat_map(|y| (0..source.width()).flat_map(move |x| {
@@ -93,7 +99,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
             println!("rendered {} cases on {}", cases.len(), engine.device.adapter_info().name);
         }
-        _ => return Err("usage: parity_cases make-fixture <out.png> | render <fixture.png> <cases.json> <out-dir> [atlases.json]".into()),
+        _ => return Err("usage: parity_cases make-fixture <out.png> | render <fixture.png> <cases.json> <out-dir> [atlases.json [overlay.png]]".into()),
     }
     Ok(())
 }

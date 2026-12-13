@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { isDesktopApp } from "../../lib/platform";
 
 /** Linear-light, sRGB-primaries 16-bit RGB pixels as produced by the RAW decoder. */
 export interface LinearSourceBuffer {
@@ -6,6 +7,9 @@ export interface LinearSourceBuffer {
   height: number;
   pixels: Uint16Array;
 }
+
+// Keep native export tied to the original, never the loupe or a reduced proxy.
+export const originals = new WeakMap<THREE.Texture, {width: number; height: number; url?: string; raw?: Uint16Array; deferred?: boolean}>();
 
 let halfFloatTable: Uint16Array | null = null;
 
@@ -67,6 +71,7 @@ export function createLinearSourceTexture(buffer: LinearSourceBuffer, maxTexture
   texture.generateMipmaps = false;
   texture.flipY = false;
   texture.colorSpace = THREE.NoColorSpace;
+  originals.set(texture,{width:buffer.width,height:buffer.height,raw:buffer.pixels});
   texture.userData.intaglioEncoding = "linear";
   texture.needsUpdate = true;
   return texture;
@@ -147,6 +152,7 @@ export class PhotoTextureLoader extends THREE.Loader<PhotoTexture> {
     const loader = new THREE.ImageLoader(this.manager).setCrossOrigin(this.crossOrigin).setPath(this.path);
     loader.load(url, (image) => {
       void profile.then((tagged) => {
+        originals.set(texture,{width:image.naturalWidth,height:image.naturalHeight,url});
         texture.image = image;
         if (tagged) {
           // Three disables unpack color conversion for an sRGB texture.
@@ -173,4 +179,15 @@ export async function loadImageTexture(url: string): Promise<THREE.Texture> {
 /** The canonical full-resolution render source: 16-bit RAW when available, else the image file. */
 export async function loadRenderSource(imageUrl: string, rawSource: LinearSourceBuffer | null | undefined, maxTextureSize?: number): Promise<THREE.Texture> {
   return rawSource ? createLinearSourceTexture(rawSource, maxTextureSize) : await loadImageTexture(imageUrl);
+}
+
+// Single and batch Metal exports already have the encoded file or linear
+// RGB16 data. Delay allocating WebGL's full-size RGBA16F copy until fallback.
+export async function loadExportSource(url:string,raw:LinearSourceBuffer|null,info?:{width:number;height:number}|null):Promise<THREE.Texture>{
+  const size=raw??info;
+  if(!size||!isDesktopApp()||!navigator.platform.startsWith("Mac"))return loadRenderSource(url,raw);
+  const {width,height}=size;
+  const texture=new THREE.Texture({width,height});
+  originals.set(texture,{width,height,url,raw:raw?.pixels,deferred:true});
+  return texture;
 }

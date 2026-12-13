@@ -1,8 +1,9 @@
 "use client";
 
 import React from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { IconChevronRight, IconRotate2 } from "@tabler/icons-react";
+import { FeedbackContext } from "./Interface";
 import { Tooltip } from "./Tooltip";
 
 interface SectionProps {
@@ -17,9 +18,11 @@ interface SectionProps {
 }
 
 export function Section({ title, open, onToggle, modified, onReset, actions, children }: SectionProps) {
+  const reduceMotion = useReducedMotion();
+  const tactile = React.useContext(FeedbackContext);
   return (
-    <section className="border-b border-[var(--ui-line)]">
-      <div className="group/section flex h-11 items-center gap-1 pl-3 pr-2">
+    <section className="sg-section border-b border-[var(--ui-line)]">
+      <div className="sg-seam group/section flex h-11 items-center gap-1 pl-3 pr-2">
         <button
           type="button"
           aria-expanded={open}
@@ -58,7 +61,7 @@ export function Section({ title, open, onToggle, modified, onReset, actions, chi
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.24, ease: [0.2, 0.8, 0.2, 1] }}
+            transition={{ duration: reduceMotion ? 0 : tactile ? 0.16 : 0.24, ease: [0.2, 0.8, 0.2, 1] }}
             className="overflow-hidden"
           >
             <div className="px-4 pb-5 pt-0.5">{children}</div>
@@ -72,7 +75,7 @@ export function Section({ title, open, onToggle, modified, onReset, actions, chi
 /** Quiet sub-heading that groups controls inside a section (e.g. "Tone"). */
 export function SubHeading({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
   return (
-    <div className="mb-1.5 mt-4 flex items-center justify-between first:mt-0">
+    <div className="sg-sub mb-1.5 mt-4 flex items-center justify-between first:mt-0">
       <span className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-[var(--ui-text-3)]">{children}</span>
       {right}
     </div>

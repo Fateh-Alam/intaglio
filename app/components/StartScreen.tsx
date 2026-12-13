@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { SamplePhotos } from "./SamplePhotos";
+import { InterfaceMenu } from "../ui/Interface";
 import { useAppLinks } from "../lib/useAppLinks";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { IconArchive, IconArrowRight, IconDeviceDesktop, IconHistory, IconLock, IconPhotoPlus } from "@tabler/icons-react";
 import { SilvergrainLockup } from "./brand/SilvergrainMark";
-import { BRAND, LEGACY_WEB_ORIGIN } from "../lib/brand";
+import { BRAND, FORMAT, LEGACY_WEB_ORIGIN } from "../lib/brand";
 
 interface StartScreenProps {
   onOpenImage: () => void;
@@ -74,7 +76,8 @@ export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, o
           <SilvergrainLockup />
         </Link>
         <div className="flex items-center gap-2">
-          {onOpenStudio && <button type="button" onClick={onOpenStudio} className="ui-focus rounded-md border border-[var(--ui-line-strong)] px-3 py-1.5 text-[13px] text-[var(--ui-text)] hover:bg-white/10">Take the tour</button>}
+          <InterfaceMenu start />
+          {onOpenStudio && <button type="button" onClick={onOpenStudio} className="ui-focus rounded-md border border-[var(--ui-line-strong)] px-3 py-1.5 text-[13px] text-[var(--ui-text)] hover:bg-white/10">Replay First Light</button>}
           <Link href={guide} className="ui-focus rounded px-2 py-2 text-[13px]">Guide</Link>
           <Link href="/changelog" className="hidden sm:inline ui-focus rounded-[8px] px-2.5 py-1.5 text-[12px] text-[var(--ui-text-3)] transition-colors hover:text-[var(--ui-text)]">
           What’s new
@@ -131,7 +134,7 @@ export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, o
               </button>
               <button
                 type="button"
-                aria-label="Open Silvergrain .etch project"
+                aria-label={`Open Silvergrain .${FORMAT.archiveExtension} project`}
                 onClick={onOpenArchive}
                 className="ui-focus group flex items-center gap-3 rounded-sm bg-white/[0.025] p-2.5 text-left ring-1 ring-inset ring-white/[0.05] transition-colors hover:bg-white/[0.05]"
               >
@@ -140,14 +143,15 @@ export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, o
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[12.5px] font-medium text-[var(--ui-text)]">Open a project</span>
-                  <span className="block text-[11.5px] text-[var(--ui-text-3)]">Continue an .etch file</span>
+                  <span className="block text-[11.5px] text-[var(--ui-text-3)]">Continue a .{FORMAT.archiveExtension} file</span>
                 </span>
                 <IconArrowRight size={15} className="mr-1 text-[var(--ui-text-3)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--ui-text-2)]" />
               </button>
             </div>
           </div>
 
-          <ul className="mt-7 flex flex-col items-center justify-center gap-x-6 gap-y-2.5 sm:flex-row">
+          <SamplePhotos onFirebird={onTrySample} />
+          <ul className="mt-5 flex flex-col items-center justify-center gap-x-6 gap-y-2.5 sm:flex-row">
             {ASSURANCES.map(({ icon: Icon, text }) => (
               <li key={text} className="flex items-center gap-2 whitespace-nowrap text-[12px] text-[var(--ui-text-3)]">
                 <Icon size={14} stroke={1.6} />
@@ -164,7 +168,7 @@ export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, o
           )}
           {origin === LEGACY_WEB_ORIGIN && (
             <p className="mx-auto mt-4 max-w-sm text-center text-xs leading-relaxed text-[var(--ui-text-2)]">
-              Open a saved edit here, choose File → Save project, then open the .etch file in{" "}
+              Open a saved edit here, choose File → Save as Project, then open the .{FORMAT.archiveExtension} file in{" "}
               <a href={BRAND.domain + "/editor"} className="ui-focus rounded-sm underline underline-offset-4 hover:text-[var(--ui-text)]">Silvergrain</a>.
             </p>
           )}

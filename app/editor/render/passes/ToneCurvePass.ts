@@ -21,6 +21,7 @@ const fragmentShader = `
 uniform sampler2D tDiffuse;
 uniform sampler2D tToneCurve;
 uniform float uCurveSize;
+uniform bool uLightOnly;
 
 varying vec2 vUv;
 
@@ -52,6 +53,15 @@ void main() {
     extend(encoded.g, curveAt(encoded.g).a, ends0.a, ends1.a),
     extend(encoded.b, curveAt(encoded.b).a, ends0.a, ends1.a)
   );
+  if (uLightOnly) {
+    float Y = dot(color.rgb, vec3(0.2126,0.7152,0.0722));
+    float v = srgbEncodeExtended(vec3(Y)).r;
+    float targetY = srgbDecodeExtended(vec3(extend(v, curveAt(v).a, ends0.a, ends1.a))).r;
+    // Lift black as a neutral pedestal. Only amplify the light above it.
+    float pedestal = srgbDecodeExtended(vec3(ends0.a)).r;
+    float gain = 1.0 + (targetY - pedestal - Y) / max(Y, 0.00001);
+    master = srgbEncodeExtended(vec3(targetY) + (color.rgb - Y) * (Y > 0.0 ? gain : 1.0));
+  }
   vec3 graded = vec3(
     extend(master.r, curveAt(master.r).r, ends0.r, ends1.r),
     extend(master.g, curveAt(master.g).g, ends0.g, ends1.g),
@@ -78,6 +88,7 @@ export class ToneCurvePass extends RenderPass {
       uniforms: {
         tDiffuse: { value: null },
         tToneCurve: { value: null },
+        uLightOnly: { value:false },
         uCurveSize: { value: TONE_CURVE_RESOLUTION },
       }
     });
@@ -89,6 +100,7 @@ export class ToneCurvePass extends RenderPass {
   }
 
   public updateUniforms(settings: EditorSettings) {
+    this.material.uniforms.uLightOnly.value = !!settings.lightCurve;
     const curves = settings.curvePoints;
     this.enabled = Boolean(curves) && !isIdentityCurveSet(curves);
     this.material.uniforms.tToneCurve.value = this.enabled ? this.textureFor(curves) : null;

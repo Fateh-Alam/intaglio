@@ -1,123 +1,401 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
-/** Mean absolute difference between two frames of the live engine canvas. */
-async function engineFrame(page: Page): Promise<number[]> {
-  return page.getByTestId("first-light-engine").evaluate((canvas: HTMLCanvasElement) => {
-    const copy = document.createElement("canvas");
-    copy.width = 64; copy.height = 80;
-    const context = copy.getContext("2d")!;
-    context.drawImage(canvas, 0, 0, 64, 80);
-    return Array.from(context.getImageData(0, 0, 64, 80).data);
-  });
+const desktop = process.env.ETCH_TARGET === "desktop";
+const seen = "silvergrain:first-light:1";
+const preference = "silvergrain:interface:1";
+
+// Override the global "already seen" fixture for each fresh installation.
+test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 1280, height: 800 } });
+
+const button = (root: Page | Locator, name: string) => root.getByRole("button", { name, exact: true });
+const film = (page: Page) => page.getByRole("dialog", { name: "First Light", exact: true });
+const stored = (page: Page, key: string) => page.evaluate(k => localStorage.getItem(k), key);
+const exposure = (page: Page) => page.getByRole("slider", { name: "Exposure", exact: true });
+
+async function expectFirebird(page: Page, ev: string) {
+  await expect(page.getByText("Firebird", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("photo-frame")).toBeVisible();
+  await expect(exposure(page)).toHaveAttribute("aria-valuenow", ev);
 }
 
-// These tests are about the first visit, so start with nothing remembered.
-test.use({ storageState: { cookies: [], origins: [] } });
+test.describe("Web editor", () => {
+  test.skip(desktop, "These routes use the web build.");
 
-const difference = (a: number[], b: number[]) => a.reduce((sum, value, index) => sum + Math.abs(value - b[index]), 0) / a.length;
-
-test("first light opens once, runs the real engine through every chapter and proves it stayed local", async ({ page }) => {
-  test.setTimeout(90_000);
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/editor/");
-  const intro = page.getByRole("dialog", { name: "Silvergrain introduction" });
-  await expect(intro).toBeVisible();
-  await expect(page.getByTestId("first-light-grains")).toBeVisible();
-
-  // Typing must never press a button: the space bar used to activate Skip.
-  await page.keyboard.type("hello there");
-  await expect(intro).toBeVisible();
-
-  await intro.getByRole("button", { name: /Develop the photograph/ }).click();
-  await expect(intro.getByRole("heading", { name: "Shape the light itself." })).toBeVisible();
-  const engine = page.getByTestId("first-light-engine");
-  await expect(engine).toBeVisible({ timeout: 15_000 });
-  const before = await engineFrame(page);
-  await page.waitForTimeout(1200);
-  expect(difference(before, await engineFrame(page)), "the engine renders a moving edit, not a still").toBeGreaterThan(0.5);
-
-  for (const title of ["Every hue has a lever.", "Grade like a colorist.", "Give an edit a boundary.", /film stocks, modeled\./, "Light you can place.", /ways to remake a frame\./, "Straighten, correct, sharpen.", "All of it, on this device."]) {
-    await page.keyboard.press("ArrowRight");
-    await expect(intro.getByRole("heading", { name: title })).toBeVisible();
+  for (const url of ["/editor", "/editor?choose=1", "/editor?sample=1"]) {
+    test(`a first visit to ${url} opens directly without First Light`, async ({ page }) => {
+      await page.goto(url);
+      if (url.includes("sample")) await expectFirebird(page, "0");
+      else await expect(page.getByRole("heading", { name: "Bring in a photo" })).toBeVisible();
+      await expect(button(page, "Interface · Deadass")).toBeVisible();
+      await expect(page.locator('dialog[aria-label="First Light"], dialog[data-scene], .sg-trial, .fl-root')).toHaveCount(0);
+      await expect(page.getByTestId("first-light-engine")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Replay First Light", includeHidden: true })).toHaveCount(0);
+      expect(await stored(page, seen)).toBeNull();
+      expect(await stored(page, preference)).toBeNull();
+    });
   }
-  const proof = page.getByTestId("first-light-proof");
-  await expect(proof).toContainText("Network requests while you explored");
-  await expect.poll(async () => Number((await proof.locator("dd").first().textContent())?.replace(/\D/g, "") || 0)).toBeGreaterThan(30);
-
-  await page.keyboard.press("Escape");
-  await expect(intro).toBeHidden();
-  expect(await page.evaluate(() => localStorage.getItem("silvergrain:first-light:1"))).toBe("1");
-  await page.reload();
-  await expect(page.getByRole("dialog", { name: "Silvergrain introduction" })).toBeHidden();
 });
 
-test("first light still shows the photograph when WebGL is unavailable", async ({ page }) => {
-  await page.addInitScript(() => {
-    const getContext = HTMLCanvasElement.prototype.getContext;
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, options?: unknown) {
-      return type === "webgl" || type === "webgl2" ? null : Reflect.apply(getContext, this, [type, options]);
-    } as typeof getContext;
+test.describe("Desktop First Light", () => {
+  test.skip(!desktop, "Serve the desktop export and set ETCH_TARGET=desktop.");
+
+  async function open(page: Page) {
+    await page.goto("/editor/");
+    const intro = film(page);
+    await expect(intro).toBeVisible();
+    await expect(intro).toHaveAttribute("data-scene", "opening");
+    await expect(button(intro, "Play film")).toBeVisible();
+    await expect(button(intro, "Personality")).toHaveCount(0);
+    await expect(button(intro, "Deadass")).toHaveCount(0);
+    return intro;
+  }
+
+  test("one play runs every reel and hands the finished Firebird to Develop", async ({ page }) => {
+    test.setTimeout(330_000);
+    const intro = await open(page);
+    await button(intro, "Play film").click();
+    await expect(intro).toHaveAttribute("data-scene", "light", { timeout: 15_000 });
+    await expect(button(intro, "Personality")).toHaveCount(0);
+    const canvas = intro.getByTestId("first-light-engine");
+    const first = await canvas.elementHandle();
+    await expect(intro).toHaveAttribute("data-scene", "colour", { timeout: 20_000 });
+    await expect(button(intro, "Deadass")).toHaveCount(0);
+    await expect(intro).toHaveAttribute("data-frame", "raw", {timeout:20000});
+    await expect(intro).toHaveAttribute("data-scene", "style", { timeout: 290_000 });
+    await expect(canvas).toHaveAttribute("data-live", "true");
+    expect(await canvas.evaluate((node, initial) => node === initial, first)).toBe(true);
+    await expect(button(intro, "Personality")).toHaveAttribute("aria-pressed", "true");
+    await expect(button(intro, "Deadass")).toHaveAttribute("aria-pressed", "false");
+    expect(await stored(page, preference)).toBeNull();
+    expect(await stored(page, seen)).toBeNull();
+
+    await button(intro, "Edit this photo").click();
+    await expect(intro).toHaveCount(0);
+    await expectFirebird(page, "0.65");
+    await expect(button(page, "Interface · Personality")).toBeVisible();
+    expect(await stored(page, preference)).toBe(JSON.stringify("tactile"));
+    expect(await stored(page, seen)).toBe("1");
+    await exposure(page).press("ArrowRight");
+    await expect(exposure(page)).toHaveAttribute("aria-valuetext", "+0.70");
+    await button(page, "Undo").click();
+    await expect(exposure(page)).toHaveAttribute("aria-valuenow", "0.65");
   });
-  await page.goto("/editor/");
-  const intro = page.getByRole("dialog", { name: "Silvergrain introduction" });
-  await expect(intro).toBeVisible();
-  await intro.getByRole("button", { name: /Develop the photograph/ }).click();
-  await expect(intro.getByRole("heading", { name: "Shape the light itself." })).toBeVisible();
-  await expect(intro.locator(".fl-photo img")).toBeVisible({ timeout: 10_000 });
-});
 
-test("a chapter's try button opens the editor on the sample with that tool", async ({ page }) => {
-  await page.goto("/editor/");
-  const intro = page.getByRole("dialog", { name: "Silvergrain introduction" });
-  await expect(intro).toBeVisible();
-  await intro.getByRole("button", { name: /Develop the photograph/ }).click();
-  await expect(intro.getByRole("heading", { name: "Shape the light itself." })).toBeVisible();
-  for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
-  await intro.getByRole("button", { name: /Try masks on this photo/ }).click();
-  await expect(intro).toBeHidden();
-  await expect(page.getByRole("button", { name: "Export", exact: true })).toBeVisible();
-  await expect(page.getByRole("radio", { name: "Masks", exact: true })).toHaveAttribute("aria-checked", "true");
-});
+  test("the new clock and replayable stamp keep the same editable print", async ({ page }) => {
+    const intro = await open(page);
+    await expect(button(intro, "Play film")).toContainText("3:51");
+    await button(intro, "Play film").click();
+    await button(intro, "Pause film").click();
+    const playhead = intro.getByRole("slider", { name: "Film position" });
+    // Seek just before the landing. Seeking to the exact end is a skip.
+    await playhead.evaluate((input: HTMLInputElement) => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      setter.call(input, String(Number(input.max) - 700));
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await expect(playhead).toHaveAttribute("aria-valuetext", "3:50");
+    await button(intro, "Resume film").click();
+    const stamp = button(intro, "Celebrate again");
+    await expect(stamp).toBeVisible();
+    const print = await intro.getByTestId("first-light-engine").elementHandle();
+    await stamp.press("Enter");
+    await expect(stamp).toBeFocused();
+    const compare = button(intro, "Hold for original");
+    await compare.focus();
+    await page.keyboard.down("Space");
+    await expect(stamp).toBeHidden();
+    await page.keyboard.up("Space");
+    await expect(stamp).toBeVisible();
+    expect(await intro.getByTestId("first-light-engine").evaluate((el, first) => el === first, print)).toBe(true);
+    expect(await stored(page, preference)).toBeNull();
+    await button(intro, "Edit this photo").click();
+    await expectFirebird(page, "0.65");
+  });
 
-test("trying Detail opens the Geometry controls and places the keyboard there", async ({ page }) => {
-  await page.goto("/editor");
-  const intro = page.getByRole("dialog", { name: "Silvergrain introduction" });
-  await intro.getByRole("navigation").getByRole("button", { name: /Detail$/ }).click();
-  await intro.getByRole("button", { name: /Try detail on this photo/ }).click();
-  const header = page.getByRole("button", { name: "Geometry", exact: true });
-  await expect(header).toHaveAttribute("aria-expanded", "true");
-  await expect(header).toBeInViewport();
-  await expect(header).toBeFocused();
-});
-
-test.describe("phone with reduced motion", () => {
-  test.use({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true, contextOptions: { reducedMotion: "reduce" } });
-
-  test("keeps the photograph, chapter text and navigation readable and the idle preview still", async ({ page }) => {
-    await page.goto("/editor");
-    expect(await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches)).toBe(true);
-    const intro = page.getByRole("dialog", { name: "Silvergrain introduction" });
-    const wordmark = intro.getByRole("heading", { name: "Silvergrain", exact: true });
-    await expect(wordmark).toBeVisible();
-    expect((await wordmark.boundingBox())!.width).toBeGreaterThan(100);
-    await intro.getByRole("button", { name: /Develop the photograph/ }).tap();
-    await expect(intro.locator(".fl-photo")).toHaveAttribute("data-visible", "true");
-    await expect(intro.locator(".fl-readouts dd").first()).toBeVisible();
-    const frame = await engineFrame(page);
+  test("sound can be muted before playback and the clock holds while paused", async ({ page }) => {
+    const intro = await open(page);
+    const sound = button(intro, "Sound");
+    await expect(sound).toHaveAttribute("aria-pressed", "true");
+    await sound.click();
+    await expect(sound).toHaveAttribute("aria-pressed", "false");
+    await button(intro, "Play film").click();
+    const progress = () => intro.evaluate(node => parseFloat(getComputedStyle(node).getPropertyValue("--played")));
+    await expect.poll(progress).toBeGreaterThan(0);
+    await button(intro, "Pause film").click();
+    await expect(intro).toHaveAttribute("data-paused", "true");
+    const frozen = await progress();
+    await sound.click();
+    await expect(sound).toHaveAttribute("aria-pressed", "true");
+    // Observe several normal frame intervals without advancing the playhead.
     await page.waitForTimeout(350);
-    expect(await engineFrame(page)).toEqual(frame);
+    expect(await progress()).toBe(frozen);
+    await button(intro, "Resume film").click();
+    await expect.poll(progress).toBeGreaterThan(frozen);
+    await button(intro, "Skip film").click();
+    await expect(intro).toHaveAttribute("data-scene", "style");
+  });
 
-    await page.keyboard.press("End");
-    const selected = intro.getByRole("navigation").getByRole("button", { name: /Deliver/ });
-    await expect(selected).toHaveAttribute("aria-current", "step");
-    await expect(selected).toBeInViewport({ ratio: 1 });
-    const photo = (await intro.locator(".fl-photo").boundingBox())!;
-    const panel = (await intro.locator(".fl-panel").boundingBox())!;
-    expect(panel.y).toBeGreaterThan(photo.y + photo.height);
-    const edit = intro.getByRole("button", { name: "Edit this one" });
-    await expect(edit).toBeInViewport({ ratio: 1 });
-    await edit.tap();
-    await expect(intro).toBeHidden();
+  test("skipping, previewing styles and replaying leave the preference untouched until finish", async ({ page }) => {
+    const intro = await open(page);
+    await button(intro, "Skip film").click();
+    await expect(intro).toHaveAttribute("data-scene", "style");
+    await button(intro, "Replay film").click();
+    await expect(intro).toHaveAttribute("data-scene", "light");
+    await page.keyboard.press("Escape");
+    await expect(intro).toHaveAttribute("data-scene", "style");
+    await button(intro, "Deadass").click();
+    await expect(button(intro, "Deadass")).toHaveAttribute("aria-pressed", "true");
+    await expect(button(intro, "Personality")).toHaveAttribute("aria-pressed", "false");
+    expect(await stored(page, preference)).toBeNull();
+    await button(intro, "Start empty").click();
+    await expect(intro).toHaveCount(0);
+    expect(await stored(page, preference)).toBe(JSON.stringify("classic"));
+    expect(await stored(page, seen)).toBe("1");
+
+    await page.reload();
+    await expect(button(page, "Interface · Deadass")).toBeVisible();
+    const replay = button(page, "Replay First Light");
+    await expect(replay).toBeVisible();
+    await expect(intro).toHaveCount(0);
+    await replay.click();
+    await expect(intro).toHaveAttribute("data-scene", "opening");
+    await button(intro, "Skip film").click();
+    await expect(button(intro, "Deadass")).toHaveAttribute("aria-pressed", "true");
+    await button(intro, "Personality").click();
+    await expect(button(intro, "Personality")).toHaveAttribute("aria-pressed", "true");
+    await page.keyboard.press("Escape");
+    await expect(intro).toHaveCount(0);
+    expect(await stored(page, preference)).toBe(JSON.stringify("classic"));
+    await expect(button(page, "Interface · Deadass")).toBeVisible();
+  });
+
+  test("Escape first reaches the choice, then dismisses it without setting an interface", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const intro = await open(page);
+    await page.keyboard.press("Escape");
+    await expect(intro).toHaveAttribute("data-scene", "style");
+    await expect(button(intro, "Start empty")).toBeInViewport();
+    await page.keyboard.press("Escape");
+    await expect(intro).toHaveCount(0);
+    expect(await stored(page, seen)).toBe("1");
+    expect(await stored(page, preference)).toBeNull();
+    await expect(button(page, "Replay First Light")).toBeVisible();
+  });
+
+  test("without WebGL the original is visible and Open a photo still opens the file picker", async ({ page }) => {
+    await page.addInitScript(() => {
+      const getContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, options?: unknown) {
+        return type === "webgl" || type === "webgl2" ? null : Reflect.apply(getContext, this, [type, options]);
+      } as typeof getContext;
+    });
+    const intro = await open(page);
+    await button(intro, "Skip film").click();
+    await expect(intro).toHaveAttribute("data-scene", "style");
+    const still = intro.locator('[data-preview="still"]');
+    await expect(still.getByRole("status")).toContainText("WebGL");
+    const original = still.locator('img[src="/demo.jpg"]');
+    await expect(original).toBeVisible();
+    await expect(original).toHaveJSProperty("naturalWidth", 2000);
+    const picker = page.waitForEvent("filechooser");
+    await button(intro, "Open a photo").click();
+    await (await picker).setFiles([]);
+    await expect(intro).toHaveCount(0);
+    await expect(button(page, "Interface · Personality")).toBeVisible();
+  });
+});
+
+test.describe("Feature reels", () => {
+  test.skip(!desktop, "Serve the desktop export.");
+  test("the shutter and paper use one live buffer through the silver and amber wipes", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/editor/");
+    const intro = film(page);
+    const negative = intro.getByTestId("first-light-engine");
+    await expect(negative).toHaveAttribute("data-live", "true");
+    const size = () => negative.evaluate((el: HTMLCanvasElement) => [el.width, el.height]);
+    const initial = await size();
+    await button(intro, "Play film").click();
+    // Inspect a reduced copy only after the dissolve. The production path
+    // never reads the entire print back into a 2D surface between shots.
+    const chroma = () => negative.evaluate((el: HTMLCanvasElement) => {
+      const sample = document.createElement("canvas");
+      sample.width = 32;
+      sample.height = 40;
+      const g = sample.getContext("2d")!;
+      g.drawImage(el, 0, 0, 32, 40);
+      const pixels = g.getImageData(0, 0, 32, 40).data;
+      let spread = 0;
+      let light = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        light += pixels[i + 1];
+        spread += Math.abs(pixels[i] - pixels[i + 2]);
+      }
+      return light > 32 * 40 * 10 ? spread / (32 * 40) : -1;
+    });
+    await expect(intro.locator(".fl-type")).toHaveAttribute("data-cue", "silver");
+    await expect.poll(async () => {
+      const value = await chroma();
+      return value >= 0 && value < 6;
+    }).toBe(true);
+    expect(await size()).toEqual(initial);
+    await expect(intro.locator(".fl-type")).toHaveAttribute("data-cue", "amber");
+    await expect.poll(chroma).toBeGreaterThan(12);
+    await button(intro, "Skip film").click();
+    await expect(button(intro, "Personality")).toBeVisible();
+    await expect(negative).toHaveAttribute("data-live", "true");
+    expect(await size()).toEqual(initial);
+    expect(await stored(page, preference)).toBeNull();
+  });
+
+
+  test("the tracking shot crosses the film ribbon, pauses for tools and leaves the canvas intact", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/editor/");
+    const intro = film(page);
+    const photo = intro.getByTestId("first-light-engine");
+    const initial = await photo.elementHandle();
+    await expect(photo).toHaveAttribute("data-live", "true");
+    await button(intro, "Chapters").click();
+    const menu = page.getByRole("dialog", { name: "Film chapters" });
+    await menu.locator(".op-content button").filter({ hasText: "Try a stock" }).first().click();
+    const ribbon = intro.locator(".op-stock-ribbon");
+    const print = intro.locator(".op-photo");
+    await expect(ribbon).toBeVisible();
+    await expect.poll(() => ribbon.evaluate((el: HTMLCanvasElement) => el.width)).toBeGreaterThan(300);
+    const strip = await ribbon.elementHandle();
+    await page.keyboard.press("ArrowRight");
+    await expect(intro).toHaveAttribute("data-frame", "recipe");
+    expect(await ribbon.evaluate((el, start) => el === start, strip)).toBe(true);
+    await page.keyboard.press("Space");
+    await expect(intro.locator(".op-story h1")).toHaveText("Film recipes");
+    await expect(ribbon).toBeHidden();
+    await page.keyboard.press("Space");
+    await expect(ribbon).toBeVisible();
+    expect(await ribbon.evaluate((el, start) => el === start, strip)).toBe(true);
+    await button(intro, "Chapters").click();
+    await menu.locator(".op-content button").filter({ hasText: "Set the exposure" }).first().click();
+    await expect(ribbon).toHaveCount(0);
+    const transform = () => print.evaluate(el => getComputedStyle(el).transform);
+    const before = await transform();
+    await expect.poll(transform).not.toBe(before);
+    expect(await photo.evaluate((node, start) => node === start, initial)).toBe(true);
+    expect(await stored(page, preference)).toBeNull();
+  });
+
+  test("the signed proof survives seeking, pausing and export without altering the sample", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/editor/");
+    const intro = film(page);
+    await button(intro, "Play film").click();
+    const image = intro.getByTestId("first-light-engine");
+    const before = await image.elementHandle();
+    const playhead = intro.getByRole("slider", {name:"Film position"});
+    const lettering = intro.locator(".op-photo svg defs g[id$='-mast'] path");
+    for (const [ms, frame] of [[197500, "watermark"], [203000, "proofs"], [207000, "history"], [232500, "draft"], [237000, "export"]] as const) {
+      await playhead.evaluate((el, ms) => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, String(ms));
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      }, ms);
+      await expect(intro).toHaveAttribute("data-frame", frame);
+      await expect(lettering).toHaveCount(8);
+      await button(intro, "Resume film").click();
+      await expect(intro.locator(".fl-type")).toHaveAttribute("data-cue", frame);
+      await expect(lettering).toHaveCount(8);
+      expect(await image.evaluate((el, old) => el === old, before)).toBe(true);
+    }
+    await button(intro, "Skip film").click();
+    await expect(lettering).toHaveCount(0);
+    await expect(button(intro, "Personality")).toBeVisible();
+    expect(await stored(page, preference)).toBeNull();
+  });
+
+  test("reduced motion keeps the film lab stationary and the style choice last", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/editor/");
+    const intro = film(page);
+    await button(intro, "Chapters").click();
+    const menu = page.getByRole("dialog", { name: "Film chapters" });
+    await menu.locator(".op-content button").filter({ hasText: "Film recipes" }).first().click();
+    await expect(intro.locator(".op-story h1")).toHaveText("Film recipes");
+    await expect(intro.locator(".op-stock-ribbon,.mv-table")).toHaveCount(0);
+    await expect(button(intro, "Personality")).toHaveCount(0);
+    await button(intro, "Skip film").click();
+    await expect(button(intro, "Deadass")).toBeVisible();
+    await expect(intro.locator(".sg-pop,.op-sticker")).toHaveCount(0);
+  });
+
+  test("search and audition each library on the original engine without saving an interface", async ({page}) => {
+    await page.goto("/editor/");
+    const intro = film(page);
+    await expect(intro).toBeVisible();
+    const canvas = intro.getByTestId("first-light-engine");
+    await expect(canvas).toHaveAttribute("data-live","true");
+    const first = await canvas.elementHandle();
+    await button(intro,"Chapters").click();
+    const contents = page.getByRole("dialog",{name:"Film chapters"});
+    await contents.getByRole("searchbox").fill("halation");
+    await contents.locator(".op-content button").filter({ hasText:"Halation and bloom" }).click();
+    await expect(intro).toHaveAttribute("data-frame","glow");
+    await button(intro,"Pause film").click();
+    await expect(intro.getByText("Separate brightness thresholds")).toBeVisible();
+    for(const section of ["Film stocks","Effects","Presets","Studio looks"]){
+      await button(intro,"Chapters").click();
+      await button(contents,section).click();
+      const options = contents.locator(".op-content button");
+      expect(await options.count()).toBeGreaterThan(1);
+      await options.first().click();
+      await expect(intro).toHaveAttribute("data-extra","true");
+      await expect(intro.locator(".op-story h1")).toBeVisible();
+      await expect(canvas).toHaveAttribute("data-live","true");
+      expect(await canvas.evaluate((node, initial) => node === initial, first)).toBe(true);
+    }
+    await button(intro,"Resume film").click();
+    await expect(intro).toHaveAttribute("data-frame","glow");
+    expect(await stored(page,preference)).toBeNull();
+    await button(intro,"Skip film").click();
+    await expect(button(intro,"Personality")).toBeVisible();
+  });
+
+  test("advanced shots are searchable, readable at minimum size and leave the photo untouched", async ({page}) => {
+    await page.setViewportSize({ width: 1024, height: 680 });
+    // Inspect a fixed beat of each shot even if loading the film ribbon takes
+    // longer than the shot itself. The uninterrupted run uses the real clock.
+    const start = Date.now();
+    await page.clock.install({ time: new Date(start) });
+    await page.goto("/editor/");
+    const intro = film(page);
+    await expect(intro.getByTestId("first-light-engine")).toHaveAttribute("data-live", "true");
+    await page.clock.pauseAt(new Date(start + 60_000));
+    const frames = [
+      ["Object mask", "Object mask", "Edge snap"],
+      ["Depth mask", "Depth mask", "Depth falloff"],
+      ["Grunge", "Grunge", "Stain and paper"],
+      ["Gaussian", "Halation", "Red channel threshold"],
+      ["Film recipes", "Film recipes", "Blockbuster"],
+      [".slvr", "Save a recipe", "Undo on import"],
+      [".silvergrain", "Save as Project", "History and versions"],
+      ["WebGL", "On your GPU", "Metal"],
+      ["One stop", "One stop", "Linear RGB"],
+      ["No AI", "No AI", "No cloud rendering"],
+    ];
+    for (const [query, title, tool] of frames) {
+      await button(intro, "Chapters").click();
+      const index = page.getByRole("dialog", { name: "Film chapters" });
+      await index.getByRole("searchbox").fill(query);
+      await index.locator(".op-content button").filter({ hasText:title }).first().click();
+      await page.clock.runFor(100);
+      await button(intro, "Pause film").click();
+      const story = intro.locator(".op-story");
+      await expect(story.locator("h1")).toHaveText(title);
+      await expect(story.getByText(tool, {exact:true})).toBeVisible();
+      expect(await story.evaluate(el => {
+        const box = el.getBoundingClientRect();
+        return box.top >= 60 && box.bottom < innerHeight - 60 && el.scrollWidth <= el.clientWidth + 1;
+      })).toBe(true);
+      await expect(intro.getByTestId("first-light-engine")).toHaveAttribute("data-live", "true");
+    }
+    expect(await stored(page,preference)).toBeNull();
+    await expect(button(intro,"Personality")).toHaveCount(0);
   });
 });

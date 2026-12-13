@@ -9,7 +9,7 @@ export const signal = {
     vec3 rgb=vec3(0.81)+0.28*vec3(float(mask==0.0),float(mask==1.0),float(mask==2.0));
     return src(at)*rgb*lines*frame*(1.15-0.28*dot(q,q));
   `,
-  "pixel-sort": `return texture2D(tPattern,uv).rgb;`,
+  "pixel-sort": `return rasterSample();`,
   forensics: `
     float contours=smoothstep(0.018,0.32-detail*0.20,outline(max(1.0,width*0.11)));
     float gridLines=max(line(p.x/width,0.02),line(p.y/width,0.02));
@@ -17,7 +17,7 @@ export const signal = {
     return tone(sat(contours*0.85+gridLines*0.20+ticks*0.8+lum*0.23));
   `,
   "digital-distortion": `
-    float band=floor(p.y/width);
+    float band=floor(stableCell(p/width).y);
     float gate=hash(vec2(band,floor(phase*28.0)));
     float shift=(hash(vec2(band,10.0))-0.5)*width*7.0*detail*step(0.59,gate);
     vec3 c=displaced(vec2(shift,0));
@@ -25,7 +25,7 @@ export const signal = {
     return mix(c,shiftColor,detail*gate)+vec3(hash(p+gate)-0.5)*0.14*gate;
   `,
   datamosh: `
-    vec2 cell=floor(p/width);
+    vec2 cell=floor(stableCell(p/width));
     float stepTime=floor(phase*13.0);
     vec2 seed=hash2(vec2(floor(cell.y*0.4),stepTime+3.0));
     float gate=step(0.72-detail*0.45,hash(cell+floor(phase*7.0)));
@@ -48,7 +48,7 @@ export const signal = {
   `,
   thermal: `return thermal(sat((lum-0.5)*(0.6+detail*1.5)+0.5));`,
   beacon: `
-    vec2 f=fract(p/width)-0.5;
+    vec2 f=fract(stableCell(p/width))-0.5;
     float brightness=lightAt(grid(width));
     float signalValue=brightness*(0.55+0.45*sin(TAU*(uv.y*2.0-phase)));
     float point=circle(f,0.11+0.29*signalValue);
@@ -56,7 +56,7 @@ export const signal = {
     return tone(sat(point*signalValue+rings*detail));
   `,
   disco: `
-    vec2 q=p/width,id=floor(q),f=fract(q)-0.5;
+    vec2 q=stableCell(p/width),id=floor(q),f=fract(q)-0.5;
     vec3 c=pixelSrc(grid(width)); float v=gray(c);
     float hue=hash(id)*0.62+phase+v*0.3;
     float radius=0.11+0.35*sqrt(v);

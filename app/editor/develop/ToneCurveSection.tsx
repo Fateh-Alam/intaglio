@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import type { CurvePoints } from "../../types/editor";
 import { Section } from "../../ui/Section";
-import { Segmented } from "../../ui/Controls";
+import { Switch, Segmented } from "../../ui/Controls";
 import { CurveCanvas } from "../../ui/CurveCanvas";
 import { useEditorState } from "../hooks/useEditorState";
 import type { Develop } from "./useDevelop";
@@ -36,8 +36,11 @@ export function ToneCurveSection({ dev, open, onToggle }: SectionProps) {
   const backdrop = !histogram ? undefined : channel === "master" ? histogram.luma : histogram.rgb[["red", "green", "blue"].indexOf(channel)];
 
   return (
-    <Section title="Tone Curve" open={open} onToggle={onToggle} modified={!dev.isDefault(["curvePoints"])} onReset={() => dev.reset(["curvePoints"], "Reset Tone Curve")}>
-      <Segmented value={channel} onChange={setChannel} options={CHANNELS.map(({ id, label, hint }) => ({ id, label, hint }))} className="mb-3" />
+    <Section title="Tone Curve" open={open} onToggle={onToggle} modified={!dev.isDefault(["curvePoints","lightCurve"])} onReset={() => dev.reset(["curvePoints","lightCurve"], "Reset Tone Curve")}>
+      {channel === "master" && <Switch label="Light only" checked={!!dev.values.lightCurve}
+        onChange={value => dev.set("lightCurve",value,"Change curve response")}
+        hint="Adjust brightness with one shared gain for all three channels. Colour ratios stay intact until clipping."/>}
+      <Segmented value={channel} onChange={setChannel} options={CHANNELS.map(({ id, label, hint }) => ({ id, label: id === "master" && dev.values.lightCurve ? "Light" : label, hint }))} className="mb-3" />
       <CurveCanvas
         points={curves[channel]}
         color={active.color}

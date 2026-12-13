@@ -74,12 +74,24 @@ vec2 wheelOffset(float hueRadians, float saturation) {
   return vec2(cos(hueRadians), sin(hueRadians)) * saturation;
 }
 
+// Chroma soft knee. Preserve a little room at both ends of the range.
+vec3 limitChroma(vec3 color, vec3 graded) {
+  vec3 delta = graded - color;
+  vec3 up = delta / max(abs(1.0 - color), vec3(1e-6));
+  vec3 down = -delta / max(abs(color), vec3(1e-6));
+  vec3 ratio = max(up, down);
+  float demand = max(ratio.r, max(ratio.g, ratio.b));
+  if (demand <= 0.65) { return graded; }
+  float allowed = 0.90 - 0.0625 / (demand - 0.40);
+  return color + delta * (allowed / demand);
+}
+
 void main() {
   vec4 texColor = texture2D(tDiffuse, vUv);
   vec3 color = texColor.rgb; // Already linear from previous passes
 
   // Convert to OKLAB and weight tonal zones by perceptual lightness L
-  vec3 lab = linearSrgbToOklab(max(color, vec3(0.0)));
+  vec3 lab = linearSrgbToOklab(color);
   float p = clamp(lab.x, 0.0, 1.0);
 
   // Compute zone weights
@@ -94,20 +106,29 @@ void main() {
   vec2 offM = wheelOffset(uMidtoneHue, uMidtoneSat * 0.12) * w.y;
   vec2 offH = wheelOffset(uHighlightHue, uHighlightSat * 0.12) * w.z;
 
-  lab.yz += offS + offM + offH;
-
-  // Apply per-zone luminance adjustments
-  // Scale factor of 0.15 maps UI luma range to reasonable OKLAB L offset
-  lab.x += uShadowLuma * 0.15 * w.x + uMidtoneLuma * 0.15 * w.y + uHighlightLuma * 0.15 * w.z;
-
-  // Safety: clamp lightness
-  lab.x = clamp(lab.x, 0.0, 1.2);
-
-  // Convert back to linear RGB
-  color = oklabToLinearSrgb(lab);
-  color = max(color, vec3(0.0));
-
-  gl_FragColor = vec4(color, texColor.a);
+  // A smoothstep transition has peak slope 1.5 / width. Keep the
+  // steepest opposing wheel offsets below that reversal threshold.
+  vec3 offsets = vec3(uShadowLuma, uMidtoneLuma, uHighlightLuma) * 0.15;
+  float b = 0.5 - uBalance * 0.5;
+  float steep = max((offsets.x - offsets.y) / (0.20 + 0.30 * b),
+                  (offsets.y - offsets.z) / (0.53 - 0.30 * b));
+  float shift = dot(offsets, w) / max(1.0, steep / 0.60);
+  float level = max(0.0, lab.x);
+  float span = shift > 0.0 ? max(1.0 - level, 0.0) : level;
+  float next = level + shift * span / max(span + abs(shift), 1e-6);
+  vec3 toned = color;
+  if (shift > 0.0 && level < 1.0) {
+    float y = level * level * level;
+    toned = mix(color, vec3(1.0), (next * next * next - y) / max(1.0 - y, 1e-6));
+  } else if (shift < 0.0 && level > 0.0) {
+    float gain = next / level;
+    toned = color * (gain * gain * gain);
+  }
+  vec2 push = offS + offM + offH;
+  if (all(equal(push, vec2(0.0)))) { gl_FragColor = vec4(toned, texColor.a); return; }
+  vec3 base = linearSrgbToOklab(toned);
+  vec3 graded = oklabToLinearSrgb(vec3(base.x, base.yz + push));
+  gl_FragColor = vec4(limitChroma(toned, graded), texColor.a);
 }
 `;
 

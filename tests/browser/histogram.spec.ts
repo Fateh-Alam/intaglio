@@ -70,8 +70,10 @@ test("histogram can be detached, dragged around, docked back, and hidden/restore
   await expect(floating).toBeVisible();
   await page.getByRole("radio", { name: "Edit", exact: true }).click();
 
-  // Detached state and moved position persist across reloads.
+  // The sample link is consumed on open. A reload lands on Start so people
+  // can recover a real draft. Reopen the sample to check the saved layout.
   await page.reload();
+  await page.getByText("Sample Photograph", { exact: true }).click();
   await expect(floating).toBeVisible();
   await expect(docked).toHaveCount(0);
   const reloadedBox = (await floating.boundingBox())!;

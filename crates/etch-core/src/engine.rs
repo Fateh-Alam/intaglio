@@ -15,6 +15,9 @@ use crate::source::{self, SourceRect};
 use wgpu::util::DeviceExt;
 
 mod grade_graph;
+mod export;
+mod scopes;
+mod raster;
 
 /// Working images between passes: half float, like the web renderer's.
 const WORKING_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
@@ -55,6 +58,7 @@ struct RenderImages {
     working: ImagePair,
     glow: ImagePair,
     creative: ImagePair,
+    mixer: Option<((u32, u32), wgpu::TextureView)>,
     grade_base: Option<((u32, u32), wgpu::TextureView)>,
 }
 
@@ -75,6 +79,7 @@ struct LargePhoto {
 enum SourcePixels {
     Srgb(Vec<u8>),
     Linear(Vec<u16>),
+    Extended(Vec<u16>),
 }
 
 struct CoverageTile {
@@ -84,6 +89,11 @@ struct CoverageTile {
     view: wgpu::TextureView,
 }
 pub struct Engine {
+    exposure: Option<(wgpu::TextureView, f32)>,
+    scope_pipeline: OnceLock<wgpu::ComputePipeline>,
+    hdr_scope_pipeline: OnceLock<wgpu::ComputePipeline>,
+    raster_pipeline: OnceLock<wgpu::ComputePipeline>,
+    pub supports_edr: bool,
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
     shader: wgpu::ShaderModule,
@@ -158,7 +168,7 @@ impl Engine {
 
         let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some("develop"),
-            source: wgpu::ShaderSource::Wgsl(concat!(include_str!("display.wgsl"), "\n", include_str!("develop.wgsl")).into()),
+            source: wgpu::ShaderSource::Wgsl(concat!(include_str!("display.wgsl"), "\n", include_str!("detail.wgsl"), "\n", include_str!("develop.wgsl")).into()),
         });
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("develop"),
@@ -274,7 +284,7 @@ impl Engine {
                 &[0, 0, 0, 0],
             )
             .create_view(&Default::default());
-        let post_source = concat!(include_str!("film.wgsl"), "\n", include_str!("display.wgsl"), "\n", include_str!("post.wgsl"));
+        let post_source = concat!(include_str!("film.wgsl"), "\n", include_str!("display.wgsl"), "\n", include_str!("detail.wgsl"), "\n", include_str!("post.wgsl"));
         let post_shader = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("post"), source: wgpu::ShaderSource::Wgsl(post_source.into()) });
         let image_entry = |binding: u32| wgpu::BindGroupLayoutEntry {
             binding,
@@ -307,6 +317,12 @@ impl Engine {
             ..Default::default()
         });
         Ok(Self {
+            exposure: None,
+            scope_pipeline: OnceLock::new(),
+            hdr_scope_pipeline: OnceLock::new(),
+            raster_pipeline: OnceLock::new(),
+            supports_edr: surface.is_some_and(|s| s.get_capabilities(&adapter).color_spaces(WORKING_FORMAT)
+                .contains(wgpu::SurfaceColorSpaces::EXTENDED_SRGB_LINEAR)),
             device,
             queue,
             shader,
@@ -510,6 +526,17 @@ impl Engine {
         }
     }
 
+    /// Extended linear-light RGBA16F. Keep the full original for export tiles.
+    pub fn upload_extended(&self,width:u32,height:u32,rgba:Vec<u16>)->Photo{
+        let max=self.device.limits().max_texture_dimension_2d;
+        if width.max(height)<=max && u64::from(width)*u64::from(height)<=16_000_000{
+            return Photo{view:self.upload_texture(width,height,bytemuck::cast_slice(&rgba),true),large:None,width,height};
+        }
+        let (w,h,proxy)=source::extended_proxy(width,height,&rgba,max.min(3072));
+        Photo{view:self.upload_texture(w,h,bytemuck::cast_slice(&proxy),true),
+          large:Some(LargePhoto{pixels:SourcePixels::Extended(rgba),proxy_size:(w,h),resident:Mutex::new(None)}),width,height}
+    }
+
     /// Uploads linear-light RGB16 in sRGB primaries, as produced by RAW development.
     pub fn upload_linear(&self, width: u32, height: u32, rgb: Vec<u16>) -> Photo {
         let max = self.device.limits().max_texture_dimension_2d;
@@ -531,6 +558,29 @@ impl Engine {
         let table = HALF_FLOAT.get_or_init(|| (0..=u16::MAX).map(|value| half::f16::from_f32(f32::from(value) / 65535.0).to_bits()).collect());
         let rgba: Vec<_> = rgb.as_chunks::<3>().0.iter().map(|[r, g, b]| [table[*r as usize], table[*g as usize], table[*b as usize], half::f16::ONE.to_bits()]).collect();
         self.upload_texture(width, height, bytemuck::cast_slice(&rgba), true)
+    }
+
+    pub fn set_exposure(&mut self, width: u32, height: u32, bytes: &[u8]) -> Result<(), EngineError> {
+        if bytes.is_empty() { self.exposure = None; return Ok(()); }
+        if !(1..=4096).contains(&width) || !(1..=4096).contains(&height) || bytes.len() != (width*height*4) as usize {
+            return Err(EngineError("Invalid second exposure.".into()));
+        }
+        let texture = self.device.create_texture_with_data(&self.queue, &wgpu::TextureDescriptor {
+            label: Some("Second exposure"), size: wgpu::Extent3d { width, height, depth_or_array_layers: 1 },
+            mip_level_count: 1, sample_count: 1, dimension: wgpu::TextureDimension::D2, format: CREATIVE_FORMAT,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING, view_formats: &[],
+        }, Default::default(), bytes);
+        self.exposure = Some((texture.create_view(&Default::default()), width as f32 / height as f32));
+        Ok(())
+    }
+
+    fn blend_studio(&mut self, encoder: &mut wgpu::CommandEncoder, plate: &crate::PreparedPlate,
+        aspect: f32, base: &wgpu::TextureView, processed: &wgpu::TextureView, out: &wgpu::TextureView) {
+        let params = DevelopParams { rect: [-1.0,-1.0,1.0,1.0], output_window: [0.0,0.0,1.0,1.0], ..plate.edit.params };
+        let g = self.develop_group(&params, base, processed);
+        let mask = self.mask_group(&plate.mask_block(aspect), &plate.brushes());
+        let pipeline = self.plate_pipeline("fs_studio_mask", CREATIVE_FORMAT);
+        draw(encoder, out, wgpu::Color::TRANSPARENT, &pipeline, &[&g, &mask]);
     }
 
     fn upload_texture(&self, width: u32, height: u32, rgba: &[u8], linear: bool) -> wgpu::TextureView {
@@ -578,6 +628,10 @@ impl Engine {
         {
             return photo.view.clone();
         }
+        self.resident_view(photo, large, params, needed, cap)
+    }
+
+    fn resident_view(&self, photo: &Photo, large: &LargePhoto, params: &mut DevelopParams, needed: SourceRect, cap: u32) -> wgpu::TextureView {
         let mut resident = large.resident.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if resident.as_ref().is_none_or(|(rect, _)| !rect.contains(needed)) {
             let rect = needed.padded(photo.width, photo.height, cap);
@@ -585,6 +639,10 @@ impl Engine {
                 SourcePixels::Srgb(bytes) => {
                     let tile = rect.pixels::<_, 4>(bytes, photo.width);
                     self.upload_texture(rect.width, rect.height, &tile, false)
+                }
+                SourcePixels::Extended(data) => {
+                    let tile = rect.pixels::<_, 4>(data, photo.width);
+                    self.upload_texture(rect.width,rect.height,bytemuck::cast_slice(&tile),true)
                 }
                 SourcePixels::Linear(rgb) => {
                     let tile = rect.pixels::<_, 3>(rgb, photo.width);
@@ -701,14 +759,17 @@ impl Engine {
                 ((top - bottom) / 2.0 * target_size.1 as f32).round().max(1.0) as u32,
             )
         };
-        let global_size = preview.map_or([working.0, working.1], |style| style.tile.full);
+        let global_size = preview.map_or_else(|| [
+            (working.0 as f32 / params.output_window[2]).round() as u32,
+            (working.1 as f32 / params.output_window[3]).round() as u32,
+        ], |style| style.tile.full);
         let size = [global_size[0] as f32, global_size[1] as f32, 1.0 / global_size[0] as f32, 1.0 / global_size[1] as f32];
         let (effect_width, effect_height) = edit.output_size(photo.width, photo.height);
         let effect_size = [effect_width as f32, effect_height as f32, 0.0, 0.0];
         let custom = edit.grade_nodes.is_some();
         let mut leading = 0;
         if let Some(nodes) = &edit.grade_nodes {
-            for node in nodes.iter().take(8) {
+            for node in nodes.iter().take(if nodes.iter().any(|n|n.mask.is_some()||n.mix.is_some()) {0}else{8}) {
                 let Some(code) = node.kind.color_code().filter(|_| node.opacity == 1.0 && node.shares_global_settings) else { break; };
                 params.leading_grade[leading / 4][leading % 4] = code;
                 leading += 1;
@@ -718,16 +779,17 @@ impl Engine {
         // With only a full-opacity plate stack left, keep the same fused
         // 1:1 display path even if the leading color nodes were rearranged.
         let inline_plates = remaining.is_none_or(|nodes| {
-            matches!(nodes, [node] if node.kind == crate::params::GradeKind::PlateComposite && node.opacity == 1.0)
+            matches!(nodes, [node] if node.kind == crate::params::GradeKind::PlateComposite && node.mask.is_none() && node.opacity == 1.0)
         });
         let mask_plate = preview.and_then(|style| style.mask_plate)
             .filter(|_| edit.grade_nodes.as_ref().is_none_or(|nodes| nodes.iter().any(|node| node.kind == crate::params::GradeKind::PlateComposite)))
             .filter(|mask| edit.plates.iter().any(|plate| plate.id == *mask));
         let picking = preview.is_some_and(|style| style.pick_mask_color);
         let steps: &[PostStep] = if custom { &[] } else { &edit.post.steps };
-        let has_creative = !edit.creative.is_empty();
+        let has_creative = !edit.creative.is_empty() || edit.second_exposure.is_some();
         let direct_preview = preview.filter(|style| {
-            inline_plates && (0.999..=1.001).contains(&style.tile.detail) && !picking && steps.is_empty() && !has_creative
+            // Peaking needs neighbouring pixels *after* the final mask blend.
+            format != WORKING_FORMAT && !style.focus_peaking && inline_plates && (0.999..=1.001).contains(&style.tile.detail) && !picking && steps.is_empty() && !has_creative
                 && edit.plates.last().is_some_and(|plate| mask_plate.is_none_or(|mask| plate.id == mask))
         });
         let coverage = if direct_preview.is_none() && mask_plate.is_some() {
@@ -735,7 +797,7 @@ impl Engine {
         } else {
             None
         };
-        let display = format.is_srgb() || has_creative || preview.is_some() || custom;
+        let display = format == WORKING_FORMAT || format.is_srgb() || has_creative || preview.is_some() || custom;
         for ramp in edit.creative.iter().filter_map(|layer| layer.glyphs.as_ref()) {
             if !self.creative.atlases.contains_key(ramp) {
                 return Err(EngineError("The Creative Effects glyph atlas is missing.".into()));
@@ -830,7 +892,8 @@ impl Engine {
                 };
                 if picking { post.display[3] = 1.0; }
                 if let Some(style) = preview {
-                    post.preview_background = [background.r as f32, background.g as f32, background.b as f32, f32::from(style.show_clipping)];
+                    let flags = u8::from(style.show_clipping) | (u8::from(style.focus_peaking) << 1);
+                    post.preview_background = [background.r as f32, background.g as f32, background.b as f32, f32::from(flags)];
                 }
                 let group = self.post_group(&post, &views[current], None);
                 if has_creative {
@@ -838,19 +901,48 @@ impl Engine {
                     draw(&mut encoder, &views[1 - current], transparent, &pipeline, &[&group]);
                     let mut input = views[1 - current].clone();
                     let creative_views = Self::working_pair(&self.device, &mut self.images.creative, working, CREATIVE_FORMAT);
-                    for (index, layer) in edit.creative.iter().enumerate() {
+                    // A processed masked layer can reuse the now-dead linear
+                    // working texture before mixing into the next encoded target.
+                    let scratch = &views[current];
+                    let plate_for = |id: &Option<String>| edit.plates.iter().find(|p| Some(&p.id) == id.as_ref() && !p.parts.is_empty());
+                    let mut next = 0;
+                    if let Some(e) = &edit.second_exposure {
+                        let mask = plate_for(&e.mask_plate_id);
+                        if e.mask_plate_id.is_none() || mask.is_some() {
+                            let (second, ratio) = self.exposure.as_ref().ok_or_else(|| EngineError("Missing second exposure.".into()))?;
+                            let settings = PostParams {
+                                film: [e.x, -e.y, e.scale.max(0.001), e.angle.to_radians()],
+                                stock: [size[0]/size[1], *ratio, e.opacity, match e.blend.as_str() {
+                                    "screen" => 1.0, "multiply" => 2.0, "lighten" => 3.0,
+                                    "darken" => 4.0, "overlay" => 5.0, "difference" => 6.0,
+                                    "add" => 7.0, "exclusion" => 8.0, _ => 0.0,
+                                }],
+                                halo: [e.luminance.unwrap_or(-1.0), e.feather.max(0.001), 0.0, 0.0], ..post
+                            };
+                            let group = self.post_group(&settings, &input, Some(second));
+                            let pipeline = self.post_pipeline("fs_second", if mask.is_some() { WORKING_FORMAT } else { CREATIVE_FORMAT });
+                            let out = &creative_views[next];
+                            draw(&mut encoder, if mask.is_some() { scratch } else { out }, transparent, &pipeline, &[&group]);
+                            if let Some(plate) = mask { self.blend_studio(&mut encoder, plate, aspect, &input, scratch, out); }
+                            input = out.clone();
+                            next = 1 - next;
+                        }
+                    }
+                    for layer in &edit.creative {
+                        let mask = plate_for(&layer.mask_plate_id);
+                        if layer.mask_plate_id.is_some() && mask.is_none() { continue; }
                         let pattern = if layer.raster() {
-                            let raster = self.creative_raster(encoder, &input, &post, working, layer)?;
-                            encoder = new_encoder(&self.device, "creative effects");
-                            Some(raster)
+                            Some(self.creative_raster(&mut encoder, &input, &post, working, layer))
                         } else {
                             layer.glyphs.as_ref().and_then(|ramp| self.creative.atlases.get(ramp)).cloned()
                         };
                         let uniforms = layer.uniforms(working, full);
                         let group = self.image_group(bytemuck::bytes_of(&uniforms), &input, pattern.as_ref());
-                        let pipeline = self.creative.pipeline(&self.device, &self.post_pipeline_layout, layer, CREATIVE_FORMAT);
-                        let output = &creative_views[index % 2];
-                        draw(&mut encoder, output, transparent, pipeline, &[&group]);
+                        let pipeline = self.creative.pipeline(&self.device, &self.post_pipeline_layout, layer, if mask.is_some() { WORKING_FORMAT } else { CREATIVE_FORMAT });
+                        let output = &creative_views[next];
+                        draw(&mut encoder, if mask.is_some() { scratch } else { output }, transparent, pipeline, &[&group]);
+                        if let Some(plate) = mask { self.blend_studio(&mut encoder, plate, aspect, &input, scratch, output); }
+                        next = 1 - next;
                         input = output.clone();
                     }
                     post.rect = params.rect;
@@ -859,7 +951,9 @@ impl Engine {
                     let pipeline = self.post_pipeline(entry, format);
                     draw(&mut encoder, target, background, &pipeline, &[&group]);
                 } else {
-                    let entry = if preview.is_some() { "fs_preview_linear" } else { "fs_display_srgb" };
+                    let entry = if format == WORKING_FORMAT && preview.is_some_and(|s| !s.focus_peaking && !s.show_clipping && s.mask_plate.is_none()) {
+                        "fs_preview_extended"
+                    } else if preview.is_some() { "fs_preview_linear" } else if format == WORKING_FORMAT { "fs_copy" } else { "fs_display_srgb" };
                     let group = self.preview_group(post, &views[current], coverage.as_ref(), preview.map(|style| style.tile));
                     let pipeline = self.post_pipeline(entry, format);
                     draw(&mut encoder, target, background, &pipeline, &[&group]);
@@ -888,15 +982,22 @@ impl Engine {
             PostStep::Sharpen => "fs_sharpen",
             PostStep::Glow(glow) => {
                 // Keep the blur in document pixels through Fit, zoom, and export.
-                let (width, dx) = crate::post::glow_axis(base.effect_size[0], base.window[2], working.0, glow.radius);
-                let (height, dy) = crate::post::glow_axis(base.effect_size[1], base.window[3], working.1, glow.radius);
-                let glow_views = self.glow_views((width, height));
+                let x = crate::post::glow_axis(
+                    base.effect_size[0], base.window[0], base.window[2], working.0, glow.radius,
+                );
+                let y = crate::post::glow_axis(
+                    base.effect_size[1], base.window[1], base.window[3], working.1, glow.radius,
+                );
+                // Only display passes need the preview rectangle. During
+                // glow it maps this tile onto the document's tap grid.
+                let base = PostParams { visible: [x.offset, y.offset, x.scale, y.scale], ..base };
+                let glow_views = self.glow_views((x.size, y.size));
                 let small_params = |blur: [f32; 4]| PostParams { threshold: [glow.threshold, glow.mode, 0.0, 0.0], blur, rect: full, ..base };
-                let blur_size = [width as f32, height as f32];
+                let blur_size = [x.size as f32, y.size as f32];
                 let stages: [(&str, &wgpu::TextureView, &wgpu::TextureView, [f32; 4]); 3] = [
                     ("fs_threshold", image, &glow_views[0], [0.0, 0.0, blur_size[0], blur_size[1]]),
-                    ("fs_blur", &glow_views[0], &glow_views[1], [dx, 0.0, blur_size[0], blur_size[1]]),
-                    ("fs_blur", &glow_views[1], &glow_views[0], [0.0, dy, blur_size[0], blur_size[1]]),
+                    ("fs_blur", &glow_views[0], &glow_views[1], [x.direction, 0.0, blur_size[0], blur_size[1]]),
+                    ("fs_blur", &glow_views[1], &glow_views[0], [0.0, y.direction, blur_size[0], blur_size[1]]),
                 ];
                 for (stage, from, to, blur) in stages {
                     let group = self.post_group(&small_params(blur), from, None);
@@ -1012,7 +1113,7 @@ impl Engine {
         self.post_group(&post, image, coverage)
     }
 
-    fn creative_raster(&mut self, mut encoder: wgpu::CommandEncoder, input: &wgpu::TextureView, post: &PostParams, size: (u32, u32), layer: &PreparedCreative) -> Result<wgpu::TextureView, EngineError> {
+    fn creative_raster(&mut self, encoder: &mut wgpu::CommandEncoder, input: &wgpu::TextureView, post: &PostParams, size: (u32, u32), layer: &PreparedCreative) -> wgpu::TextureView {
         let grid = crate::creative_raster::grid_size(size, layer);
         let texture = self.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("creative logical grid"),
@@ -1021,22 +1122,13 @@ impl Engine {
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: CREATIVE_FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
         });
         let group = self.post_group(post, input, None);
         let pipeline = self.post_pipeline("fs_copy", CREATIVE_FORMAT);
-        draw(&mut encoder, &texture.create_view(&Default::default()), wgpu::Color::TRANSPARENT, &pipeline, &[&group]);
-        let mut pixels = self.read_rgba8(encoder, &texture, grid, true)?;
-        crate::creative_raster::apply(&mut pixels, grid, layer);
-        // Return to the GPU's top-first order after the CPU's GL-order pass.
-        let row = 4 * grid.0 as usize;
-        for y in 0..grid.1 as usize / 2 {
-            let last = (grid.1 as usize - 1 - y) * row;
-            let (head, tail) = pixels.split_at_mut(last);
-            head[y * row..][..row].swap_with_slice(&mut tail[..row]);
-        }
-        Ok(creative::upload_pattern(&self.device, &self.queue, grid, CREATIVE_FORMAT, &pixels))
+        draw(encoder, &texture.create_view(&Default::default()), wgpu::Color::TRANSPARENT, &pipeline, &[&group]);
+        self.process_grid(encoder, &texture, grid, layer)
     }
 
     fn develop_group(&self, params: &DevelopParams, source: &wgpu::TextureView, curves: &wgpu::TextureView) -> wgpu::BindGroup {
@@ -1158,7 +1250,8 @@ impl Engine {
     }
 
     fn read_rgba8(&self, mut encoder: wgpu::CommandEncoder, texture: &wgpu::Texture, (width, height): (u32, u32), bottom_first: bool) -> Result<Vec<u8>, EngineError> {
-        let padded_row = (4 * width).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT) * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+        let stride = if texture.format() == WORKING_FORMAT { 8 } else { 4 } * width;
+        let padded_row = stride.div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT) * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
         let buffer = self.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("readback"),
             size: (padded_row * height) as u64,
@@ -1179,11 +1272,11 @@ impl Engine {
         slice.map_async(wgpu::MapMode::Read, |_| {});
         self.device.poll(wgpu::PollType::wait_indefinitely()).map_err(|error| EngineError(format!("GPU readback failed: {error}")))?;
         let data = slice.get_mapped_range().map_err(|error| EngineError(format!("GPU readback failed: {error}")))?;
-        let mut pixels = Vec::with_capacity((4 * width * height) as usize);
+        let mut pixels = Vec::with_capacity((stride * height) as usize);
         for index in 0..height {
             let y = if bottom_first { height - 1 - index } else { index };
             let start = (y * padded_row) as usize;
-            pixels.extend_from_slice(&data[start..start + (4 * width) as usize]);
+            pixels.extend_from_slice(&data[start..start + stride as usize]);
         }
         Ok(pixels)
     }

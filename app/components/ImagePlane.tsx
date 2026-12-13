@@ -4,9 +4,10 @@ import React, { useEffect, useMemo, useRef } from "react";
 import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { EditorSettings, HistogramData } from "../types/editor";
+import { useWebPreview } from "../editor/render/useWebPreview";
 import { IntaglioRenderer } from "../editor/render/IntaglioRenderer";
 import { createLinearSourceTexture, PhotoTextureLoader, type LinearSourceBuffer } from "../editor/render/sourceTexture";
-import { glowPadding } from "../editor/render/glowLayout";
+import { detailPadding, glowPadding, opticalPadding } from "../editor/render/glowLayout";
 import { TRANSFER_GLSL_CHUNK } from "../editor/render/shaders/transferChunk";
 import { onBrushTexturesChanged } from "../editor/render/brushTextures";
 import type { MaskColorSampler } from "../lib/maskGeometry";
@@ -19,6 +20,12 @@ import { loupeLayout, planLoupeRender, PIXEL_GRID_SCALE, type LoupeRenderPlan } 
 
 /** Magnification relative to Fit and the image-space point at the viewport center. */
 export interface LoupeView { zoom: number; cx: number; cy: number }
+
+// The second photo and spatial effects sample the whole frame. A viewport
+// tile would remap their UVs every time the user pans the loupe.
+export function loupeNeedsFullFrame(settings: Pick<EditorSettings, "creativeEffects" | "secondExposure">): boolean {
+  return (settings.secondExposure?.opacity ?? 0) > 0 || hasCreativeEffects(settings.creativeEffects);
+}
 
 const STATS_WIDTH = 192;
 const STATS_DELAY_MS = 120;
@@ -55,6 +62,7 @@ const finalDisplayFragmentShader = `
   uniform sampler2D uMaskCoverage;
   uniform bool uShowMask;
   uniform float uSplit;
+  uniform bool uFocusPeaking;
   uniform float uClipping;
   uniform vec4 uCrop;
   uniform vec4 uGeometry;
@@ -103,6 +111,15 @@ const finalDisplayFragmentShader = `
     before.rgb = srgbEncodeExtended(before.rgb);
     if (any(lessThan(beforeUv, vec2(0.0))) || any(greaterThan(beforeUv, vec2(1.0)))) before = vec4(0.0);
     if (showBefore) color = before;
+    // Measure high-frequency contrast on the final image, before overlays.
+    if (uFocusPeaking && !showBefore) {
+      vec2 dx = vec2(1.0 / uTexSize.x, 0.0);
+      vec2 dy = vec2(0.0, 1.0 / uTexSize.y);
+      vec4 around = texture2D(uTexture, texUv + dx) + texture2D(uTexture, texUv - dx)
+                  + texture2D(uTexture, texUv + dy) + texture2D(uTexture, texUv - dy);
+      float edge = abs(dot(after.rgb - 0.25 * around.rgb, vec3(0.2126, 0.7152, 0.0722)));
+      if (around.a > 3.99) color.rgb = mix(after.rgb, vec3(0.0, 1.0, 0.86), smoothstep(0.035, 0.095, edge));
+    }
     if (uClipping > 0.5 && !showBefore) {
       float brightest = max(after.r, max(after.g, after.b));
       if (brightest >= 0.994) color.rgb = vec3(1.0, 0.2, 0.16);
@@ -126,6 +143,7 @@ export default function ImagePlane({
   settings,
   gradeGraph,
   split = -1,
+  focusPeaking = false,
   showClipping = false,
   maskOverlayPlateId = null,
   maskColorSamplerRef,
@@ -140,6 +158,7 @@ export default function ImagePlane({
   settings: EditorSettings;
   /** −1 off, 0…1 split position (before on the left), 2 full before. */
   split?: number;
+  focusPeaking?: boolean;
   showClipping?: boolean;
   /** Preview only: inspect this mask and its input colors. */
   maskOverlayPlateId?: string | null;
@@ -167,8 +186,10 @@ export default function ImagePlane({
 
   useEffect(() => onOutputSize?.(croppedSize.width, croppedSize.height), [croppedSize, onOutputSize]);
 
-  const creative = hasCreativeEffects(settings.creativeEffects);
-  const glowMargin = glowPadding(settings, gradeGraph);
+  const fullFrame = loupeNeedsFullFrame(settings);
+  const filterMargin = glowPadding(settings, gradeGraph, croppedSize)
+    + opticalPadding(settings, croppedSize.width, croppedSize.height, gradeGraph)
+    + detailPadding(settings, Math.max(croppedSize.width, croppedSize.height), gradeGraph);
   const dpr = gl.getPixelRatio();
   // Loupe: where the zoomed photo sits and which pixels the render must produce.
   const loupe = useMemo(() => {
@@ -176,9 +197,9 @@ export default function ImagePlane({
     const fitCss = fitPhoto(size.width * 0.9, size.height * 0.9, aspect);
     const layout = loupeLayout(size, fitCss, view.zoom, view.cx, view.cy);
     if (layout.visible.width < 1 || layout.visible.height < 1) return null;
-    const plan: LoupeRenderPlan = planLoupeRender(layout, croppedSize, dpr, creative, gl.capabilities.maxTextureSize, glowMargin);
+    const plan: LoupeRenderPlan = planLoupeRender(layout, croppedSize, dpr, fullFrame, gl.capabilities.maxTextureSize, filterMargin);
     return { layout, plan };
-  }, [view, size, aspect, croppedSize, dpr, creative, gl, glowMargin]);
+  }, [view, size, aspect, croppedSize, dpr, fullFrame, gl, filterMargin]);
 
   const meshTransform = useMemo(() => {
     const toWorld = viewport.width / Math.max(1, size.width);
@@ -201,6 +222,7 @@ export default function ImagePlane({
     uMaskCoverage: { value: null as THREE.Texture | null },
     uShowMask: { value: false },
     uSplit: { value: -1 },
+    uFocusPeaking: { value: false },
     uClipping: { value: 0 },
     uCrop: { value: new THREE.Vector4() },
     uGeometry: { value: new THREE.Vector4() },
@@ -330,7 +352,7 @@ export default function ImagePlane({
   // The canvas renders on demand; request a frame whenever an input changes.
   useEffect(() => {
     invalidate();
-  }, [invalidate, gradeGraph, settings, split, showClipping, maskOverlayPlateId, pickingMaskColor, texture, finalTarget, loupe]);
+  }, [invalidate, gradeGraph, settings, split, focusPeaking, showClipping, maskOverlayPlateId, pickingMaskColor, texture, finalTarget, loupe]);
 
   // Histogram/palette stats come from the rendered image itself (not the
   // letterboxed canvas), read back once rendering settles.
@@ -364,7 +386,8 @@ export default function ImagePlane({
     frameStats.target.dispose();
   }, [frameStats]);
 
-  const scheduleStats = () => {
+  const preview=useWebPreview(texture,settings,gradeGraph,fitRender.width,fitRender.height,!loupe && !pickingMaskColor && !maskOverlayPlateId,gl,invalidate);
+  const scheduleStats = (live:THREE.Texture|null) => {
     if (!onStatsUpdate) return;
     if (statsTimerRef.current) clearTimeout(statsTimerRef.current);
     statsTimerRef.current = setTimeout(() => {
@@ -375,10 +398,10 @@ export default function ImagePlane({
         frameStats.renderer.render({ renderer: gl, sourceTexture: texture, settings, gradeGraph, target: frameStats.target, width: fitRender.width, height: fitRender.height });
         frame = frameStats.target;
       }
-      const width = Math.min(STATS_WIDTH, frame.width);
-      const height = Math.max(1, Math.round(width * frame.height / Math.max(frame.width, 1)));
+      const width = Math.min(STATS_WIDTH, live?fitRender.width:frame.width);
+      const height = Math.max(1, Math.round(width * (live?fitRender.height:frame.height) / Math.max(live?fitRender.width:frame.width, 1)));
       stats.target.setSize(width, height);
-      stats.material.uniforms.uTexture.value = frame.texture;
+      stats.material.uniforms.uTexture.value = live??frame.texture;
       gl.setRenderTarget(stats.target);
       gl.render(stats.quad, stats.camera);
       const pixels = new Uint8Array(width * height * 4);
@@ -404,7 +427,8 @@ export default function ImagePlane({
     const key = plan ? JSON.stringify([plan.mode, plan.width, plan.height, plan.mode === "tile" ? plan.tile : null]) : "fit";
     const inputs = [settings, gradeGraph, texture, maskOverlayPlateId, pickingMaskColor, brushVersion.current];
     const reuse = plan?.mode === "full" && lastRender.current?.key === key && lastRender.current.inputs.every((input, index) => input === inputs[index]);
-    if (!reuse) {
+    const live=preview();
+    if (!reuse && !live) {
       intaglioRenderer.render({
         renderer: gl,
         sourceTexture: texture,
@@ -420,14 +444,15 @@ export default function ImagePlane({
       lastRender.current = { key, inputs };
     }
     state.gl.setRenderTarget(oldRenderTarget);
-    scheduleStats();
+    scheduleStats(live);
     const held = plan?.window ?? { x0: 0, y0: 0, x1: 1, y1: 1 };
     if (materialRef.current) {
-      materialRef.current.uniforms.uTexture.value = finalTarget.texture;
+      materialRef.current.uniforms.uTexture.value = live??finalTarget.texture;
       materialRef.current.uniforms.uOriginalTexture.value = settings.compareTexture ?? previewTexture;
       materialRef.current.uniforms.uMaskCoverage.value = inspectMask ? maskCoverage.texture : null;
       materialRef.current.uniforms.uShowMask.value = inspectMask && !pickingMaskColor;
       materialRef.current.uniforms.uSplit.value = split;
+      materialRef.current.uniforms.uFocusPeaking.value = focusPeaking;
       materialRef.current.uniforms.uClipping.value = showClipping ? 1.0 : 0.0;
       materialRef.current.uniforms.uCrop.value.set(crop.x, crop.y, crop.width, crop.height);
       materialRef.current.uniforms.uGeometry.value.set(texture.image.width / texture.image.height,

@@ -50,6 +50,17 @@ test("etch-core matches the web renderer across the native edit pipeline", async
   const result = JSON.parse((await output.textContent()) || "{}") as { status: string; error?: string; cases: Record<string, string>; sizes: Record<string, [number, number]>; atlases: Record<string, string>; gradePlans: Record<string, unknown> };
   expect(result.status, result.error).toBe("done");
   expect(Object.keys(result.cases)).toEqual(Object.keys(cases));
+  const backends = await page.evaluate(() => JSON.parse(document.documentElement.dataset.renderers ?? "{}") as Record<string,string>);
+  const accelerated=Object.values(backends).filter(name=>name==="webgpu").length;
+  console.log("WebGPU fixtures", accelerated, "of", Object.keys(result.cases).length);
+  if (accelerated || process.env.SILVERGRAIN_REQUIRE_WEBGPU === "1") {
+    for (const name of ["depth-light","object-intersect","tone-curve","lens-distortion","local-brush","noise-reduction",
+      "creative-ordered-dither","creative-diffusion","creative-pixel-sort","film-kodak_portra_400",
+      "stock-response","masked-studio","second-screen",
+      "photo-glow","photo-retrolux","photo-vintage","photo-black-white","photo-hdr-scape","photo-drama","photo-noir","photo-grunge"]) {
+      expect.soft(backends[name],name+" on WebGPU").toBe("webgpu");
+    }
+  }
   const failure = renderNative(outDir, result.atlases, result.gradePlans);
   test.skip(failure !== null && /ENOENT|No usable GPU/.test(failure), `native engine unavailable: ${failure}`);
   expect(failure, "native render").toBeNull();
@@ -60,6 +71,7 @@ test("etch-core matches the web renderer across the native edit pipeline", async
   const report: string[] = [];
   for (const [name, encoded] of Object.entries(result.cases)) {
     const web = new Uint8ClampedArray(Buffer.from(encoded, "base64"));
+    if (name.startsWith("photo-")) expect(encoded, name + " must change pixels").not.toBe(result.cases.defaults);
     const native = new Uint8ClampedArray(readFileSync(path.join(outDir, `${name}.rgba`)));
     expect(native.length, `${name}: native output size matches the web export (${result.sizes[name].join("×")})`).toBe(web.length);
     // Where a straightened or lens-corrected photo ends, a pixel on the boundary
@@ -148,4 +160,29 @@ test("etch-core matches the web renderer across the native edit pipeline", async
 
   await testInfo.attach("native-parity.txt", { body: report.join("\n"), contentType: "text/plain" });
   console.log(`[${testInfo.project.name}] native parity\n${report.join("\n")}`);
+});
+
+test("live WebGPU keeps the photograph visible when exposure changes", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("silvergrain:first-light:1", "1"));
+  await page.goto("/editor");
+  const gpu = await page.evaluate(async () => Boolean(await navigator.gpu?.requestAdapter()));
+  test.skip(!gpu && process.env.SILVERGRAIN_REQUIRE_WEBGPU !== "1", "No WebGPU adapter");
+  await page.getByText("Sample Photograph", { exact: true }).click();
+  const preview = page.locator("#main-editor-canvas canvas").first();
+  await expect(preview).toHaveAttribute("data-preview-engine", "webgpu", { timeout: 30000 });
+  const average = () => preview.evaluate((canvas) => {
+    const copy = document.createElement("canvas");
+    copy.width = copy.height = 24;
+    const ctx = copy.getContext("2d")!;
+    ctx.drawImage(canvas as HTMLCanvasElement, 0, 0, 24, 24);
+    const { data } = ctx.getImageData(0, 0, 24, 24);
+    let red = 0;
+    for (let i = 0; i < data.length; i += 4) red += data[i];
+    return red / (24 * 24);
+  });
+  await expect.poll(average).toBeGreaterThan(5);
+  const initial = await average();
+  await page.getByRole("slider", { name: "Exposure", exact: true }).press("Shift+ArrowRight");
+  await expect.poll(average, { timeout: 10000 }).toBeGreaterThan(initial + 1);
+  await expect(preview).toHaveAttribute("data-preview-engine", "webgpu");
 });

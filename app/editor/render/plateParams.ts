@@ -4,7 +4,7 @@ const IDENTITY_CURVE = [{ x: 0, y: 0 }, { x: 1, y: 1 }];
 
 /**
  * Neutral values for every parameter read by plate passes (develop, tone
- * curve, OKLCh mixer, color wheels, LUT). An adjustment plate renders with
+ * curve, OKLCh mixer, color wheels, LUT, local detail). An adjustment plate renders with
  * these defaults plus its own params, so global edits are never applied twice
  * inside a masked region and local sliders start from zero.
  */
@@ -20,6 +20,9 @@ export const PLATE_NEUTRAL = {
   temperature: 0,
   tint: 0,
   dehaze: 0,
+  structure: 0,
+  sharpness: 0,
+  noiseReduction: 0,
   protectHighlights: false,
   filmToeStrength: 0,
   filmToeLength: 0.1,
@@ -28,6 +31,7 @@ export const PLATE_NEUTRAL = {
   filmGamma: 1,
   colorCrossover: 0,
   lumaDesat: 0,
+  lightCurve: false,
   curvePoints: { master: IDENTITY_CURVE, red: IDENTITY_CURVE, green: IDENTITY_CURVE, blue: IDENTITY_CURVE },
   colorGrading: { shadows: { h: 0, s: 0, l: 0 }, midtones: { h: 0, s: 0, l: 0 }, highlights: { h: 0, s: 0, l: 0 }, balance: 0 },
   hslRedHue: 0, hslRedSat: 0, hslRedLum: 0,

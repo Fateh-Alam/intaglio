@@ -1,6 +1,6 @@
 # Render Parity Contract
 
-Preview, A/B, proof, export, batch, and thumbnails compile the same canonical graph. The order is decode/orient, global geometry, a single linear-sRGB input transform (skipped for 16-bit linear RAW sources), ordered plates and mask expressions, global film/optical/bloom/halation/sharpen, sRGB display transform, then text/watermark in output coordinates. Tone curves and creative LUTs operate on display-encoded values inside the linear pipeline (encode, apply, decode) with extended range above 1.0.
+Preview, comparison, proof, still export, batch and thumbnails share a canonical edit order. For standard SDR output the order is decode/orient, global geometry, a single linear-sRGB input transform (skipped for 16-bit linear RAW sources), ordered plates and mask expressions, global film/optical/bloom/halation/sharpen, sRGB display transform, optional double exposure and creative effects, then text/watermark in output coordinates. Tone curves and creative LUTs operate on display-encoded values inside the linear pipeline (encode, apply, decode) with extended range above 1.0.
 
 At equal dimensions, each fixture must independently satisfy:
 
@@ -9,7 +9,9 @@ At equal dimensions, each fixture must independently satisfy:
 - Crop corners, mask boundaries, text baselines, and watermark anchors: <= `0.5` output pixel.
 - Tile-edge regions use the same ordinary-image thresholds.
 
-The automated equal-size fixture uses an actual WebGL preview readback and separately rendered/decoded PNG, JPEG, and WebP exports. Output encoding uses pinned jSquash browser WASM codecs: Rust PNG, MozJPEG, and libwebp. For the beta's quality-90-or-higher contract, MozJPEG uses maximum-quality 4:4:4 chroma and WebP uses lossless mode; this intentionally favors the perceptual gate over file size. File signatures and the published lossless/lossy thresholds are checked in both engines.
+The automated equal-size fixture uses an actual WebGL preview readback and separately rendered/decoded PNG, JPEG, and WebP exports. The browser uses pinned jSquash WASM codecs including Rust PNG, MozJPEG, and libwebp. For the beta's quality-90-or-higher contract, MozJPEG uses maximum-quality 4:4:4 chroma and WebP uses lossless mode; this intentionally favors the perceptual gate over file size. File signatures and the published lossless/lossy thresholds are checked in both engines.
+
+Large tiled WebGL JPEG exports above 16 MP use sequential 4:4:4 JPEG strips and restart markers to avoid a full stitch buffer. The forced tile-size fixture checks the same geometry, text and colour thresholds across strip joins. See [measurements](METAL_EXPORT_CHECKS.md).
 
 The fixture enables geometry, LUT/domain handling, an adjustment plate, radial, linear, luminance, color-range, and brush masks, text, watermark, and deterministic grain. A forced 2-by-2 tile version exercises global UV mapping, overlap, crop, stitch, masks, grain, and overlays against the non-tiled reference. Both fixtures pass independently in Playwright Chromium and WebKit. Cached transparent overlay layers remove WebKit's otherwise context-dependent glyph-edge rasterization while keeping visible preview and export content on the same compositor.
 
@@ -34,7 +36,7 @@ Global passes, measured the same day: all 31 film looks plus a part-strength loo
 
 The SDR display pass converts linear color to sRGB. Live preview and export use the same triangular dither at the output pixel, including tiled web exports. Creative Effects receives the undithered encoded image to keep tone thresholds and palette quantization stable. It preserves source alpha. To regenerate the native effects from the web catalog, run `node scripts/gen-creative-wgsl.mjs` with Cargo available. Glyph cases supply the same canvas mask to both renderers. Dither and pixel sort read a bounded logical grid into Rust, then upload only the resulting effect texture.
 
-The 105 cross-engine cases pass on Apple M3 in Chromium with ANGLE Metal and in Playwright WebKit. All 11 Creative Effects cases and both RGB16 cases differ by at most one 8-bit step per channel. The native GPU suite also renders the entire 136-effect catalog and checks that every effect preserves source transparency. Chromium's SwiftShader path (`ETCH_PARITY_SOFTWARE=1`) still exceeds the pixel tolerance for Halftone, Chrome and the cropped effect stack. Its ordered dither, error diffusion and pixel sort fixtures match the native result byte for byte.
+The original 105 cross-engine cases passed on Apple M3 in Chromium with ANGLE Metal and in Playwright WebKit. All 11 Creative Effects cases and both RGB16 cases differ by at most one 8-bit step per channel. The native GPU suite also renders the entire 136-effect catalog and checks that every effect preserves source transparency. Chromium's SwiftShader path (`ETCH_PARITY_SOFTWARE=1`) still exceeds the pixel tolerance for Halftone, Chrome and the cropped effect stack. Its ordered dither, error diffusion and pixel sort fixtures match the native result byte for byte.
 
 Each further pass ported to `etch-core` adds its cases to the same file, and every case except the neutral one must visibly change the photo, so a step that silently does nothing in both engines can't pass.
 
@@ -53,3 +55,56 @@ Bloom and halation measure blur against the unscaled cropped photo. Film grain u
 The spec also checks a correctness rule directly in the web renderer: the color mixer's luminance bands leave pure greys untouched. OKLab returns rounding noise as the "hue" of a grey, so before 2026-11-25 a luminance band could brighten or darken neutral pixels at random, and differently per GPU. Bands now fade in with chroma, reaching full strength at OKLab C = 0.02.
 
 Inside the crate, `cargo test` also checks each WGSL pass against its CPU twin (`reference.rs`) within 1/255, and that default settings leave a photo untouched.
+
+## Local detail and inspection
+
+Both renderers read the neighbourhood before a layer's colour adjustments. Mask coverage comes from the original layer input. The final blend respects coverage, visibility and layer opacity. Local sharpening, clarity and noise reduction start at zero independently of global detail. The global detail stage remains in the saved graph's Sharpen slot. At its standard position it also affects added grain.
+
+The noise filter averages a 3×3 neighbourhood in linear RGB, downweighting distant colours, diagonals and transparent pixels. Clarity samples 0.5% of the full cropped width and height. Tile margins accumulate across enabled layers, global detail and glow. The native shader performs local detail in the plate draw and skips the neighbourhood for uncovered pixels. The WebGL path reuses its sharpening pass before the plate. WebGPU shares the native plate shader. Both keep the same half-float boundary.
+
+Focus peaking marks high local luminance contrast in mint at the current preview scale. A high-contrast edge can come from noise or a creative effect. It does not measure lens focus. Use P to toggle it and Z to check at 100%. It is a preview aid and stays out of the original side, image samples, projects and exports. Clipping warnings take priority.
+
+Normal Mac updates wait for a submission acknowledgement. Only explicit measurement requests wait for the GPU and report a completion time. The editor redraws when the window regains visibility. A submitted frame alone does not measure display latency.
+
+The local suite has 130 shared cases including twelve Photography layers, masked parallel and layer grades, five detail cases, two double exposures, film stock response, a masked Studio effect, a depth-limited light curve and an object intersection. It also checks a forced tiled PNG against a full-frame render, a panned 1:1 Metal tile against the full photo, edge preservation on a noisy patch, unchanged pixels outside the mask, zero opacity, before/after peaking, control resets and sample isolation.
+
+## Metal export and browser acceleration
+
+The Mac worker takes the source, ordered grade, effect assets, output size, profile and transparent title layer. It uses original-resolution source windows for final tiles. Native JPEG and PNG use Rust encoders. WebP uses the existing shared encoder. Wide PNG uses a linear half-float handoff with a separate finishing transform. Check the P3 ICC profile or PQ cICP signalling and decoded highlight values in addition to SDR image comparisons.
+
+WebGPU shares WGSL development, mipmap, plate, film, optical, creative and raster passes with Metal for compatible live edits and exports. The parity runner records which renderer served each case and checks representative accelerated controls when a device is available. Set `SILVERGRAIN_REQUIRE_WEBGPU=1` to require acceleration. All backends use the same existing pixel limits. See [processing and measurements](SILVERGRAIN_PROCESSING.md) for availability and scope.
+
+## Reproducing the Firebird export check
+
+Use the bundled Firebird at 2× (4000 × 5000), with Halation 0.40, threshold 0.65 and radius 1.55. This is a controlled test recipe. The original edited JPEG contains no recoverable slider settings.
+
+* Run `node scripts/check-firebird-export.mjs --save` to compare the decoded JPEG with independently rendered views of the wheel and tile boundaries.
+* On a Metal Mac, run `cargo test --manifest-path src-tauri/Cargo.toml firebird_2x_halation -- --ignored --nocapture` to compare tiled and single-frame output. Set `SG_FIREBIRD_JPEG` to a temporary output path to keep a JPEG.
+* Run the export-inspection and slider-precision Playwright specs against both interfaces. The inspection checks a scale change, the device-pixel view and the SHA-256 of the file saved from preview.
+
+A 2048 px padded tile at 2× can produce a 256 px glow buffer, matching the old initial allocation. Sampling steps must be correct even when the buffer never resizes. Keep the sampling grid anchored to the entire image. With 116 px margins the 1816 px interior is a useful regression case. Move the padded origin eight pixels and compare the same visible region. The content should stay fixed. A reduced live view can still average out grain or other fine detail. Check those at 100% in Preview export.
+
+## Photograph control checks
+
+Use a Metal Mac with hardware-accelerated Chromium. From the repository root, run the following commands in one shell.
+
+```sh
+trial=$(mktemp -d)
+node scripts/prepare-public-runtime.mjs
+node scripts/check-photo-controls.mjs "$trial"
+node scripts/verify-photo-controls.mjs "$trial"
+node scripts/photo-gallery.mjs "$trial" "$trial/gallery"
+node scripts/check-photo-tools.mjs --save
+node scripts/check-photo-selections.mjs
+node scripts/check-photo-finishing.mjs --save
+```
+
+Open `gallery/index.html` locally. The gallery uses WebP previews. The measurements come from uncompressed 8-bit RGBA readbacks of the same 288 px long-edge photographs. Press B to compare with an earlier run if you supplied its directory as the final optional gallery argument. Use a fresh directory for each run. A full run also retains native frame buffers, so allow several GB of scratch space.
+
+Each control starts with its reference settings, including any parent effect required to make it visible. Each photo has its own lighting and colour range. A yellow hue slider may do nothing to Blue hour. The verifier flags a missing response across all three photos, an unexpected WebGPU fallback, a mean difference above one RGB level, or a large loss of shadow detail in the Press 400 and Grain probes. A custom grading graph uses WebGL in the browser. The double exposure checks use Aurora over Firebird, Firebird over Blue hour and Blue hour over Aurora. They compare the whole image, luminance and radial mask modes independently. Every masked effect must preserve the bottom-right patch outside the radial plate to within one channel level of neutral. The node checks apply the same exposure and LUT in both orders and exercise bypass separately.
+
+The finishing run saves real browser exports at up to 512 px. It checks crop geometry against the original coordinates, title placement and spacing, watermark and cinema bars, and whole-frame versus tiled PNG and JPEG output. Use its local index to inspect the files. The horizon guide is synthetic.
+
+Read `comparisons.json` in descending order of the proportion of RGB samples differing from Metal by more than four code values. Check the peak as well as the mean. The coarse Film Grain check subtracts the source red channel and looks at adjacent residuals. Flat, square blocks previously left more than three quarters of neighbouring residuals within one code value. The compact samples must stay below half. Twelve texture and pattern checks, including the fractional grid on Aurora, require fewer than one in a thousand channels to exceed four levels of error. Threshold patterns can move a small number of high-contrast dots while a frame average remains low. The review covers the photographic effects in isolation. Use the full-size export checks above for seams and the separate camera checks for input profiles, HDR and RAW development.
+
+For faster development, `PHOTO_FILTER='^film[.]|^recipe[.]'` selects the film trials. `PHOTO_EDGE` changes the maximum sample edge. The verifier expects the full catalogue and default image sizes. For an original-size spot check use `PHOTO_EDGE=2500 PHOTO_FILTER='^(structure|grain|fx[.]mosaic[.]detail|look[.]injection-molded)$' node scripts/check-photo-controls.mjs "$(mktemp -d)"`. The harness caps the batch transfer to 32 MiB, with a minimum of one complete frame. Inspect `index.json` for filtered runs. The separate photo-tools run uses 320 px studies and constructs depth, negative, focus and exposure inputs from the samples. Selection sheets show before and after overlays on the three originals. The depth range test uses a generated ramp. The Firebird road test measures two rectangular regions and checks that a background stroke excludes the road while preserving the dark car.

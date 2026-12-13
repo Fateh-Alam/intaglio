@@ -62,20 +62,30 @@ float perceptualLuma(vec3 color) {
 }
 
 // Slope is 1 + contrast down to -0.5, then eases to 0.25 at -1 so the
-// photo never collapses to flat grey. Edits at -0.5 and above are unchanged.
+// photo never collapses to flat grey.
 float contrastSlope(float contrast) {
   if (contrast >= -0.5) return 1.0 + contrast;
   float u = (contrast + 0.5) / 0.5;
   return 0.5 + 0.5 * u + 0.25 * u * u;
 }
 
-vec3 applyLogContrast(vec3 color, float contrast, float pivot) {
-  if (contrast == 0.0) return color;
-  vec3 safeColor = max(color, vec3(1e-6));
-  vec3 logColor = log2(safeColor);
-  float logPivot = log2(pivot);
-  logColor = (logColor - logPivot) * contrastSlope(contrast) + logPivot;
-  return exp2(logColor);
+float peakRgb(vec3 c) {
+  return max(c.r, max(c.g, c.b));
+}
+
+// Keep the slope at middle grey, join two rational segments there and
+// anchor black and white. A single luminance gain preserves channel ratios.
+vec3 applyContrast(vec3 color, float contrast, float pivot) {
+  if (contrast == 0.0) { return color; }
+  float y = max(luma709(color), 0.0);
+  float k = contrastSlope(contrast) - 1.0;
+  if (y >= 1.0) { return color; }
+  if (y < pivot) {
+    return color / (1.0 + k * (1.0 - y / pivot));
+  }
+  float headroom = max(0.0, 1.0 - (k > 0.0 ? peakRgb(color) : y));
+  float change = k * (y - pivot);
+  return color * (1.0 + headroom * change / (y * (1.0 - pivot + change)));
 }
 
 vec3 applyHighlights(vec3 color, float amount) {
@@ -88,16 +98,13 @@ vec3 applyHighlights(vec3 color, float amount) {
 // §39.2 Protect Highlights — soft shoulder roll-off when edits push bright tones toward clipping
 vec3 protectHighlights(vec3 original, vec3 adjusted, float strength) {
   if (strength == 0.0) return adjusted;
-  float yOrig = max(luma709(original), 0.0);
-  float yAdj = max(luma709(adjusted), 0.0);
-  if (yAdj <= yOrig) return adjusted;
-  float knee = 0.50;
-  if (yAdj <= knee) return adjusted;
-  float excess = yAdj - knee;
-  float headroom = max(1.0 - knee, 0.01);
-  float rolledY = knee + headroom * (excess / (excess + headroom));
-  float targetY = mix(yAdj, max(yOrig, rolledY), strength);
-  return adjusted * (targetY / max(yAdj, 1e-6));
+  // A saturated lamp can clip an individual channel well below white luma.
+  float before = peakRgb(original);
+  float peak = peakRgb(adjusted);
+  if (peak <= before || peak <= 0.5) { return adjusted; }
+  float excess = peak - 0.5;
+  float rolled = 0.5 + 0.5 * excess / (excess + 0.5);
+  return adjusted * (mix(peak, max(before, rolled), strength) / peak);
 }
 
 vec3 applyShadows(vec3 color, float amount) {
@@ -129,38 +136,37 @@ vec3 applyBlacks(vec3 color, float blacks) {
   return color * exp2(blacks * 2.0 * w);
 }
 
-// §10.8 OKLAB-based Vibrance — operates on perceptual chroma,
-// boosting low-chroma colors more than already saturated ones.
-vec3 applyVibrance(vec3 color, float amount) {
-  if (amount == 0.0) return color;
-  vec3 lab = linearSrgbToOklab(max(color, vec3(0.0)));
-  vec3 lch = oklabToOklch(lab);
-  float chroma = lch.y;
-  float weight = 1.0 - smoothstep(0.02, 0.22, chroma);
-  lch.y *= max(0.0, 1.0 + amount * weight);
-  return oklabToLinearSrgb(oklchToOklab(lch));
-}
-
-// Uniform OKLCh chroma scale: changes colorfulness without shifting hue or lightness.
-vec3 applySaturation(vec3 color, float amount) {
-  if (amount == 0.0) return color;
-  vec3 lab = linearSrgbToOklab(max(color, vec3(0.0)));
-  lab.yz *= max(0.0, 1.0 + amount);
-  return oklabToLinearSrgb(lab);
+// Scale both OKLab colour axes together. A neutral has no hue to resolve.
+// Ease positive boosts into the available RGB headroom before a channel
+// clips and turns a saturated gradient into a flat band.
+vec3 applyChroma(vec3 color, float vibrance, float saturation) {
+  if (vibrance == 0.0 && saturation == 0.0) { return color; }
+  vec3 lab = linearSrgbToOklab(color);
+  float weight = 1.0 - smoothstep(0.02, 0.22, length(lab.yz));
+  float gain = max(0.0, 1.0 + vibrance * weight) * max(0.0, 1.0 + saturation);
+  if (gain == 1.0) { return color; }
+  vec3 graded = oklabToLinearSrgb(vec3(lab.x, lab.yz * gain));
+  if (gain < 1.0) { return graded; }
+  vec3 delta = graded - color;
+  // Distance to the boundary from either side keeps HDR and wide colours
+  // continuous as a channel crosses 1 or 0. Preserve the existing headroom.
+  vec3 up = delta / max(abs(1.0 - color), vec3(1e-6));
+  vec3 down = -delta / max(abs(color), vec3(1e-6));
+  float demand = peakRgb(max(up, down));
+  if (demand <= 0.65) { return graded; }
+  float allowed = 0.90 - 0.0625 / (demand - 0.40);
+  return color + delta * (allowed / demand);
 }
 
 vec3 applyDehaze(vec3 color, float amount) {
-  if (amount == 0.0) return color;
-  float y = luma709(color);
-  float p = perceptualLuma(color);
-  float hazeMask = smoothstep(0.08, 0.80, p);
-  vec3 contrastColor = applyLogContrast(color, amount * 0.45, 0.18);
-  float satAmount = 1.0 + amount * 0.25;
-  vec3 satColor = mix(vec3(y), color, satAmount);
-  vec3 dehazed = mix(contrastColor, satColor, 0.35);
-  // for negative dehaze add atmospheric lift
-  vec3 atmospheric = vec3(y) + vec3(0.08, 0.09, 0.1);
-  return amount >= 0.0 ? mix(color, dehazed, amount * hazeMask) : mix(color, atmospheric, -amount * 0.35);
+  if (amount == 0.0) { return color; }
+  if (amount < 0.0) {
+    vec3 atmospheric = vec3(luma709(color)) + vec3(0.08, 0.09, 0.1);
+    return mix(color, atmospheric, -amount * 0.35);
+  }
+  // Darken the veiled midtones without washing out the brightest sky.
+  float haze = smoothstep(0.06, 0.55, perceptualLuma(color));
+  return applyContrast(color, amount * haze * 0.8, 0.34);
 }
 
 vec3 applyTint(vec3 color, float tint) {
@@ -218,7 +224,15 @@ vec3 applyColorCrossover(vec3 color, float strength) {
 vec3 kelvinToRGB(float temp) {
   temp = temp / 100.0;
   vec3 rgb;
-  if(temp <= 66.0) {
+  // The two empirical white-point fits disagree at 6600 K. Join their
+  // values and first derivatives at 6500 and 7100 K with a cubic Hermite
+  // segment. Tangents are scaled to the 600 K interval.
+  if (temp > 65.0 && temp < 71.0) {
+    float u = (temp - 65.0) / 6.0;
+    vec3 value = mix(vec3(255.0, 254.110084, 250.041908), vec3(239.551453, 240.400886, 255.0), smoothstep(0.0, 1.0, u));
+    vec3 tangent = mix(vec3(0.0, 9.181920, 15.111025), vec3(17.405124, 9.902093, 0.0), u);
+    rgb = value + tangent * (u * (1.0 - u));
+  } else if (temp <= 65.0) {
     rgb.r = 255.0;
     rgb.g = temp;
     rgb.g = 99.4708025861 * log(rgb.g) - 161.1195681661;
@@ -259,7 +273,7 @@ void main() {
   color = applyExposure(color, uExposure);
   
   // 4. Contrast
-  color = applyLogContrast(color, uContrast, 0.18);
+  color = applyContrast(color, uContrast, 0.18);
   
   // 5. Highlights / Shadows
   color = applyHighlights(color, uHighlights);
@@ -269,10 +283,9 @@ void main() {
   color = applyWhites(color, uWhites);
   color = applyBlacks(color, uBlacks);
   
-  // 7. Vibrance
-  color = applyVibrance(color, uVibrance);
-  color = applySaturation(color, uSaturation);
-  
+  // 7. Vibrance and Saturation
+  color = applyChroma(color, uVibrance, uSaturation);
+
   // 8. Dehaze
   color = applyDehaze(color, uDehaze);
   

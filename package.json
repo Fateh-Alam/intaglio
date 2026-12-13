@@ -1,6 +1,6 @@
 {
   "name": "etch",
-  "version": "1.0.0-rc.9",
+  "version": "1.0.0-rc.10",
   "private": true,
   "packageManager": "pnpm@11.5.1",
   "engines": {
@@ -12,7 +12,8 @@
     "build:desktop": "node scripts/prepare-public-runtime.mjs && ETCH_TARGET=desktop next build",
     "desktop:dev": "tauri dev",
     "desktop:build": "node scripts/desktop-build.mjs",
-    "dev": "next dev",
+    "desktop:rc": "node scripts/desktop-build.mjs --rc",
+    "dev": "node scripts/prepare-public-runtime.mjs && next dev",
     "start": "next start",
     "lint": "eslint app scripts tests",
     "typecheck": "tsc --noEmit",

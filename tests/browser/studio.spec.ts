@@ -6,7 +6,12 @@ async function openTool(page: Page, tool: "Motion" | "Exposure" | "Film") {
   await page.goto("/editor?sample=1");
   const studio = page.getByRole("button", { name: "Studio", exact: true });
   await expect(page.getByRole("button", { name: "Export", exact: true })).toBeVisible();
-  test.skip(!(await studio.isVisible()), "Creative Studio is enabled in the Mac build.");
+  if (tool === "Exposure") {
+    await page.getByRole("button", { name: "Browse effects" }).click();
+    await page.getByRole("button", { name: "Double Exposure", exact: true }).click();
+    return;
+  }
+  test.skip(!(await studio.isVisible()), "Motion Prints and the Film Stock builder are Mac tools.");
   await studio.click();
   await page.getByRole("radio", { name: tool, exact: true }).click();
 }
@@ -87,7 +92,7 @@ test("second exposure survives save and reopen with its source and controls", as
   await openTool(page, "Exposure");
   const base = await png(page);
   await page.getByRole("button", { name: "Use practice overlay" }).click();
-  await expect(page.getByText("Stillwater Lift Bridge.jpg", { exact: true })).toBeVisible();
+  await expect(page.getByText("Aurora.jpg", { exact: true })).toBeVisible();
   await page.getByLabel("Blend mode").selectOption("screen");
   await page.getByLabel("Blend area").selectOption("light");
   await page.getByRole("slider", { name: "Move horizontally" }).press("ArrowRight");
@@ -95,7 +100,7 @@ test("second exposure survives save and reopen with its source and controls", as
   expect((await compareRegions(page, base, composite)).outside).toBeGreaterThan(1000);
   await page.getByRole("button", { name: "File", exact: true }).click();
   const saving = page.waitForEvent("download");
-  await page.getByRole("menuitem", { name: /^Save project/ }).click();
+  await page.getByRole("menuitem", { name: /^Save as Project/ }).click();
   const archive = await readFile((await (await saving).path())!);
   const files = unzipSync(archive);
   const manifest = JSON.parse(strFromU8(files["manifest.json"]));
@@ -104,11 +109,15 @@ test("second exposure survives save and reopen with its source and controls", as
   expect(manifest.document.editorSettingsSnapshot.secondExposure).toMatchObject({ assetId: linked.id, blend: "screen", luminance: 0.5 });
   await page.goto("/editor?reopenStudio=1");
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: /^Open Silvergrain .etch project/ }).click();
+  await page.getByRole("button", { name: /^Open Silvergrain .silvergrain project/ }).click();
   await (await chooser).setFiles({ name: "double.etch", mimeType: "application/zip", buffer: archive });
-  await page.getByRole("button", { name: "Studio", exact: true }).click();
-  await page.getByRole("radio", { name: "Exposure", exact: true }).click();
-  await expect(page.getByText("Stillwater Lift Bridge.jpg", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Export", exact: true })).toBeVisible();
+  await page.keyboard.press("Control+k");
+  const search = page.getByRole("dialog", { name: "Command bar" }).getByRole("textbox");
+  await search.fill("double exposure");
+  await expect(search).toHaveValue("double exposure");
+  await search.press("Enter");
+  await expect(page.getByText("Aurora.jpg", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Blend mode")).toHaveValue("screen");
   await expect(page.getByLabel("Blend area")).toHaveValue("light");
   const reopened = await png(page);

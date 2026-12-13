@@ -11,7 +11,9 @@ struct Post {
   effect_size: vec4<f32>,
   // Film type (index), strength.
   film: vec4<f32>,
-  // Sharpness, structure.
+  stock: vec4<f32>,
+  halo: vec4<f32>,
+  // Sharpness, structure, noise reduction.
   sharpen: vec4<f32>,
   // Bright pass: threshold, mode (0 bloom, 1 halation).
   threshold: vec4<f32>,
@@ -32,8 +34,10 @@ struct Post {
   display: vec4<f32>,
   // Origin and extent of the working tile, and visible region inside it.
   window: vec4<f32>,
+  // Glow passes reuse this for tile-to-glow UV offset and scale.
+  // Full-frame browser jobs already supply the identity transform.
   visible: vec4<f32>,
-  // Linear surround, plus the clipping warning switch in alpha.
+  // Linear surround, plus preview flags in alpha (1 clipping, 2 focus peaking).
   preview_background: vec4<f32>,
 };
 
@@ -141,14 +145,46 @@ fn fs_film(in: VsOut) -> @location(0) vec4<f32> {
   if (film_type > 0 && post.film.y > 0.0) {
     texel = vec4(apply_film_emulation(texel.rgb, film_type, post.film.y), texel.a);
   }
-  return texel;
+  let response = smoothstep(0.025, 0.85, luma709(max(texel.rgb, vec3(0.0)))) * 2.0 - 1.0;
+  return vec4(texel.rgb * exp2(vec3(0.4, 0.0, -0.4) * post.stock.z * response), texel.a);
+}
+
+// Second exposures are composited after the display transform in encoded RGB.
+// Use the same y-up coordinates as the web while sampling top-down textures.
+@fragment
+fn fs_second(in: VsOut) -> @location(0) vec4<f32> {
+  let base = at(in.uv);
+  let a = post.film;
+  let b = post.stock;
+  let d = (vec2(in.uv.x, 1.0 - in.uv.y) - 0.5 - a.xy) * vec2(b.x, 1.0);
+  let c = cos(a.w);
+  let s = sin(a.w);
+  let uv = 0.5 + vec2(c*d.x - s*d.y, s*d.x + c*d.y) / vec2(b.y, 1.0) / (a.z * max(1.0, b.x/b.y));
+  if (any(uv < vec2(0.0)) || any(uv > vec2(1.0))) { return base; }
+  let other = textureSampleLevel(extra, linear_clamp, vec2(uv.x, 1.0 - uv.y), 0.0);
+  var color = other.rgb;
+  if (b.w == 1.0) { color = 1.0 - (1.0-base.rgb)*(1.0-other.rgb); }
+  if (b.w == 2.0) { color = base.rgb * other.rgb; }
+  if (b.w == 3.0) { color = max(base.rgb, other.rgb); }
+  if (b.w == 4.0) { color = min(base.rgb, other.rgb); }
+  if (b.w == 5.0) {
+    color = select(2.0 * base.rgb * other.rgb, 1.0 - 2.0 * (1.0-base.rgb)*(1.0-other.rgb), base.rgb >= vec3(0.5));
+  }
+  if (b.w == 6.0) { color = abs(base.rgb - other.rgb); }
+  if (b.w == 7.0) { color = min(base.rgb + other.rgb, vec3(1.0)); }
+  if (b.w == 8.0) { color = base.rgb + other.rgb - 2.0 * base.rgb * other.rgb; }
+  let l = post.halo.x;
+  let r = post.halo.y * 0.5;
+  let coverage = select(smoothstep(l-r, l+r, luma709(base.rgb)), 1.0, l < 0.0);
+  return vec4(mix(base.rgb, color, b.z * other.a * coverage), base.a);
 }
 
 // ---- Bloom and halation (BloomPass, HalationPass) ----
 
 @fragment
 fn fs_threshold(in: VsOut) -> @location(0) vec4<f32> {
-  let c = at(in.uv);
+  // Sample at document-grid centres, even when a tile cuts through a cell.
+  let c = at((in.uv - post.visible.xy) / post.visible.zw);
   let t = post.threshold.x;
   var weight: f32;
   if (post.threshold.y == 1.0) {
@@ -180,13 +216,15 @@ fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
 @fragment
 fn fs_composite(in: VsOut) -> @location(0) vec4<f32> {
   let base = at(in.uv);
-  let glow = textureSampleLevel(extra, linear_clamp, in.uv, 0.0);
-  if (post.composite.y == 1.0) {
-    let tint = vec3(1.0, 0.36, 0.08) * glow.r;
-    let clamped = clamp(base.rgb, vec3(0.0), vec3(1.0));
-    return vec4(base.rgb + tint * post.composite.x * (1.0 - clamped), base.a);
-  }
-  return vec4(base.rgb + glow.rgb * post.composite.x, base.a);
+  let glow_uv = post.visible.xy + in.uv * post.visible.zw;
+  let glow = textureSampleLevel(extra, linear_clamp, glow_uv, 0.0);
+  let tint = select(glow.rgb, post.halo.rgb * glow.r, post.composite.y == 1.0);
+  return vec4(add_light(base.rgb, tint * post.composite.x), base.a);
+}
+
+fn add_light(base: vec3<f32>, light: vec3<f32>) -> vec3<f32> {
+  let room = 1.0 - clamp(base, vec3(0.0), vec3(1.0));
+  return base + room * (1.0 - exp(-max(light, vec3(0.0))));
 }
 
 // ---- Optical effects and grain (OpticalFXPass) ----
@@ -216,7 +254,9 @@ fn fs_optical(in: VsOut) -> @location(0) vec4<f32> {
   let up = vec2(image_uv.x, 1.0 - image_uv.y);
   let full = post.size.xy;
   let aberration = post.optical.w;
-  var color = vec3(at_up(uv, vec2(aberration, 0.0)).r, at(uv).g, at_up(uv, vec2(-aberration, 0.0)).b);
+  let axis = 2.0 * up - 1.0;
+  let fringe = axis * (0.35 + 0.325 * dot(axis, axis)) * aberration;
+  var color = vec3(at_up(uv, fringe).r, at(uv).g, at_up(uv, -fringe).b);
 
   let streaks = post.optical2.y;
   if (streaks > 0.0) {
@@ -231,7 +271,7 @@ fn fs_optical(in: VsOut) -> @location(0) vec4<f32> {
       }
     }
     streak = streak / 14.0 * vec3(0.45, 0.78, 1.0);
-    color += streak * streaks;
+    color = add_light(color, streak * streaks);
   }
 
   let god = post.god.x;
@@ -252,15 +292,13 @@ fn fs_optical(in: VsOut) -> @location(0) vec4<f32> {
     let diffuse_light = light * diffuse * god * falloff;
     let reflect_dir = reflect(-light_dir, normal);
     let spec = pow(max(dot(vec3(0.0, 0.0, 1.0), reflect_dir), 0.0), 32.0);
-    let specular = light * spec * post.god.w * falloff;
+    let specular = light * spec * post.god.w * falloff * god;
     let gradient = vec2(r - l, t - bot);
     let edge = length(gradient);
     let facing = 0.35 + 0.65 * max(dot(normalize(gradient + vec2(1e-5)), normalize(light_pos - up + vec2(1e-5))), 0.0);
     let rim = smoothstep(0.02, 0.22, edge) * facing * falloff;
     let rim_light = light * rim * post.optical.x * god;
-    color += color * diffuse_light * 0.5;
-    color += specular * 0.3;
-    color += rim_light * 0.65;
+    color = add_light(color, color * diffuse_light * 0.5 + specular * 0.3 + rim_light * 0.65);
   }
 
   let grain = post.optical2.z;
@@ -268,17 +306,22 @@ fn fs_optical(in: VsOut) -> @location(0) vec4<f32> {
     let noise = filtered_grain(up * post.effect_size.xy, post.effect_size.xy / full, post.optical2.w);
     let luma = luma709(color);
     let weight = (1.0 - smoothstep(0.7, 1.0, luma)) * (smoothstep(0.0, 0.1, luma) * 0.5 + 0.5);
-    color += (noise - 0.5) * grain * weight;
+    let shaped = select(mix(1.0, post.stock.y, smoothstep(0.5, 1.0, luma)),
+      mix(post.stock.x, 1.0, smoothstep(0.0, 0.5, luma)), luma < 0.5);
+    let amount = grain * select(weight, shaped, post.stock.x >= 0.0);
+    let density = clamp(color, vec3(0.0), vec3(1.0));
+    let response = 0.40 / (0.11 + max(luma, 0.0));
+    color += (noise - 0.5) * amount * response * density * (1.0 - density);
   }
 
   let vignette = post.optical.z;
   if (vignette > 0.0) {
-    color *= mix(1.0, smoothstep(0.8, 0.25 * (1.0 - vignette), length(up - 0.5)), vignette);
+    color *= mix(1.0, 1.0 - smoothstep(0.25 * (1.0 - vignette), 0.8, length(up - 0.5)), vignette);
   }
 
-  if (post.optical2.x > 0.5) {
+  if (post.optical2.x > 0.0) {
     let border = step(vec2(0.02), up) * step(up, vec2(0.98));
-    color *= border.x * border.y;
+    color *= mix(1.0, border.x * border.y, post.optical2.x);
   }
   return vec4(color, at(uv).a);
 }
@@ -289,19 +332,7 @@ fn fs_optical(in: VsOut) -> @location(0) vec4<f32> {
 fn fs_sharpen(in: VsOut) -> @location(0) vec4<f32> {
   let uv = in.uv;
   let c = at(uv);
-  var color = c.rgb;
-  let sharpness = post.sharpen.x;
-  if (sharpness != 0.0) {
-    let step = post.size.zw;
-    let around = at_up(uv, vec2(0.0, step.y)).rgb + at_up(uv, vec2(0.0, -step.y)).rgb + at_up(uv, vec2(-step.x, 0.0)).rgb + at_up(uv, vec2(step.x, 0.0)).rgb;
-    color += (c.rgb * 4.0 - around) * sharpness * 0.5;
-  }
-  let structure = post.sharpen.y;
-  if (structure != 0.0) {
-    let blur = (at_up(uv, vec2(0.005, 0.0)).rgb + at_up(uv, vec2(-0.005, 0.0)).rgb + at_up(uv, vec2(0.0, 0.005)).rgb + at_up(uv, vec2(0.0, -0.005)).rgb) / 4.0;
-    color += (c.rgb - blur) * structure * 2.0;
-  }
-  return vec4(color, c.a);
+  return vec4(apply_detail(image, linear_clamp, uv, c.rgb, post.window.zw, post.sharpen.xyz), c.a);
 }
 
 // The creative stack consumes encoded sRGB, like WebGL. An sRGB window or
@@ -334,6 +365,15 @@ fn fs_copy(in: VsOut) -> @location(0) vec4<f32> {
 }
 
 @fragment
+fn fs_node_delta(in: VsOut) -> @location(0) vec4<f32> {
+  return (at(in.uv) - textureSampleLevel(extra, linear_clamp, in.uv, 0.0))*post.composite.w;
+}
+@fragment
+fn fs_node_sum(in: VsOut) -> @location(0) vec4<f32> {
+  return at(in.uv) + textureSampleLevel(extra, linear_clamp, in.uv, 0.0);
+}
+
+@fragment
 fn fs_node_opacity(in: VsOut) -> @location(0) vec4<f32> {
   return mix(textureSampleLevel(extra, linear_clamp, in.uv, 0.0), at(in.uv), post.composite.w);
 }
@@ -348,13 +388,32 @@ fn preview_sample(uv: vec2<f32>) -> vec2<f32> {
   return uv;
 }
 
-fn preview_tint(encoded: vec4<f32>, sampled: vec2<f32>, visible: vec2<f32>) -> vec4<f32> {
+fn peaking_tap(uv: vec2<f32>, linear: bool) -> vec4<f32> {
+  let c = at(uv);
+  if (!linear) { return c; }
+  return vec4(linear_to_srgb1(c.r), linear_to_srgb1(c.g), linear_to_srgb1(c.b), c.a);
+}
+
+fn preview_tint(encoded: vec4<f32>, sampled: vec2<f32>, visible: vec2<f32>, linear: bool) -> vec4<f32> {
   var coverage = 0.0;
   if (post.display.y > 0.5) {
     let mask = textureSampleLevel(extra, linear_clamp, sampled, 0.0);
     coverage = select(mask.r, mask.a, post.display.w > 0.5);
   }
-  var color = tint_display(encoded.rgb, post.preview_background.w > 0.5, coverage);
+  let flags = u32(post.preview_background.w);
+  var peaked = encoded.rgb;
+  if ((flags & 2u) != 0u) {
+    let pixel = 1.0 / vec2<f32>(textureDimensions(image));
+    let dx = vec2(pixel.x, 0.0);
+    let dy = vec2(0.0, pixel.y);
+    let around = peaking_tap(sampled + dx, linear) + peaking_tap(sampled - dx, linear)
+               + peaking_tap(sampled + dy, linear) + peaking_tap(sampled - dy, linear);
+    let edge = abs(luma709(encoded.rgb - 0.25 * around.rgb));
+    if (around.a > 3.99) {
+      peaked = mix(encoded.rgb, vec3(0.0, 1.0, 0.86), smoothstep(0.035, 0.095, edge));
+    }
+  }
+  var color = tint_display(encoded.rgb, (flags & 1u) != 0u, coverage, peaked);
   if (post.display.z >= 4.0) {
     let f = fract(visible * vec2<f32>(textureDimensions(image)));
     let edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y)) * post.display.z;
@@ -363,16 +422,24 @@ fn preview_tint(encoded: vec4<f32>, sampled: vec2<f32>, visible: vec2<f32>) -> v
   return vec4(color, encoded.a);
 }
 
+// The Metal extended-linear surface performs the display profile conversion.
+// Leave over-white highlights and out-of-sRGB components intact for ColorSync.
+@fragment
+fn fs_preview_extended(in: VsOut) -> @location(0) vec4<f32> {
+  let c = at(preview_sample(preview_uv(in)));
+  return vec4(mix(post.preview_background.rgb, c.rgb, c.a), 1.0);
+}
+
 @fragment
 fn fs_preview_linear(in: VsOut) -> @location(0) vec4<f32> {
   let uv = preview_uv(in);
   let sampled = preview_sample(uv);
-  return composite_display(preview_tint(display_color(sampled), sampled, uv), post.preview_background.rgb);
+  return composite_display(preview_tint(display_color(sampled), sampled, uv, true), post.preview_background.rgb);
 }
 
 @fragment
 fn fs_preview_encoded(in: VsOut) -> @location(0) vec4<f32> {
   let uv = preview_uv(in);
   let sampled = preview_sample(uv);
-  return composite_display(preview_tint(at(sampled), sampled, uv), post.preview_background.rgb);
+  return composite_display(preview_tint(at(sampled), sampled, uv, false), post.preview_background.rgb);
 }

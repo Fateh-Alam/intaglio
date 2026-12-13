@@ -6,7 +6,7 @@ export const effectNotes: Record<EffectId, string> = {
   retrolux: "Simulate worn film. Set Scratch scale at 100%, move the light leak with Angle, then drag Phase to move dust off faces. Shuffle texture changes both the pattern and its direction. Reduce Scratches without fading the leak.",
   vintage: "Lift the darkest tones and warm the paper. Use Fade for the print and Vignette radius to keep faces clear of the darker edge.",
   "black-white": "Set Contrast, then turn Filter hue towards a color you want to brighten in monochrome. Raise Filter strength to separate similar tones.",
-  "hdr-scape": "Balance bright skies and deep shade in a single photo. Set Local radius near 35 and raise Tone compression gradually. Look along the skyline for halos. Lower the effect opacity if those edges look unnatural.",
+  "hdr-scape": "Balance bright skies and deep shade in a single photo. Set Local radius near 35 and raise Tone compression gradually. Look along the skyline for halos. Lower the effect opacity if those edges look unnatural. Use Exposure merge in Photo tools for a bracketed HDR file.",
   drama: "Bring out structure in a sky or building. Set Structure radius for the scale of detail, then raise Intensity. Mask away from skin if it looks rough.",
   noir: "Shape a monochrome print with deep shadows and a soft edge. Increase Black contrast until the shadows nearly close, then inspect Grain at 100%.",
   grunge: "Simulate stained paper. Set Texture scale to match the subject, rotate the fibers with Angle, then lower Distress to let the photo show through.",

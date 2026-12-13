@@ -11,6 +11,7 @@ import {
   type RuntimeAssetStore,
 } from "../types/document";
 import { sha256Hex } from "./crypto";
+import { validatePhotoTools } from "./photoSessions";
 import { validateGradeGraph } from "./gradeGraph";
 import { isDesktopApp, saveFile } from "./platform";
 
@@ -19,7 +20,7 @@ export class IntaglioContainerError extends Error {
 }
 
 const safePath = (path: string): boolean => !path.startsWith("/") && !path.includes("\\") && path.split("/").every((part) => part !== ".." && part !== "");
-const SUPPORTED_CAPABILITIES = new Set(["grade-graph-v2", "embedded-assets", "linear-srgb"]);
+const SUPPORTED_CAPABILITIES = new Set(["grade-graph-v2", "embedded-assets", "linear-srgb", "photo-tools-v1"]);
 const ASSET_PREFIX: Record<AssetReference["kind"], string> = {
   source: "assets/source/",
   lut: "assets/luts/",
@@ -27,6 +28,7 @@ const ASSET_PREFIX: Record<AssetReference["kind"], string> = {
   preview: "previews/",
   comparison: "assets/comparisons/",
   exposure: "assets/exposures/",
+  "photo-tool": "assets/photo-tools/",
 };
 
 function validatePortableJson(value: unknown, path = "document"): void {
@@ -107,6 +109,7 @@ function assetBlob(asset: AssetReference, runtime: RuntimeAssetStore): Blob | nu
   if (asset.kind === "source") return runtime.sourceFile;
   if (asset.kind === "lut") return runtime.lutFiles.get(asset.id) ?? null;
   if (asset.kind === "font") return runtime.fontFiles.get(asset.id) ?? null;
+  if (asset.kind === "photo-tool") return runtime.photoFiles?.get(asset.id) ?? null;
   if (asset.kind === "exposure") return runtime.exposureFiles?.get(asset.id) ?? null;
   return runtime.comparisonFiles.get(asset.id) ?? null;
 }
@@ -242,6 +245,7 @@ export async function createIntaglioContainer(kind: "recipe" | "project", docume
   const graphResult = validateGradeGraph(document.graph);
   if (!graphResult.valid) throw new IntaglioContainerError("invalid-graph", graphResult.issues.map((issue) => issue.message).join(" "));
   validatePortableJson(document);
+  if (kind === "project") validatePhotoTools(document);
   const includedAssets = document.assets.filter((asset) => kind === "project" || asset.kind === "lut" || asset.kind === "font");
   const estimatedBytes = includedAssets.reduce((total, asset) => total + asset.byteLength, 0) + (thumbnail?.size ?? 0) + 4 * 1024 * 1024;
   if (estimatedBytes > MAX_CONTAINER_BYTES) throw new IntaglioContainerError("too-large", "The estimated packaged file exceeds Silvergrain's 1 GB public-beta limit.");
@@ -264,6 +268,8 @@ export async function createIntaglioContainer(kind: "recipe" | "project", docume
     requiredCapabilities: ["grade-graph-v2", "embedded-assets", "linear-srgb"],
   };
 
+  if (kind === "recipe") delete manifest.document.photoTools;
+  if (manifest.document.photoTools) manifest.requiredCapabilities.push("photo-tools-v1");
   const entries: StreamEntry[] = [];
   const checksumLines: string[] = [];
   for (const asset of includedAssets) {
@@ -273,7 +279,7 @@ export async function createIntaglioContainer(kind: "recipe" | "project", docume
     if (!blob) throw new IntaglioContainerError("missing-asset", `Required ${asset.kind} asset ${asset.originalName ?? asset.id} is unavailable.`);
     const actualHash = await sha256Hex(blob);
     if (actualHash !== asset.sha256) throw new IntaglioContainerError("checksum", `Asset ${asset.id} changed after it was registered.`);
-    entries.push({ path: asset.path, source: blob, compress: asset.kind !== "source" });
+    entries.push({ path: asset.path, source: blob, compress: asset.kind !== "source" && asset.kind !== "photo-tool" });
     checksumLines.push(`${actualHash}  ${asset.path}`);
   }
   if (thumbnail) {
@@ -341,18 +347,24 @@ export async function openIntaglioContainer(file: Blob): Promise<{ manifest: Int
   }
   const permittedPaths = new Set(["manifest.json", "checksums.sha256", "previews/thumbnail.webp", ...assetPaths]);
   if (paths.some((path) => !permittedPaths.has(path))) throw new IntaglioContainerError("unknown-entry", "The container includes files that are not declared by its manifest.");
-  if (manifest.kind === "recipe" && (manifest.document.source || manifest.assets.some((asset) => (asset.kind === "source" || asset.kind === "exposure")))) throw new IntaglioContainerError("recipe-source", "A portable recipe may not contain a photograph.");
+  if (manifest.kind === "recipe" && (manifest.document.source || manifest.document.photoTools || manifest.assets.some((asset) => (asset.kind === "source" || asset.kind === "exposure" || asset.kind === "photo-tool")))) throw new IntaglioContainerError("recipe-source", "A portable recipe may not contain a photograph.");
   const sourceAssets = manifest.assets.filter((asset) => asset.kind === "source");
   if (manifest.kind === "project" && (sourceAssets.length !== 1 || !manifest.document.source || manifest.document.source.id !== sourceAssets[0].id)) throw new IntaglioContainerError("project-source", "A project must declare exactly one matching original source asset.");
 
-  const runtime: RuntimeAssetStore = { sourceFile: null, sourceUrl: null, lutFiles: new Map(), fontFiles: new Map(), comparisonFiles: new Map(), exposureFiles: new Map() };
+  if (manifest.document.photoTools && (!manifest.requiredCapabilities.includes("photo-tools-v1") ||
+      manifest.document.source?.sha256 !== sourceAssets[0]?.sha256))
+    throw new IntaglioContainerError("photo-tools", "Photo tools do not match the project source.");
+  validatePhotoTools(manifest.document);
+  const runtime: RuntimeAssetStore = { photoFiles: new Map(), sourceFile: null, sourceUrl: null, lutFiles: new Map(), fontFiles: new Map(), comparisonFiles: new Map(), exposureFiles: new Map() };
   for (const asset of manifest.assets) {
     const bytes = entries[asset.path];
     if (!bytes || bytes.byteLength !== asset.byteLength) throw new IntaglioContainerError("asset", `Asset ${asset.id} is missing or has the wrong length.`);
+    if (checksums.get(asset.path) !== asset.sha256) throw new IntaglioContainerError("checksum", "The project asset hash disagrees with its checksum.");
     const blob = new Blob([bytes.slice().buffer], { type: asset.mimeType });
     if (asset.kind === "source") { runtime.sourceFile = blob; runtime.sourceUrl = URL.createObjectURL(blob); }
     else if (asset.kind === "lut") runtime.lutFiles.set(asset.id, blob);
     else if (asset.kind === "font") runtime.fontFiles.set(asset.id, blob);
+    else if (asset.kind === "photo-tool") runtime.photoFiles!.set(asset.id, blob);
     else if (asset.kind === "exposure") runtime.exposureFiles!.set(asset.id, blob);
     else runtime.comparisonFiles.set(asset.id, blob);
   }

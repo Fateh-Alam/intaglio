@@ -88,7 +88,15 @@ pub struct BrushStroke {
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Selection {
+    pub kind: String, pub width: u32, pub height: u32, pub data: String,
+    pub low: f32, pub high: f32, pub falloff: f32, pub invert: bool, pub angle: f32,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct BrushParams {
+    #[serde(default)]
+    pub selection: Option<Selection>,
     #[serde(default)]
     pub strokes: Vec<BrushStroke>,
 }
@@ -208,6 +216,9 @@ impl PreparedPlate {
         // Plates never carry a LUT texture (`PLATE_NEUTRAL.lutTexture` is null).
         let settings = DevelopSettings { lut_strength: 0.0, ..settings };
         let mut edit = PreparedEdit::from(&settings);
+        if edit.post.steps.iter().any(|step| matches!(step, crate::post::PostStep::Sharpen)) {
+            edit.params.switches2[1..].copy_from_slice(&edit.post.params.sharpen[..3]);
+        }
         edit.params.geometry2[3] = 0.0; // geometry happened before the plates
         let parts = layer.mask_ids.iter().filter_map(|id| masks.iter().find(|mask| &mask.id == id).cloned()).take(MAX_MASK_PARTS).collect();
         let opacity = if layer.enabled == Some(false) { 0.0 } else { layer.opacity };

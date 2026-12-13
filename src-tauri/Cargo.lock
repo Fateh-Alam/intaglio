@@ -914,6 +914,7 @@ dependencies = [
 name = "etch-core"
 version = "0.1.0"
 dependencies = [
+ "base64 0.21.7",
  "bytemuck",
  "half",
  "moxcms",
@@ -926,20 +927,26 @@ dependencies = [
 name = "etch-desktop"
 version = "0.1.0"
 dependencies = [
+ "cc",
  "core-foundation 0.10.1",
  "etch-core",
+ "half",
  "image",
+ "moxcms",
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
  "objc2-quartz-core",
  "percent-encoding",
+ "png",
+ "pollster",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
  "tauri-plugin-updater",
+ "tempfile",
 ]
 
 [[package]]
@@ -2935,6 +2942,12 @@ dependencies = [
  "flate2",
  "miniz_oxide 0.8.9",
 ]
+
+[[package]]
+name = "pollster"
+version = "1.0.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7e9b9cf600136f5b976fbc5727d58c26e1ecab8ee23088d44ef1c7af793550ab"
 
 [[package]]
 name = "portable-atomic"

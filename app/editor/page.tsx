@@ -1,8 +1,13 @@
 "use client";
 
 import React from "react";
+import { flushSync } from "react-dom";
+import { irisTransition } from "../ui/irisTransition";
+import { OpeningScore } from "./onboarding/score";
+import { loadFeedback } from "../ui/feedback";
 import dynamic from "next/dynamic";
 import type { GuideState } from "../guide/EditorGuide";
+import { IconChevronDown, IconChevronUp } from "@tabler/icons-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { EditorProvider, useEditorState } from "./hooks/useEditorState";
 import StartScreen from "../components/StartScreen";
@@ -18,35 +23,116 @@ import { useShellCommands } from "./shell/useShellCommands";
 import { useDesktopBridge } from "./shell/useDesktopBridge";
 import { TopBar } from "./shell/TopBar";
 import { PhotoCanvas } from "./shell/PhotoCanvas";
+import { LeftPanel, RightPanel } from "./shell/SidePanels";
 import type { PhotoDestination } from "./shell/EffectsTab";
 import { useSwitchRightMode } from "./shell/useSwitchRightMode";
-import { LeftPanel, RightPanel } from "./shell/SidePanels";
 import { EditorModals } from "./shell/EditorModals";
 import { useNativeViewportBenchmark } from "./render/nativeViewportBenchmark";
-import { isDesktopApp } from "../lib/platform";
+import { isDesktopApp, syncInterfaceMenu } from "../lib/platform";
 import { FloatingHistogram } from "./develop/FloatingHistogram";
 import type { DevelopSectionFocus } from "./develop/DevelopPanel";
 import { createDefaultGradeGraph } from "../lib/gradeGraph";
 import { moveGradeNode } from "./render/compileGradeGraph";
 import { StudioPanel, type StudioTool } from "./studio/StudioPanel";
 import { StudioGuide } from "./studio/StudioGuide";
-import { FirstLight, type IntroExit } from "./onboarding/FirstLight";
+import type { IntroExit } from "./onboarding/FirstLight";
 import { clearPhraseFromLocation, forgetPhrase, pendingPhrase, phraseFromLocation, rememberPhrase } from "./onboarding/keepsake";
 import { VideoExportModal } from "./components/VideoExportModal";
+import { InterfaceContext, FeedbackContext, useInterface, type InterfaceMode } from "../ui/Interface";
+import { InterfaceTrial } from "./onboarding/InterfaceTrial";
+import { TaskBar } from "./shell/TaskBar";
+import "./personality.css";
+import "./tools.css";
 
 const EditorGuide = dynamic(() => import("../guide/EditorGuide"), { ssr: false });
 
 const STUDIO_ENABLED = process.env.NEXT_PUBLIC_ETCH_TARGET === "desktop";
 const INTRO_KEY = "silvergrain:first-light:1";
+const FirstLight = STUDIO_ENABLED ? React.lazy(() => import("./onboarding/FirstLight")) : null;
+function firstVisit() {
+  if (!STUDIO_ENABLED || typeof window === "undefined") return false;
+  const query = new URLSearchParams(window.location.search);
+  if (query.has("sample") || query.has("etchViewportBench")) return false;
+  if (query.has("choose")) return true;
+  try { return !localStorage.getItem(INTRO_KEY); } catch { return true; }
+}
 
 
-function EditorLayout() {
+type DrawerSize = "small" | "normal" | "large";
+
+function DrawerHandle({ size, resize }: { size: DrawerSize; resize: (size: DrawerSize) => void }) {
+  const start = React.useRef<number | null>(null);
+  const up = size === "small" ? "normal" : "large";
+  const down = size === "large" ? "normal" : "small";
+  return <div className="sg-resize" role="group" aria-label="Tools height">
+    <button type="button" className="ui-focus" aria-label="Expand tools" disabled={size === "large"}
+      onClick={() => resize(up)}><IconChevronUp size={17}/></button>
+    <button type="button" className="sg-grip ui-focus"
+      aria-label={size === "normal" ? "Enlarge tools" : "Restore tools height"}
+      onPointerDown={event => {
+        if (!event.isPrimary) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        start.current = event.clientY;
+      }}
+      onPointerCancel={() => {start.current = null;}}
+      onClick={event => {
+        const delta = !event.detail || start.current === null ? 0 : event.clientY - start.current;
+        start.current = null;
+        resize(delta < -12 ? up : delta > 12 ? down : size === "normal" ? "large" : "normal");
+      }} />
+    <button type="button" className="ui-focus" aria-label="Collapse tools" disabled={size === "small"}
+      onClick={() => resize(down)}><IconChevronDown size={17}/></button>
+  </div>;
+}
+
+function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
   const {
-    drafts, resumeDraft, forgetDraft, resuming, showMobileWarning, setShowMobileWarning, imageSrc, setImageSrc, openImagePicker, openProjectPicker, openDroppedFile, setSettings,
-    setImageName, setImageInfo, setAssetMetadata, isCommandBarOpen, setIsCommandBarOpen, appCommands, isShortcutHelpOpen, updateSettings, setIsExportModalOpen,
+    drafts, resumeDraft, forgetDraft, resuming, sourceFile, showMobileWarning, setShowMobileWarning, imageSrc, setImageSrc, openImagePicker, openProjectPicker, openDroppedFile, setSettings, addToHistory,
+    setImageName, setImageInfo, setAssetMetadata, isCommandBarOpen, setIsCommandBarOpen, appCommands, isShortcutHelpOpen, updateSettings,
     setIsShortcutHelpOpen, handleUndo, handleRedo, setActivePlateId, setGradeGraph,
   } = useEditorState();
   const shell = useShell();
+  // A RAW redevelopment changes the display URL but keeps the same source.
+  const { setPreview, setPicking, setCropDraft, setSelectedComponentId, setCompare, setSelectedTitleId } = shell;
+  React.useLayoutEffect(() => {
+    if (!sourceFile) return;
+    setPreview(null);
+    setPicking(null);
+    setCropDraft(null);
+    setSelectedComponentId(null);
+    setSelectedTitleId("title");
+    setCompare("off");
+  }, [sourceFile, setPreview, setPicking, setCropDraft, setSelectedComponentId, setCompare, setSelectedTitleId]);
+  const [drawer, setDrawer] = React.useState<DrawerSize>("normal");
+  const { feedback, mode, neutral, choose } = ui;
+  const [trial, setTrial] = React.useState(false);
+  const [switchScore] = React.useState(() => new OpeningScore());
+  React.useEffect(() => () => switchScore.dispose(), [switchScore]);
+  const panels = React.useRef<HTMLDivElement>(null);
+  const scroll = React.useRef(new Map<string, number>());
+  const switchInterface = (next: InterfaceMode) => {
+    // A captured drag or an active system dialog finishes on its original surface.
+    if (document.querySelector('.sg-slider[data-held], [aria-modal=true]:not(.sg-command-modal)') && !isCommandBarOpen) {
+      void syncInterfaceMenu(!!feedback);
+      return;
+    }
+    if (next === mode || intro) { void syncInterfaceMenu(mode === "tactile"); return; }
+    if (loadFeedback().sound) switchScore.play(next === "tactile" ? "personality" : "deadass");
+    irisTransition(next, () => flushSync(() => {
+      shell.setViewToolsOpen(false);
+      setDrawer("normal");
+      choose(next);
+    }));
+  };
+  React.useLayoutEffect(() => {
+    if (!mode || !panels.current) return;
+    const panel = panels.current;
+    const savedPositions = scroll.current;
+    const restore = Array.from(panel.querySelectorAll<HTMLElement>(".sg-inspector .ui-scroll, .sg-develop"));
+    const prefix = [mode, shell.rightMode, shell.leftTab, shell.leftOpen].join("/");
+    restore.forEach((el, i) => { el.scrollTop = savedPositions.get(prefix + i) ?? 0; });
+    return () => { restore.forEach((el, i) => savedPositions.set(prefix + i, el.scrollTop)); };
+  }, [mode, shell.rightMode, shell.leftOpen, shell.leftTab]);
   useNativeViewportBenchmark(imageSrc, setSettings, (brightness) => updateSettings({ brightness }, "Exposure"), () => {
     setActivePlateId("lift");
     shell.setRightMode("masks");
@@ -54,23 +140,23 @@ function EditorLayout() {
   }, () => setGradeGraph(moveGradeNode(createDefaultGradeGraph(), "curve", 1)));
   const [studioTool, setStudioTool] = React.useState<StudioTool>("motion");
   const [guide, setGuide] = React.useState<StudioTool | null>(null);
-  const [intro, setIntro] = React.useState(false);
+  const [intro, setIntro] = React.useState(firstVisit);
   const [introPhrase, setIntroPhrase] = React.useState<string | null>(null);
   const [developFocus, setDevelopFocus] = React.useState<DevelopSectionFocus>();
   const clearDevelopFocus = React.useCallback(() => setDevelopFocus(undefined), []);
   React.useEffect(() => {
+    if (!STUDIO_ENABLED) return;
     const openLinkedIntro = () => {
       const linked = phraseFromLocation();
       if (linked !== null) { rememberPhrase(linked); clearPhraseFromLocation(); }
       const phrase = linked ?? pendingPhrase();
       if (phrase === null) return false;
+      setTrial(false);
       setIntroPhrase(phrase);
       setIntro(true);
       return true;
     };
-    if (!openLinkedIntro() && !window.location.search) {
-      try { if (!localStorage.getItem(INTRO_KEY)) setIntro(true); } catch { setIntro(true); }
-    }
+    openLinkedIntro();
     window.addEventListener("hashchange", openLinkedIntro);
     return () => window.removeEventListener("hashchange", openLinkedIntro);
   }, []);
@@ -112,26 +198,28 @@ function EditorLayout() {
     keywords: ["light", "optics"], run: () => openPhotoDestination("halation"),
   }, {
     id: "silvergrain-guide", title: "Silvergrain guide", section: "Help", keywords: ["tutorials", "docs", "learn", "practice"], run: showReader,
-  }, ...useShellCommands(STUDIO_ENABLED ? {
+  }, ...useShellCommands(switchInterface, STUDIO_ENABLED ? {
     open: () => openStudio(), intro: () => setIntro(true), guide: () => setGuide(studioTool),
   } : undefined)];
-  useShellShortcuts(Boolean(imageSrc) && !isCommandBarOpen && !isShortcutHelpOpen && !intro && !guide && (!reader || reader.pinned));
+  useShellShortcuts(Boolean(imageSrc) && !isCommandBarOpen && !isShortcutHelpOpen && !intro && !guide && !trial && (!reader || reader.pinned));
   const browsingEffects = shell.leftOpen && shell.leftTab === "effects" && !shell.panelsHidden;
   useDesktopBridge({
     commands,
-    openFile: (file) => { void openDroppedFile(file); },
+    openFile: (file) => { setTrial(false); setIntro(false); void openDroppedFile(file); },
     undo: handleUndo,
     redo: handleRedo,
     openCommandBar: () => setIsCommandBarOpen(true),
   });
 
-  const openSample = React.useCallback(() => {
-    setSettings(DEFAULT_SETTINGS);
+  const openSample = React.useCallback((name = "Demo Sample", changes: Partial<typeof DEFAULT_SETTINGS> = {}) => {
+    const developing = { ...DEFAULT_SETTINGS, ...changes };
+    setSettings(developing);
+    if (Object.keys(changes).length) addToHistory(developing,"First Light");
     setImageSrc("/demo.jpg");
-    setImageName("Demo Sample");
+    setImageName(name);
     setImageInfo({ width: 2000, height: 2500, fileType: "image/jpeg" });
     setAssetMetadata(DEFAULT_ASSET_METADATA);
-  }, [setSettings, setImageSrc, setImageName, setImageInfo, setAssetMetadata]);
+  }, [addToHistory, setSettings, setImageSrc, setImageName, setImageInfo, setAssetMetadata]);
 
   // /editor?sample=1 (from the landing page) opens straight into the sample.
   const sampleRequested = React.useRef(false);
@@ -144,46 +232,42 @@ function EditorLayout() {
       setImageSrc(profile === "large" ? "/parity/viewport-bench-24mp.jpg" : "/parity/viewport-bench-24mp-p3.jpg");
       setImageName("Viewport benchmark");
       setImageInfo({ width: 4382, height: 5477, fileType: "image/jpeg" });
-    } else if (query.has("sample")) {
-      openSample();
+    } else if (query.has("sample") && query.get("sample") !== "photos") {
+      openSample("Firebird");
       const url = new URL(window.location.href);
       url.searchParams.delete("sample");
       const lesson = query.get("lesson");
       if (lesson) setReader({ id: lesson, pinned: true });
       url.searchParams.delete("lesson");
-      window.history.replaceState(window.history.state, "", url);
+      window.history.replaceState(window.history.state, "", url.href);
     }
   }, [imageSrc, openSample, setImageInfo, setImageName, setImageSrc]);
 
+  if (!mode) return <div className="h-[100dvh] bg-[#141415]" />;
+  if (trial && !imageSrc) {
+    return <InterfaceTrial onChoose={value => {
+      if (value) choose(value);
+      setTrial(false);
+    }} />;
+  }
+  const showLibrary = shell.leftOpen && !shell.panelsHidden && !(feedback && shell.cropDraft);
   return (
-    <>
-      {intro && <FirstLight studio={STUDIO_ENABLED} linkPhrase={introPhrase} exit={(choice: IntroExit) => {
-        closeIntro();
-        if (choice.kind === "close") return;
-        if (choice.kind === "open") { openImagePicker(); return; }
-        if (!imageSrc) openSample();
-        shell.setPanelsHidden(false);
-        switch (choice.destination) {
-          case "studio": shell.setLeftTab("studio"); shell.setLeftOpen(true); break;
-          case "looks": shell.setLeftTab("looks"); shell.setLeftOpen(true); break;
-          case "effects": shell.setLeftTab("effects"); shell.setLeftOpen(true); break;
-          case "masks": shell.setRightMode("masks"); break;
-          case "grade": shell.setRightMode("grade"); break;
-          case "export": setIsExportModalOpen(true); break;
-          case "develop":
-          case "color":
-          case "optics":
-          case "geometry":
-            setDevelopFocus(({ develop: "basic", color: "mixer", optics: "effects", geometry: "geometry" } as const)[choice.destination]);
-            shell.setLeftOpen(false);
+    <InterfaceContext.Provider value={{...ui, mode, choose: switchInterface, compare: () => setTrial(true)}}>
+      {intro && FirstLight && <React.Suspense fallback={<div className="fixed inset-0 z-[1000] bg-[#151518]" />}>
+        <FirstLight linkPhrase={introPhrase} hasPhoto={!!imageSrc} exit={(choice: IntroExit) => {
+          if (choice.mode) choose(choice.mode);
+          closeIntro();
+          if (choice.kind === "open" && !imageSrc) openImagePicker();
+          if (choice.kind === "sample" && !imageSrc) {
+            openSample("Firebird", choice.settings);
+            shell.setPanelsHidden(false);
             shell.setRightMode("develop");
-            break;
-          default: shell.setRightMode("develop");
-        }
-      }} />}
+          }
+        }} />
+      </React.Suspense>}
       {guide && <StudioGuide tool={guide} setTool={setGuide} close={() => setGuide(null)} />}
       {!imageSrc ? (
-      <main className="flex min-h-[100dvh] w-screen">
+      <main data-personality={feedback ? "" : undefined} className="flex min-h-[100dvh] w-screen">
         <StartScreen
           recovery={drafts.length > 0 && <section className="mt-3 max-h-40 overflow-auto" aria-label="Recoverable edits">
             {drafts.map(draft => <div key={draft.id} className="flex items-center gap-2 py-1">
@@ -198,12 +282,19 @@ function EditorLayout() {
           onOpenImage={openImagePicker}
           onOpenArchive={openProjectPicker}
           onDropFile={openDroppedFile}
-          onTrySample={openSample}
-          onOpenStudio={() => setIntro(true)}
+          onTrySample={() => openSample("Firebird")}
+          onOpenStudio={STUDIO_ENABLED ? () => setIntro(true) : undefined}
         />
       </main>
       ) : (
-    <main className="ui-root flex h-[100dvh] w-screen flex-col overflow-hidden selection:bg-[var(--ui-accent)]/40">
+    <main data-personality={feedback ? "" : undefined} data-neutral={(neutral || (!showLibrary && shell.rightMode === "grade")) || undefined}
+      onClickCapture={feedback ? event => {
+        const key = (event.target as Element).closest("button:enabled, label.sg-look-action");
+        if (!key || key.closest(".sg-appearance") ||
+          key.matches('[role="menuitemcheckbox"],[role="radio"][aria-checked="true"],.sg-value')) return;
+        feedback.play(key.matches('[role="switch"],[role="radio"]') ? "rocker" : "key");
+      } : undefined}
+      className="ui-root flex h-[100dvh] w-screen flex-col overflow-hidden selection:bg-[var(--ui-accent)]/40">
       <MobileLimitationModal isOpen={showMobileWarning} onClose={() => setShowMobileWarning(false)} />
       <CommandBar isOpen={isCommandBarOpen} onClose={() => setIsCommandBarOpen(false)} commands={commands} />
       <ShortcutHelp isOpen={isShortcutHelpOpen} onClose={() => setIsShortcutHelpOpen(false)} commands={commands} />
@@ -217,16 +308,22 @@ function EditorLayout() {
       {!shell.panelsHidden && <TopBar onGuide={showReader} onOpenStudio={STUDIO_ENABLED ? () => openStudio() : undefined} />}
 
       {reader && <EditorGuide state={reader} change={setReader} commands={commands} />}
-      <div className="relative flex min-h-0 flex-1 flex-col md:flex-row">
+      <div ref={panels} className="sg-workspace relative flex min-h-0 flex-1 flex-col md:flex-row"
+        data-tool={shell.cropDraft ? "crop" : showLibrary ? shell.leftTab : shell.rightMode}
+        data-drawer={drawer} data-hidden={shell.panelsHidden || undefined}
+        onClickCapture={event => {
+          if (drawer === "small" && (event.target as Element).closest(".sg-tasks :is(.sg-task,.sg-option)")) setDrawer("normal");
+        }}>
+        {feedback && !shell.panelsHidden && <DrawerHandle size={drawer} resize={setDrawer} />}
         <AnimatePresence initial={false}>
-          {shell.leftOpen && !shell.panelsHidden && (
+          {showLibrary && (
             <motion.aside
               key="left-panel"
-              initial={{ opacity: 0, x: -16 }}
+              initial={feedback ? false : { opacity: 0, x: -16 }}
               animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -16 }}
-              transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
-              className={`z-30 w-full shrink-0 border-[var(--ui-line)] bg-[var(--ui-panel)] md:relative md:w-[280px] md:border-r md:shadow-none ${browsingEffects
+              exit={feedback ? { opacity: 0 } : { opacity: 0, x: -16 }}
+              transition={{ duration: feedback ? 0 : 0.22, ease: [0.2, 0.8, 0.2, 1] }}
+              className={`sg-inspector sg-catalog z-30 w-full shrink-0 border-[var(--ui-line)] bg-[var(--ui-panel)] md:relative md:w-[280px] md:border-r md:shadow-none ${browsingEffects
                 ? "max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:h-[51dvh] max-md:border-t"
                 : "max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:max-w-[320px] max-md:border-r max-md:shadow-2xl"}`}
               aria-label="Editor library"
@@ -239,11 +336,12 @@ function EditorLayout() {
           )}
         </AnimatePresence>
 
-        <PhotoCanvas />
+        <PhotoCanvas key="photograph" />
+        {feedback && !shell.panelsHidden && <TaskBar onStudio={STUDIO_ENABLED ? () => openStudio() : undefined} />}
 
         {!shell.panelsHidden && (
-          <aside
-            className={`shrink-0 border-t border-[var(--ui-line)] bg-[var(--ui-panel)] md:h-auto md:w-[328px] md:border-l md:border-t-0 ${browsingEffects ? "max-md:invisible max-md:h-[51dvh]" : "max-md:h-[46dvh]"}`}
+          <aside key="adjustments" hidden={!!feedback && showLibrary}
+            className={`sg-inspector sg-adjustments shrink-0 border-t border-[var(--ui-line)] bg-[var(--ui-panel)] md:h-auto md:w-[328px] md:border-l md:border-t-0 ${browsingEffects ? "max-md:invisible max-md:h-[51dvh]" : "max-md:h-[46dvh]"}`}
             aria-label="Edit controls"
           >
             <RightPanel focusSection={developFocus} onSectionFocused={clearDevelopFocus} />
@@ -252,15 +350,18 @@ function EditorLayout() {
       </div>
     </main>
       )}
-    </>
+    </InterfaceContext.Provider>
   );
 }
 
 export default function EditorPage() {
+  const ui = useInterface();
   return (
     <EditorProvider>
       <ShellProvider>
-        <EditorLayout />
+        <FeedbackContext.Provider value={ui.feedback}>
+          <EditorLayout ui={ui} />
+        </FeedbackContext.Provider>
       </ShellProvider>
     </EditorProvider>
   );

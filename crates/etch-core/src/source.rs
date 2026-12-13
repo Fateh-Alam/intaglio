@@ -210,3 +210,29 @@ pub(crate) fn linear_proxy(width: u32, height: u32, rgb: &[u16], max: u32) -> (u
     }
     (w, h, pixels)
 }
+
+pub(crate) fn extended_proxy(width: u32, height: u32, rgb: &[u16], max: u32) -> (u32, u32, Vec<u16>) {
+    let factor = width.max(height).div_ceil(max).max(1);
+    let (w, h) = (width.div_ceil(factor), height.div_ceil(factor));
+    let mut pixels = Vec::with_capacity(w as usize * h as usize * 4);
+    for y in 0..h {
+        for x in 0..w {
+            let [left, top] = [x * factor, y * factor];
+            let right = (left + factor).min(width);
+            let bottom = (top + factor).min(height);
+            let count = u64::from(right - left) * u64::from(bottom - top);
+            let mut sum = [0f32; 4];
+            for row in top..bottom {
+                let start = (row as usize * width as usize + left as usize) * 4;
+                let stop = start + (right - left) as usize * 4;
+                for pixel in rgb[start..stop].as_chunks::<4>().0 {
+                    for (total, channel) in sum.iter_mut().zip(pixel) {
+                        *total += half::f16::from_bits(*channel).to_f32();
+                    }
+                }
+            }
+            pixels.extend(sum.map(|total| half::f16::from_f32(total / count as f32).to_bits()));
+        }
+    }
+    (w, h, pixels)
+}

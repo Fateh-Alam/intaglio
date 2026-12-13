@@ -1,17 +1,49 @@
 {
-  "drafts": [
+  "drafts": [],
+  "entries": [
     {
       "id": "matte",
-      "title": "Matte Develop controls",
-      "summary": "Try tactile sliders and precise adjustments in a compact workspace. The experiment includes optional sound and reduced-motion behavior."
+      "date": "2026-12-14",
+      "kind": "Added",
+      "area": "Studio",
+      "title": "Personality and Deadass",
+      "summary": "Follow Firebird from exposure to a signed print in First Light on Mac. Pick sculpted controls or a quieter workspace when the film ends.",
+      "details": [
+        "Watch it straight through with the original score, pause to explore a tool or jump to a chapter. The filmstrip stays ready between scenes. The web editor opens directly.",
+        "Switch interfaces later without losing the photo, the grade or its history. Fine slider input, keyboard adjustments and reduced motion are available in both.",
+        "Try Blue hour, Firebird or Aurora. Open the Guide from the toolbar or the File menu on smaller screens."
+      ],
+      "commits": []
+    },
+    {
+      "id": "first-light-rc",
+      "date": "2026-12-14",
+      "kind": "Changed",
+      "area": "Files",
+      "title": "Keep an edit or share the look",
+      "summary": "Save as Project keeps the original and editable work together in a .silvergrain file. Use a .slvr recipe to apply chosen settings to another photo.",
+      "details": [
+        "Older Etch and Intaglio projects and looks still open. Projects keep Photo tools strokes, guides and extra frames. The save indicator stays clear of the File button.",
+        "The Mac update keeps the Etch bundle identity and signed update channel. Test builds use separate preferences, skip update checks and leave file associations alone.",
+        "Checks cover project and recipe round trips, switching interfaces, local fonts, update manifests and recovery."
+      ],
+      "commits": []
     },
     {
       "id": "metal",
+      "date": "2026-12-14",
+      "kind": "Added",
+      "area": "Editing",
       "title": "Native processing and selections",
-      "summary": "Work in progress covers Metal export for single photographs and batches, RAW development, selection tools, detail controls and scopes."
-    }
-  ],
-  "entries": [
+      "summary": "Metal renders stills and batches on Mac. Supported browser edits use WebGPU. Preview the encoded export and inspect highlights with the scopes.",
+      "details": [
+        "Adjust RAW white balance and highlight recovery. Work with 16-bit PNGs, Display P3 and HDR output. Bloom and halation stay aligned across tiles in large prints.",
+        "Paint a mask on a layer or grade node. Use Edit order to follow the grade, or View nodes to work on parallel branches. Find retouching, depth blur, frequency separation, guided perspective, negative development, focus stacking and exposure merging in Photo tools.",
+        "Photography brings 16 tools together, including Double Exposure on the web. Tune the film response, grain, border and halation. The character-based Noir recipe is now ASCII Noir.",
+        "The guide covers masks, RAW, HDR and combining photos. Image comparisons and export tests check the browser and Metal renderers."
+      ],
+      "commits": []
+    },
     {
       "date": "2026-12-14",
       "id": "photography-styles",

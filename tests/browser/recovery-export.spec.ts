@@ -77,7 +77,7 @@ test.describe("touch save", () => {
     await ready.getByRole("link", { name: "Download file" }).click();
     expect((await readFile((await (await png).path())!)).subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
     await page.getByRole("button", { name: "File", exact: true }).click();
-    await page.getByRole("menuitem", { name: /^Save project/ }).click();
+    await page.getByRole("menuitem", { name: /^Save as Project/ }).click();
     const project = page.waitForEvent("download");
     await ready.getByRole("link", { name: "Download file" }).click();
     const entries = unzipSync(await readFile((await (await project).path())!));

@@ -26,7 +26,8 @@ export function Tooltip({ content, shortcut, side = "bottom", delay = 450, class
     if (timerRef.current) clearTimeout(timerRef.current);
   }, []);
 
-  const show = () => {
+  const show = (event: React.PointerEvent) => {
+    if (event.pointerType === "touch" || (window.innerWidth < 768 && anchorRef.current?.closest("[data-personality]"))) return;
     if (timerRef.current) clearTimeout(timerRef.current);
     timerRef.current = setTimeout(() => {
       const rect = anchorRef.current?.getBoundingClientRect();

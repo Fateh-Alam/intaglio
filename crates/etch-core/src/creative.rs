@@ -11,6 +11,7 @@ use wgpu::util::DeviceExt;
 #[serde(default, rename_all = "camelCase")]
 pub struct CreativeLayer {
     pub effect: String,
+    pub mask_plate_id: Option<String>,
     enabled: Option<bool>,
     opacity: Option<f64>,
     size: Option<f64>,
@@ -54,6 +55,7 @@ fn rgb(value: &str) -> Option<[u8; 3]> {
 pub struct PreparedCreative {
     pub(crate) index: usize,
     pub(crate) effect: String,
+    pub(crate) mask_plate_id: Option<String>,
     pub(crate) opacity: f64,
     pub(crate) size: f64,
     pub(crate) detail: f64,
@@ -137,6 +139,7 @@ impl PreparedCreative {
         Some(Self {
             index,
             effect: layer.effect.clone(),
+            mask_plate_id: layer.mask_plate_id.clone(),
             opacity,
             size: number(layer.size, defaults.size, 1.0, 120.0),
             detail: number(layer.detail, defaults.detail, 0.0, 1.0),

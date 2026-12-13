@@ -9,7 +9,7 @@
 //! would fire while someone types in a text field; those shortcuts stay in the
 //! page and are listed under Help → Keyboard Shortcuts.
 
-use tauri::menu::{AboutMetadataBuilder, Menu, MenuItemBuilder, SubmenuBuilder};
+use tauri::menu::{CheckMenuItem, MenuItemKind, AboutMetadataBuilder, Menu, MenuItemBuilder, SubmenuBuilder};
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 pub const MENU_EVENT: &str = "etch:menu";
@@ -20,7 +20,7 @@ pub const REDO: &str = "redo";
 pub const COMMAND_BAR: &str = "command-bar";
 
 /// Developer-only test page for the native viewport (D2 spike). The Help menu
-/// shows it only when Etch is launched with `ETCH_DEVELOPER=1`.
+/// shows it only when Silvergrain is launched with `ETCH_DEVELOPER=1`.
 pub const NATIVE_VIEWPORT_TEST: &str = "dev-native-viewport";
 
 pub fn open_native_viewport_test<R: Runtime>(app: &AppHandle<R>) {
@@ -39,15 +39,18 @@ fn item<R: Runtime>(app: &AppHandle<R>, id: &str, label: &str, accelerator: Opti
 }
 
 pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
+    let app_name = app.config().product_name.as_deref().unwrap_or("Silvergrain");
     let about = AboutMetadataBuilder::new()
-        .name(Some("Etch"))
+        .name(Some(app_name))
         .version(Some(app.package_info().version.to_string()))
         .comments(Some("A precision-machined digital darkroom."))
         .build();
 
-    let app_menu = SubmenuBuilder::new(app, "Etch")
-        .about(Some(about))
-        .item(&item(app, crate::updates::MENU_ID, "Check for Updates…", None)?)
+    let mut app_menu = SubmenuBuilder::new(app, app_name).about(Some(about));
+    if crate::updates::enabled(&app.config().identifier) {
+        app_menu = app_menu.item(&item(app, crate::updates::MENU_ID, "Check for Updates…", None)?);
+    }
+    let app_menu = app_menu
         .separator()
         .services()
         .separator()
@@ -63,9 +66,9 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&item(app, "load-project-session", "Open Project…", Some("CmdOrCtrl+Shift+O"))?)
         .item(&SubmenuBuilder::with_id(app, crate::recent::SUBMENU_ID, "Open Recent").build()?)
         .separator()
-        .item(&item(app, "save-project-session", "Save Project", Some("CmdOrCtrl+S"))?)
-        .item(&item(app, "create-preset", "Save Look as Recipe…", None)?)
-        .item(&item(app, "apply-look", "Apply Look…", None)?)
+        .item(&item(app, "save-project-session", "Save as Project…", Some("CmdOrCtrl+S"))?)
+        .item(&item(app, "create-preset", "Save look as .slvr…", None)?)
+        .item(&item(app, "apply-look", "Apply .slvr look…", None)?)
         .separator()
         .item(&item(app, "export-image", "Export…", Some("CmdOrCtrl+E"))?)
         .item(&item(app, "batch-export", "Batch Export…", None)?)
@@ -92,7 +95,13 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&item(app, "view-crop", "Crop & Straighten", None)?)
         .build()?;
 
-    let view = SubmenuBuilder::new(app, "View")
+    let appearance = SubmenuBuilder::with_id(app, "appearance", "Interface")
+        .item(&CheckMenuItem::with_id(app, "interface-tactile", "Personality", true, false, None::<&str>)?)
+        .item(&CheckMenuItem::with_id(app, "interface-classic", "Deadass", true, true, None::<&str>)?)
+        .build()?;
+    let view = SubmenuBuilder::with_id(app, "view", "View")
+        .item(&appearance)
+        .separator()
         .item(&item(app, "view-before", "Before / After", None)?)
         .item(&item(app, "view-split", "Before / After Split", None)?)
         .item(&item(app, "view-clipping", "Show Clipping", None)?)
@@ -116,7 +125,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&item(app, COMMAND_BAR, "Search Commands…", Some("CmdOrCtrl+K"))?)
         .item(&item(app, "show-shortcuts", "Keyboard Shortcuts", None)?)
         .separator()
-        .item(&item(app, "studio-intro", "Etch Walkthrough…", None)?)
+        .item(&item(app, "studio-intro", "Replay First Light…", None)?)
         .item(&item(app, "studio-guide", "Creative Studio Tutorials…", None)?);
     if std::env::var_os("ETCH_DEVELOPER").is_some() {
         help = help.separator().item(&item(app, NATIVE_VIEWPORT_TEST, "Developer: Native Viewport Test", None)?);
@@ -126,9 +135,23 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     Menu::with_items(app, &[&app_menu, &file, &edit, &photo, &view, &window, &help])
 }
 
+/// Menu checks follow confirmed app state, including a choice made in First Light.
+#[tauri::command]
+pub fn interface_menu(app: AppHandle, tactile: bool) -> Result<(), String> {
+    let Some(menu) = app.menu() else { return Ok(()) };
+    let Some(MenuItemKind::Submenu(view)) = menu.get("view") else { return Ok(()) };
+    let Some(MenuItemKind::Submenu(options)) = view.get("appearance") else { return Ok(()) };
+    for (id, checked) in [("interface-tactile", tactile), ("interface-classic", !tactile)] {
+        if let Some(MenuItemKind::Check(item)) = options.get(id) {
+            item.set_checked(checked).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
+}
+
 /// Forwards a chosen menu item to the editor.
 pub fn forward<R: Runtime>(app: &AppHandle<R>, id: &str) {
     if let Err(error) = app.emit(MENU_EVENT, id) {
-        eprintln!("Etch: could not forward menu item {id}: {error}");
+        eprintln!("Silvergrain: could not forward menu item {id}: {error}");
     }
 }

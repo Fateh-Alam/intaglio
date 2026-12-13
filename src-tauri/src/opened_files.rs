@@ -1,4 +1,4 @@
-//! Files macOS hands to Etch: double-clicked in Finder, "Open With", or
+//! Files macOS hands to Silvergrain: double-clicked in Finder, "Open With", or
 //! dropped on the Dock icon.
 //!
 //! macOS can deliver them before the editor has loaded, so they wait in a
@@ -61,12 +61,12 @@ pub fn take_opened_files(state: State<'_, OpenedFiles>) -> Vec<OpenedFile> {
         .collect()
 }
 
-/// Reads a file the OS opened with Etch, as raw bytes.
+/// Reads a file the OS opened with Silvergrain, as raw bytes.
 #[tauri::command]
 pub async fn read_opened_file(state: State<'_, OpenedFiles>, path: String) -> Result<tauri::ipc::Response, String> {
     let path = PathBuf::from(path);
     if !state.readable.lock().unwrap().contains(&path) {
-        return Err("Etch can only read files you opened with it.".into());
+        return Err("Silvergrain can only read files you opened with it.".into());
     }
     let bytes = read_off_main_thread(path.clone()).await.map_err(|error| format!("Could not read {}: {error}", path.display()))?;
     Ok(tauri::ipc::Response::new(bytes))
@@ -78,6 +78,8 @@ async fn read_off_main_thread(path: PathBuf) -> std::io::Result<Vec<u8>> {
         .map_err(std::io::Error::other)?
 }
 
+pub const PROJECT_EXTENSIONS: &[&str] = &["silvergrain", "etch", "intaglio"];
+const RECIPE_EXTENSIONS: &[&str] = &["slvr", "etchlook", "int"];
 const PHOTO_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "dng", "cr2", "cr3", "nef", "arw", "raf", "orf", "rw2"];
 
 /// Shows the native Open panel. The chosen file takes the same path as a
@@ -87,8 +89,8 @@ const PHOTO_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "dng", "cr2", 
 pub async fn pick_file(app: AppHandle, window: WebviewWindow, kind: String) -> Result<bool, String> {
     let (filter, extensions): (&str, &[&str]) = match kind.as_str() {
         "photo" => ("Photographs", PHOTO_EXTENSIONS),
-        "project" => ("Etch Projects", &["etch", "intaglio"]),
-        "look" => ("Etch Looks", &["etchlook", "int"]),
+        "project" => ("Silvergrain Projects", PROJECT_EXTENSIONS),
+        "look" => ("Silvergrain Recipes", RECIPE_EXTENSIONS),
         other => return Err(format!("Unknown file kind: {other}")),
     };
     let choice = app.dialog().file().set_parent(&window).add_filter(filter, extensions).blocking_pick_file();

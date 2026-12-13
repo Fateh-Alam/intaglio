@@ -31,6 +31,6 @@
     "**/*.mts",
     "tests/**/*.ts"
   ],
-  "exclude": ["node_modules", ".next", ".open-next", "coverage",
-    "scripts/brand-assets.ts"]
+  "exclude": ["node_modules", ".next", "out", ".open-next", "coverage",
+    "src-tauri/target", "crates/etch-core/target", "scripts/brand-assets.ts"]
 }

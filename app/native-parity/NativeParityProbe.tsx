@@ -14,6 +14,7 @@ import { cropSize } from "../lib/cropGeometry";
 import type { EditorSettings } from "../types/editor";
 import type { GradeGraph, GradeNode, ImageNodeKind } from "../types/document";
 import { nativeGradeNodes, nativeGradePath } from "../editor/render/nativeGrade";
+import { exposureTexture, prepareExposure } from "../editor/studio/exposureAsset";
 import cases from "./cases.json";
 
 const FIXTURE = "/parity/native-fixture.png";
@@ -57,6 +58,9 @@ export default function NativeParityProbe(): React.ReactElement {
     void (async () => {
       try {
         const texture = await loadImageTexture(FIXTURE);
+        const secondary = await (await fetch(FIXTURE)).blob();
+        await prepareExposure("parity",secondary);
+        const heldExposure = exposureTexture("parity");
         const { width, height } = texture.image as { width: number; height: number };
         const rgb16 = new Uint16Array(width * height * 3);
         for (let y = 0; y < height; y += 1) for (let x = 0; x < width; x += 1) {
@@ -66,6 +70,7 @@ export default function NativeParityProbe(): React.ReactElement {
         const linearTexture = createLinearSourceTexture({ width, height, pixels: rgb16 });
         const engine = new ExportEngine();
         const out: Record<string, string> = {};
+        const renderers: Record<string,string> = {};
         const sizes: Record<string, [number, number]> = {};
         const atlases: Record<string, string> = Object.create(null);
         const gradePlans: Record<string, ReturnType<typeof nativeGradeNodes>> = {};
@@ -87,7 +92,7 @@ export default function NativeParityProbe(): React.ReactElement {
           const source = iccSource ? profiled.get(iccSource)! : linearSource ? linearTexture : texture;
           // A crop changes the output size, exactly as an export would.
           const size = cropSize(width, height, settings.crop);
-          const blob = await engine.exportImage(source, settings, { gradeGraph, format: "image/png", quality: 1, width: size.width, height: size.height });
+          const blob = await engine.exportImage(source, settings, { onRenderer: backend=>{renderers[name]=backend;}, gradeGraph, format: "image/png", quality: 1, width: size.width, height: size.height });
           out[name] = await pixels(blob, size.width, size.height);
           sizes[name] = [size.width, size.height];
           lutTexture?.dispose();
@@ -95,7 +100,9 @@ export default function NativeParityProbe(): React.ReactElement {
         engine.dispose();
         texture.dispose();
         linearTexture.dispose();
+        heldExposure?.dispose();
         profiled.forEach((source) => source.dispose());
+        document.documentElement.dataset.renderers = JSON.stringify(renderers);
         setResult({ status: "done", width, height, cases: out, sizes, atlases, gradePlans });
       } catch (error) {
         setResult({ status: "failed", error: error instanceof Error ? error.message : String(error) });

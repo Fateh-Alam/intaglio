@@ -18,6 +18,8 @@ test("browse the guide, compare a treatment and follow it without leaving the ed
   await page.getByRole("link", { name: "Try with sample" }).click();
   const practice = page.getByRole("region", { name: "Guided practice" });
   await expect(practice).toContainText("Ripple · 1/");
+  const toolbar = page.locator(".sg-top");
+  await expect.poll(() => toolbar.evaluate(bar => bar.scrollHeight - bar.clientHeight)).toBeLessThan(10);
   await practice.getByRole("button", { name: "Open Effects" }).click();
   await expect(page.getByLabel("Search effects and looks")).toBeVisible();
   await practice.getByLabel("Next step").click();
@@ -44,7 +46,9 @@ test("phone reader, empty results, Mac-only lesson and browser history", async (
   await page.setViewportSize({ width: 375, height: 790 });
   await page.goto("/guide#studio-motion");
   await expect(page.getByRole("heading", { name: "Motion Prints" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Try with sample" })).toHaveCount(0);
+  const practice = page.getByRole("link", { name: "Try with sample" });
+  if (process.env.SG_STATIC === "1") await expect(practice).toHaveAttribute("href", /lesson=studio-motion/);
+  else await expect(practice).toHaveCount(0);
   await page.getByRole("button", { name: "Browse & search" }).click();
   const box = page.getByLabel("Search guide");
   await box.fill("zzzzzzzz");

@@ -18,6 +18,8 @@ export const SURROUND_COLORS: Record<Surround, string> = {
 };
 
 interface ShellState {
+  viewToolsOpen: boolean;
+  setViewToolsOpen: (open: boolean) => void;
   leftOpen: boolean;
   setLeftOpen: (open: boolean) => void;
   leftTab: LeftTab;
@@ -33,6 +35,10 @@ interface ShellState {
   setCropDraft: React.Dispatch<React.SetStateAction<CropDraft | null>>;
   panelsHidden: boolean;
   setPanelsHidden: (hidden: boolean) => void;
+  extended: boolean;
+  setExtended: (v:boolean)=>void;
+  focusPeaking: boolean;
+  setFocusPeaking: (show: boolean) => void;
   showClipping: boolean;
   setShowClipping: (show: boolean) => void;
   surround: Surround;
@@ -81,12 +87,15 @@ const HISTOGRAM_POSITION_KEY = "intaglio.ui.histogram.position";
 
 /** View-only UI state for the editor shell. Never affects rendered pixels or exports. */
 export function ShellProvider({ children }: { children: React.ReactNode }) {
+  const [viewToolsOpen, setViewToolsOpen] = useState(false);
   const [leftOpen, setLeftOpen] = useState(false);
   const [leftTab, setLeftTab] = useState<LeftTab>("looks");
   const [focusEffectsSearch, setFocusEffectsSearch] = useState(false);
   const [rightMode, setRightMode] = useState<RightMode>("develop");
   const [cropDraft, setCropDraft] = useState<CropDraft | null>(null);
   const [panelsHidden, setPanelsHidden] = useState(false);
+  const [extended,setExtended]=useState(false);
+  const [focusPeaking, setFocusPeaking] = useState(false);
   const [showClipping, setShowClipping] = useState(false);
   const [surround, setSurroundState] = useState<Surround>(() =>
     readPreference<Surround>(SURROUND_KEY, "dark", (value): value is Surround => typeof value === "string" && value in SURROUND_COLORS));
@@ -107,6 +116,8 @@ export function ShellProvider({ children }: { children: React.ReactNode }) {
   const [videoExportOpen, setVideoExportOpen] = useState(false);
 
   const value = useMemo<ShellState>(() => ({
+    viewToolsOpen,
+    setViewToolsOpen,
     leftOpen,
     setLeftOpen,
     leftTab,
@@ -133,6 +144,9 @@ export function ShellProvider({ children }: { children: React.ReactNode }) {
     setCropDraft,
     panelsHidden,
     setPanelsHidden,
+    extended, setExtended,
+    focusPeaking,
+    setFocusPeaking,
     showClipping,
     setShowClipping,
     surround,
@@ -173,7 +187,7 @@ export function ShellProvider({ children }: { children: React.ReactNode }) {
     setShowSafeGuides,
       videoExportOpen,
     setVideoExportOpen,
-  }), [leftOpen, leftTab, focusEffectsSearch, rightMode, cropDraft, panelsHidden, showClipping, surround, compare, splitPosition, preview, selectedComponentId, showMaskOverlay, picking, histogramVisible, histogramDetached, histogramPosition, selectedTitleId, showSafeGuides, videoExportOpen]);
+  }), [viewToolsOpen, leftOpen, leftTab, focusEffectsSearch, rightMode, cropDraft, panelsHidden, extended, focusPeaking, showClipping, surround, compare, splitPosition, preview, selectedComponentId, showMaskOverlay, picking, histogramVisible, histogramDetached, histogramPosition, selectedTitleId, showSafeGuides, videoExportOpen]);
 
   return <ShellContext.Provider value={value}>{children}</ShellContext.Provider>;
 }

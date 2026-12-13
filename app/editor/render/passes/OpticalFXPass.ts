@@ -84,16 +84,23 @@ void main() {
     (uFullSize.y - uTileOffset.y - uTileSize.y + vUv.y * uTileSize.y) / uFullSize.y
   );
   
-  float r = texture2D(tDiffuse, uv + vec2(uAberration, 0.0)).r;
+  // Optical offsets are defined in photograph coordinates. Convert them to
+  // this texture's UV range before sampling a tile or zoomed viewport.
+  float xScale = uFullSize.x / uTileSize.x;
+  // Lateral chromatic aberration grows with distance from the lens
+  // axis. The offset must stay anchored to the photo across tiles.
+  vec2 axis = 2.0 * globalUv - 1.0;
+  vec2 fringe = axis * (0.35 + 0.325 * dot(axis, axis)) * uAberration * (uFullSize / uTileSize);
+  float r = texture2D(tDiffuse, uv + fringe).r;
   float g = texture2D(tDiffuse, uv).g;
-  float b = texture2D(tDiffuse, uv - vec2(uAberration, 0.0)).b;
+  float b = texture2D(tDiffuse, uv - fringe).b;
   vec3 color = vec3(r, g, b);
   
   if (uAnamorphicStreaks > 0.0) {
     vec3 streak = vec3(0.0);
     for(int i = -20; i <= 20; i++) {
       float offset = float(i) * 0.005;
-      vec3 s = texture2D(tDiffuse, clamp(uv + vec2(offset, 0.0), 0.0, 1.0)).rgb;
+      vec3 s = texture2D(tDiffuse, clamp(uv + vec2(offset * xScale, 0.0), 0.0, 1.0)).rgb;
       float brightness = linearToSrgbScalar(max(s.r, max(s.g, s.b)));
       float weight = smoothstep(0.66, 0.84, brightness);
       if(weight > 0.0) {
@@ -102,7 +109,8 @@ void main() {
     }
     streak /= 14.0;
     streak *= vec3(0.45, 0.78, 1.0);
-    color += streak * uAnamorphicStreaks;
+    vec3 light = max(streak * uAnamorphicStreaks, vec3(0.0));
+    color += (1.0 - clamp(color, 0.0, 1.0)) * (1.0 - exp(-light));
   }
   
   if (uGodLightStrength > 0.0) {
@@ -129,16 +137,15 @@ void main() {
     vec3 viewDir = vec3(0.0, 0.0, 1.0);
     vec3 reflectDir = reflect(-lightDir, normal);
     float spec = pow(max(dot(viewDir, reflectDir), 0.0), 32.0);
-    vec3 specularLight = uGodLightColor * spec * uGodLightSpecular * falloff;
+    vec3 specularLight = uGodLightColor * spec * uGodLightSpecular * falloff * uGodLightStrength;
     
     float edgeMag = length(vec2(right - l, t - bot));
     float rimFacing = 0.35 + 0.65 * max(dot(normalize(vec2(right - l, t - bot) + vec2(1e-5)), normalize(uGodLightPos - globalUv + vec2(1e-5))), 0.0);
     float rim = smoothstep(0.02, 0.22, edgeMag) * rimFacing * falloff;
     vec3 rimLight = uGodLightColor * rim * uGodLightRim * uGodLightStrength;
     
-    color += color * diffuseLight * 0.5;
-    color += specularLight * 0.3;
-    color += rimLight * 0.65;
+    vec3 light = max(color * diffuseLight * 0.5 + specularLight * 0.3 + rimLight * 0.65, vec3(0.0));
+    color += (1.0 - clamp(color, 0.0, 1.0)) * (1.0 - exp(-light));
   }
   
   if (uGrainStrength > 0.0) {
@@ -158,20 +165,25 @@ void main() {
       ? mix(uStockGrain.x, 1.0, smoothstep(0.0, 0.5, luma))
       : mix(1.0, uStockGrain.y, smoothstep(0.5, 1.0, luma));
     float grainAmount = uGrainStrength * (uStockGrain.x < 0.0 ? lumaResponse : shapedGrain);
-    color += (noise - 0.5) * grainAmount;
+    // Vary density with a common noise sample across channels. Fade
+    // continuously towards black and white instead of adding grey specks
+    // and clipping half the shadow distribution.
+    vec3 density = clamp(color, 0.0, 1.0);
+    float response = 0.40 / (0.11 + max(luma, 0.0));
+    color += (noise - 0.5) * grainAmount * response * density * (1.0 - density);
   }
 
   if (uVignette > 0.0) {
     vec2 dist = globalUv - 0.5;
-    float vignette = smoothstep(0.8, 0.25 * (1.0 - uVignette), length(dist));
+    float vignette = 1.0 - smoothstep(0.25 * (1.0 - uVignette), 0.8, length(dist));
     // Amount scales the darkening; the falloff shape alone made any value read as full strength.
     color *= mix(1.0, vignette, uVignette);
   }
 
-  if (uFilmBorder > 0.5) {
+  if (uFilmBorder > 0.0) {
     vec2 border = step(vec2(0.02), globalUv) * step(globalUv, vec2(0.98));
     float box = border.x * border.y;
-    color *= box;
+    color *= mix(1.0, box, clamp(uFilmBorder, 0.0, 1.0));
   }
 
   gl_FragColor = vec4(color, texture2D(tDiffuse, uv).a);
@@ -238,7 +250,7 @@ export class OpticalFXPass extends RenderPass {
     
     this.material.uniforms.uVignette.value = vignette;
     this.material.uniforms.uAberration.value = aberration;
-    this.material.uniforms.uFilmBorder.value = filmBorder ? 1.0 : 0.0;
+    this.material.uniforms.uFilmBorder.value = filmBorder ? (settings.filmBorderStrength ?? 1) : 0;
     this.material.uniforms.uAnamorphicStreaks.value = anamorphicStreaks;
     this.material.uniforms.uGrainStrength.value = grain;
     this.material.uniforms.uStockGrain.value.set(settings.filmStock?.shadowGrain ?? -1, settings.filmStock?.highlightGrain ?? -1);

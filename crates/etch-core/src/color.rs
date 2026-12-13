@@ -13,8 +13,24 @@ pub fn import_profiled_rgba(rgba: Vec<u8>, icc: &[u8]) -> Result<Vec<u8>, moxcms
         prefer_fixed_point: false,
         ..Default::default()
     };
-    let transform = source.create_transform_8bit(Layout::Rgba, &target, Layout::Rgba, options)?;
-    let mut output = vec![0; rgba.len()];
-    transform.transform(&rgba, &mut output)?;
+    // Keep dark tones precise through the profile transform. Rounding the
+    // transfer curve to 8 bits early is especially visible after a film lift.
+    let transform = source.create_transform_16bit(Layout::Rgba, &target, Layout::Rgba, options)?;
+    let mut output = rgba;
+    const BLOCK: usize = 4 * 16_384;
+    let mut input = vec![0u16; BLOCK.min(output.len())];
+    let mut converted = vec![0u16; input.len()];
+    for block in output.chunks_mut(BLOCK) {
+        let n = block.len();
+        for (dst, src) in input.iter_mut().zip(block.iter()) {
+            *dst = u16::from(*src) * 257;
+        }
+        transform.transform(&input[..n], &mut converted[..n])?;
+        for (i, dst) in block.iter_mut().enumerate() {
+            if i % 4 != 3 {
+                *dst = ((u32::from(converted[i]) + 128) / 257) as u8;
+            }
+        }
+    }
     Ok(output)
 }

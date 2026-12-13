@@ -44,6 +44,23 @@ impl Default for Crop {
 /// The color mixer's eight hue bands, in `EditorSettings` order and naming.
 pub const MIXER_BANDS: [&str; 8] = ["Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple", "Magenta"];
 
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FilmStock {
+    pub shadow_grain: f32,
+    pub highlight_grain: f32,
+    pub halo_color: String,
+    pub exposure_shift: f32,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Exposure {
+    pub x: f32, pub y: f32, pub scale: f32, pub angle: f32,
+    pub opacity: f32, pub blend: String, pub mask_plate_id: Option<String>,
+    pub luminance: Option<f32>, pub feather: f32,
+}
+
 /// The editor's settings fields this pass reads, named as in `EditorSettings`
 /// (app/types/editor.ts) so the editor can send its settings object unchanged.
 /// Anything missing takes the editor's default.
@@ -71,6 +88,7 @@ pub struct DevelopSettings {
     pub film_gamma: f32,
     pub color_crossover: f32,
     pub luma_desat: f32,
+    pub light_curve: bool,
     pub curve_points: CurvePoints,
     // Color mixer: hue, saturation and luminance per band.
     pub hsl_red_hue: f32,
@@ -113,6 +131,8 @@ pub struct DevelopSettings {
     pub anamorphic_distortion: f32,
     // Global passes (post.rs): film looks, halation, bloom, optical effects, sharpening.
     /// Film look id from the web's `FILM_EMULATIONS`.
+    pub film_stock: Option<FilmStock>,
+    pub second_exposure: Option<Exposure>,
     pub film_emulation: String,
     pub film_emulation_strength: f32,
     pub halation: f32,
@@ -125,6 +145,7 @@ pub struct DevelopSettings {
     pub vignette: f32,
     pub aberration: f32,
     pub film_border: bool,
+    pub film_border_strength: f32,
     pub anamorphic_streaks: f32,
     pub god_light_strength: f32,
     pub god_light_x: f32,
@@ -136,6 +157,7 @@ pub struct DevelopSettings {
     pub god_light_rim: f32,
     pub god_light_falloff: f32,
     pub sharpness: f32,
+    pub noise_reduction: f32,
     pub structure: f32,
     /// Local adjustments (`adjustmentLayers`) and the masks they reference.
     pub adjustment_layers: Vec<crate::masks::AdjustmentLayer>,
@@ -182,6 +204,7 @@ impl Default for DevelopSettings {
             film_gamma: 1.0,
             color_crossover: 0.0,
             luma_desat: 0.0,
+            light_curve: false,
             curve_points: CurvePoints::default(),
             hsl_red_hue: 0.0,
             hsl_red_sat: 0.0,
@@ -226,10 +249,13 @@ impl Default for DevelopSettings {
             bloom: 0.0,
             bloom_threshold: 0.8,
             bloom_radius: 1.0,
+            film_stock: None,
+            second_exposure: None,
             grain: 0.0,
             vignette: 0.0,
             aberration: 0.0,
             film_border: false,
+            film_border_strength: 1.0,
             anamorphic_streaks: 0.0,
             god_light_strength: 0.0,
             god_light_x: 0.5,
@@ -241,6 +267,7 @@ impl Default for DevelopSettings {
             god_light_rim: 0.0,
             god_light_falloff: 1.0,
             sharpness: 0.0,
+            noise_reduction: 0.0,
             structure: 0.0,
             adjustment_layers: Vec::new(),
             masks: Vec::new(),
@@ -268,6 +295,10 @@ impl GradeKind {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct GradeNodeInput {
+    #[serde(rename="mixWithPrevious")]
+    pub mix: Option<String>,
+    #[serde(rename="maskPlateId")]
+    pub mask: Option<String>,
     pub kind: GradeKind,
     pub opacity: f32,
     /// Effective settings resolved by the same override logic as WebGL.
@@ -276,6 +307,8 @@ pub struct GradeNodeInput {
 
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct GradeStep {
+    pub mix: Option<String>,
+    pub mask: Option<String>,
     pub kind: GradeKind,
     pub opacity: f32,
     pub shader: DevelopParams,
@@ -307,7 +340,7 @@ pub struct DevelopParams {
     pub film_gamma: f32,
     pub color_crossover: f32,
     pub luma_desat: f32,
-    pub _pad: f32,
+    pub light_curve: f32,
     /// Clip-space placement of the photo: left, bottom, right, top.
     pub rect: [f32; 4],
     /// Per mixer band: hue shift (radians), chroma offset, lightness offset, unused.
@@ -316,7 +349,7 @@ pub struct DevelopParams {
     pub grading: [[f32; 4]; 3],
     /// Grading balance, skin protection, tone curve on, mixer on.
     pub switches: [f32; 4],
-    /// Grading on, then unused.
+    /// Grading on, local sharpness, local structure, local noise reduction.
     pub switches2: [f32; 4],
     /// Creative LUT: strength, size, on, unused. The engine fills size and on.
     pub lut: [f32; 4],
@@ -377,7 +410,7 @@ impl From<&DevelopSettings> for DevelopParams {
             film_gamma: s.film_gamma,
             color_crossover: s.color_crossover,
             luma_desat: s.luma_desat,
-            _pad: 0.0,
+            light_curve: flag(s.light_curve),
             rect: [-1.0, -1.0, 1.0, 1.0],
             mixer: s.mixer().map(|[hue, sat, lum]| [hue * MIXER_HUE_SCALE, sat, lum * MIXER_LIGHTNESS_SCALE, 0.0]),
             grading: [g.shadows, g.midtones, g.highlights].map(|wheel| [wheel.h * std::f32::consts::TAU, wheel.s, wheel.l, 0.0]),
@@ -410,6 +443,7 @@ fn flag(on: bool) -> f32 {
 /// Shader parameters plus the tone-curve table they read, and any adjustment layers.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreparedEdit {
+    pub second_exposure: Option<Exposure>,
     pub params: DevelopParams,
     /// RGBA curve table (see `CurvePoints::table`); `None` when the curves are straight lines.
     pub curve_table: Option<Vec<f32>>,
@@ -437,7 +471,7 @@ impl PreparedEdit {
                 let relief = if params.god[0] > 0.0 { 1.0 / 480.0 } else { 0.0 };
                 let streaks = if params.optical2[1] > 0.0 { 0.10 } else { 0.0 };
                 reach[0] += params.optical[3].max(0.0) + streaks + relief;
-                reach[1] += relief;
+                reach[1] += params.optical[3].max(0.0) + relief;
             } else if matches!(step, PostStep::Sharpen) && params.sharpen[1].abs() > 0.001 {
                 reach[0] += 0.005;
                 reach[1] += 0.005;
@@ -448,8 +482,20 @@ impl PreparedEdit {
         } else {
             for step in &self.post.steps { add(step, &self.post.params); }
         }
+        // Each enabled stack can sample its predecessor, including when
+        // a saved grade invokes the same stack more than once.
+        let stacks = self.grade_nodes.as_ref().map_or(1, |nodes| {
+            nodes.iter().filter(|node| node.kind == GradeKind::PlateComposite).count()
+        });
+        for _ in 0..stacks {
+            for plate in self.plates.iter().filter(|plate| plate.opacity > 0.0) {
+                if plate.edit.post.steps.iter().any(|s| matches!(s, PostStep::Sharpen)) {
+                    add(&PostStep::Sharpen, &plate.edit.post.params);
+                }
+            }
+        }
         crate::preview::PreviewEffects {
-            full_frame: !self.creative.is_empty(),
+            full_frame: !self.creative.is_empty() || self.second_exposure.is_some(),
             local_padding: padding.min(1024.0) as u32,
             relative_reach: reach,
         }
@@ -505,8 +551,8 @@ impl PreparedEdit {
             if stage.is_none() && matches!(node.kind, GradeKind::Film | GradeKind::Halation | GradeKind::Bloom | GradeKind::Optical | GradeKind::Sharpen) {
                 return None;
             }
-            Some(GradeStep { kind: node.kind, opacity: node.opacity, shader: DevelopParams::from(effective), post: stage.map(|step| (*step, effects.params)), shares_global_settings: node.settings.is_none() })
+            Some(GradeStep { mix: node.mix.clone(), mask: node.mask.clone(), kind: node.kind, opacity: node.opacity, shader: DevelopParams::from(effective), post: stage.map(|step| (*step, effects.params)), shares_global_settings: node.settings.is_none() })
         }).collect());
-        Self { params, curve_table, plates, post, creative, grade_nodes }
+        Self { params, curve_table, plates, post, creative, grade_nodes, second_exposure: settings.second_exposure.clone().filter(|s| s.opacity > 0.0) }
     }
 }

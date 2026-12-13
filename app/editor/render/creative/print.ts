@@ -9,7 +9,7 @@ export const print = {
     return tone(circle((p-c)/width,0.45*sqrt(lightAt(c))*(0.55+detail*0.65)));
   `,
   braille: `
-    vec2 q=p/(width*0.29); vec2 id=floor(q);
+    vec2 q=stableCell(p/(width*0.29)); vec2 id=floor(q);
     vec2 inCell=mod(id,vec2(3.0,5.0));
     float gaps=step(inCell.x,1.0)*step(inCell.y,3.0);
     float on=step(0.7-detail*0.44,lightAt((id+0.5)*width*0.29));
@@ -17,12 +17,13 @@ export const print = {
   `,
   "pixel-art": `return quantize(pixelSrc(grid(width)),2.0+floor(detail*27.0));`,
   mosaic: `
-    vec2 q=fract(p/width)-0.5;
-    vec3 c=pixelSrc(grid(width));
+    vec2 tile=stableCell(p/width);
+    vec2 q=fract(tile)-0.5;
+    vec3 c=pixelSrc((floor(tile)+0.5)*width);
     return mix(c*0.22,c,box(q,vec2(0.49-detail*0.11),0.02));
   `,
   lego: `
-    vec2 q=fract(p/width)-0.5;
+    vec2 q=fract(stableCell(p/width))-0.5;
     vec3 c=quantize(pixelSrc(grid(width)),7.0);
     float brick=box(q,vec2(0.48),0.06);
     float stud=circle(q,0.27);
@@ -46,13 +47,17 @@ export const print = {
     return pixelSrc(h*width)*mix(0.42,1.0,edge(hexDist(q-h),0.49-detail*0.055));
   `,
   "led-matrix": `
-    vec2 q=p/width; vec3 c=pixelSrc(grid(width)); float y=gray(c), r=length(fract(q)-0.5);
+    vec2 q=stableCell(p/width); vec3 c=pixelSrc(grid(width)); float y=gray(c), r=length(fract(q)-0.5);
     vec3 bulb=mix(uLight,c,0.43);
     return uShadow+bulb*y*(edge(r,0.30)*0.87+exp(-r*r*12.0)*detail*0.76);
   `,
-  dither: `return texture2D(tPattern,uv).rgb;`,
+  dither: `return rasterSample();`,
   stippling: `
-    vec2 q=p/(width*0.48); vec2 i=floor(q);
+    // 0.48 / 720 = 1 / 1500. Use the exact ratio, then stabilize
+    // boundary decisions against reciprocal rounding on different GPUs.
+    vec2 q=p*1500.0/max(720.0,uSizePx*unit);
+    q=floor(q*1024.0+0.5)/1024.0;
+    vec2 i=floor(q);
     vec2 spot=0.14+0.72*hash2(i);
     float density=1.0-lightAt((i+spot)*width*0.48);
     return ink(circle(fract(q)-spot,0.44*sqrt(density)*(0.64+detail*0.7))*step(hash(i+0.5)*0.46,density));

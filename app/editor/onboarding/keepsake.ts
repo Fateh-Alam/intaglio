@@ -64,7 +64,7 @@ export function clearPhraseFromLocation(): void {
   if (!params.has("k")) return;
   params.delete("k");
   url.hash = params.toString();
-  window.history.replaceState(window.history.state, "", url);
+  window.history.replaceState(window.history.state, "", url.href);
 }
 
 const PENDING = "silvergrain:first-light:pending";

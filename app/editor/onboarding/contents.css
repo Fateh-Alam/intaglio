@@ -1,0 +1,211 @@
+/* A mounted proof on the left. The contact list and film share the same clock. */
+.op .op-index.ci-index {
+  --gap: clamp(22px, 2.4vw, 36px);
+  width: min(1100px, 92vw);
+  height: min(748px, 88dvh);
+  max-height: none;
+  max-width: none;
+  padding: 0;
+  border-radius: 28px;
+  background: #1b1b1e;
+  box-shadow: 0 32px 100px #0009, inset 0 1px #fff1;
+  border-color: #ffffff1c;
+}
+.op .ci-index[open] {display: grid; grid-template-columns: 41% minmax(0,1fr); grid-template-rows: minmax(0,1fr)}
+.op .ci-index::backdrop {backdrop-filter: blur(18px); background-color: #0d0c0ede}
+.ci-proof {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-width: 0;
+  padding: var(--gap);
+  gap: clamp(20px, 3.2vh, 32px);
+  border-right: 1px solid #ffffff14;
+  color: #211c1e;
+  background: linear-gradient(136deg,#fff9e9,#e7dbc6);
+  box-shadow: inset -2px 0 2px #61421b70, inset 0 1px 1px #fff;
+}
+.ci-mount {container-type: size; display: grid; place-items: center}
+.ci-strip {
+  position: relative;
+  width: min(100cqw, 72cqh);
+  aspect-ratio: 4/5.55;
+  background: linear-gradient(125deg,#211313,#2e1d19 52%,#100f12);
+  rotate: -1.8deg;
+  border-radius: 4px;
+  box-shadow: 0 1px 0 #fff2, 0 -1px 1px #ffffff21, 0 12px 24px #08070766;
+  overflow: hidden;
+  container-type: inline-size;
+}
+.ci-holes {position: absolute; inset: 0; width: 100%; height: 100%; fill: #f4e9d4; filter: drop-shadow(0 1px 1px #fff7)}
+.ci-print {
+  position: absolute;
+  inset: 6.5% 1.8%;
+  border-radius: 3px;
+  background: url("/demo.jpg") center / cover;
+  overflow: hidden;
+}
+.ci-print > canvas {position: absolute; inset: 0; width: 100%; height: 100%}
+.ci-print .ci-title {
+  position: absolute;
+  inset: 0 0 auto;
+  padding: 6% 0 17%;
+  background: linear-gradient(#16131bdd, #16131b89 52%, transparent);
+  font: 480 19cqw/.98 var(--font-brand-serif), Georgia, serif;
+  letter-spacing: -.04em;
+  color: var(--paper);
+  text-align: center;
+  text-shadow: 0 1px 12px #20130440;
+}
+.ci-print:is([data-proof="archive"],[data-proof="portable"]) {background: #252320}
+.ci-print:is([data-proof="archive"],[data-proof="portable"]) > canvas {display: none}
+.ci-print .op-packet {scale: .83}
+.ci-caption {min-height: 120px; align-self: start}
+.ci-caption h2 {
+  font-family: var(--font-brand-serif),Georgia,serif;
+  font-weight: 510;
+  color: #211b1d;
+  font-size: clamp(26px, min(3.15vw,4.9vh), 43px);
+  letter-spacing: -.052em;
+  line-height: 1.04;
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.ci-caption p {
+  margin: 11px 0 0;
+  font-size: clamp(15px, 1.2vw, 17px);
+  font-weight: 500;
+  line-height: 1.36;
+  letter-spacing: -.022em;
+  color: #463d39;
+  text-wrap: balance;
+}
+.ci-browser {display: flex; flex-direction: column; min-height: 0; padding: var(--gap) var(--gap) 0}
+.ci-search, .ci-search label, .ci-sections {display: flex; align-items: center; gap: 14px; flex: none}
+.ci-search label {
+  padding-inline: 16px;
+  min-width: 0;
+  flex: 1;
+  height: 49px;
+  border-radius: 16px;
+  background: #111113;
+  box-shadow: 0 1px 0 #ffffff1a, inset 0 2px 6px #0007;
+  color: #b8b4ae;
+}
+.ci-search label:focus-within {color: #ff7b54; box-shadow: 0 0 0 1px #d2c7b59c, inset 0 2px 6px #0007}
+.op .ci-search input, .op .ci-search input:focus-visible {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  min-height: 42px;
+  background: transparent;
+  color: var(--paper);
+  font: inherit;
+  font-size: clamp(16px, 1.29vw, 19px);
+  font-weight: 500;
+  outline: none;
+  letter-spacing: -.03em;
+  user-select: text;
+}
+.ci-search input::placeholder {color: #b3afab; opacity: 1}
+.op .ci-search button {width: 41px; height: 41px; border-radius: 50%; background: #2b2a2c; color: #e8e3da}
+.op .ci-search button:hover {background: #38363a; color: white}
+.ci-sections {
+  gap: 5px;
+  justify-content: space-between;
+  padding-block: 16px 14px;
+  border-bottom: 1px solid #ffffff20;
+}
+.op .ci-index .ci-sections button {
+  padding: 0 4px;
+  min-height: 38px;
+  font-size: clamp(14px, 1.14vw, 16px);
+  color: #c1bfbc;
+  font-weight: 590;
+  white-space: nowrap;
+  position: relative;
+}
+.op .ci-index .ci-sections button{flex:1; border-radius:10px}
+.op .ci-index .ci-sections button:hover {color: var(--paper);background:#343138}
+.op .ci-index .ci-sections button[aria-pressed=true]{
+  color:#251d18;
+  background:#fff2d9;
+  box-shadow:inset .5px 1px 1px white,inset -1px -2px 2px #74492960,0 2px 5px #0807096b
+}
+.op .ci-list {
+  margin-inline: -6px calc(-1 * var(--gap));
+  padding: 16px calc(var(--gap) - 6px) var(--gap) 6px;
+  scrollbar-gutter: stable;
+  scrollbar-color: #636267 transparent;
+  scrollbar-width: thin;
+}
+.op .ci-list h3 {
+  margin: 0;
+  padding: 23px 12px 10px;
+  font-size: 15px;
+  letter-spacing: -.02em;
+  line-height: 1.2;
+  color: #ff8963;
+}
+.op .ci-list > div:first-child h3 {padding-top: 5px}
+.op .ci-index .ci-list button {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 6px 15px 6px 10px;
+  min-height: clamp(42px, 5.7vh, 52px);
+  letter-spacing: -.025em;
+  line-height: 1.2;
+  font-size: clamp(15px, 1.23vw, 18px);
+  font-weight: 535;
+  margin-block: 1px;
+  color: #e5e1dc;
+  transition: background .12s, color .12s;
+}
+.op .ci-list button time {margin-left: auto; font-size: 15px; font-weight: 500; color: #b2afaf; font-variant-numeric: tabular-nums}
+.op .ci-list button i {margin-left: auto; width: 32px; height: 20px; border-radius: 5px; box-shadow: inset 0 0 0 1px #ffffff29}
+.op .ci-list button span {
+  display: grid; place-items: center; width: 26px; height: 26px; flex: none;
+  border-radius: 50%;
+  color: #969393;
+}
+.op .ci-list button span svg {color: inherit}
+.op .ci-list button[aria-current] span {color: #ff7952}
+.op .ci-list button[data-shown] {background: #353436; color: var(--paper)}
+.op .ci-list button[data-shown] span {
+  background: var(--heat);
+  box-shadow: inset 1px 1px 2px #ffffff69, inset -1px -2px 2px #74110152, 0 2px 5px #0004;
+  color: #151518;
+}
+.op .ci-list button[data-shown] time {color: var(--paper)}
+.op .ci-index .ci-list button:focus-visible {outline: 2px solid #ff8867; outline-offset: -2px}
+.op .ci-index .ci-list .ci-empty {font-size: 17px; padding: 20px 4px}
+.op .ci-index .ci-list .ci-empty button {width: fit-content; color: #ff8963; padding: 8px 0}
+@media (max-width: 930px) {
+  .op .op-index.ci-index {width: 96vw; grid-template-columns: 37% minmax(0,1fr); --gap: 16px}
+  .ci-caption {min-height: 130px}
+  .ci-caption h2 {font-size: 25px}
+  .ci-caption p {font-size: 14px}
+  .op .ci-index .ci-sections button {font-size: 13px; padding: 0}
+}
+@media (max-width: 760px) {
+  .op .op-index.ci-index {grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); height: 96dvh; border-radius: 20px}
+  .ci-browser {min-width: 0}
+  .ci-proof {display: flex; align-items: center; gap: 17px; padding-bottom: 16px; border: 0; border-bottom: 1px solid #ffffff15}
+  .ci-mount {width: clamp(68px, 19vw, 106px); aspect-ratio: 4/5.55; flex: none}
+  .ci-strip {width: 100%}
+  .ci-caption {min-height: 0; align-self: center}
+  .ci-caption h2 {font-size: 23px}
+  .ci-caption p {max-height: 5.45em; overflow: auto; margin-top: 7px}
+  .ci-sections {overflow-x: auto; scrollbar-width: none; gap: 10px; padding: 6px 3px; margin-inline: -3px}
+  .op .ci-index .ci-sections button {padding-inline: 8px}
+  .ci-search {gap: 10px}
+  .ci-search label {padding-inline: 12px; gap: 8px; height: 43px}
+}
+@media (max-height: 550px) {
+  .op .op-index.ci-index {grid-template-columns: minmax(0,1fr); grid-template-rows: minmax(0,1fr); height: 97dvh}
+  .ci-proof {display: none}
+}
+@media (prefers-reduced-motion: reduce) {
+  .op .ci-index .ci-list button {transition: none}
+}

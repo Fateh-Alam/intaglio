@@ -50,14 +50,16 @@ export function relatedPages(item: Lesson) {
 
 // Prompt for a prediction first. Answers are kept with the lesson in the offline book too.
 export const questions: Record<string, [string, string]> = {
+  subject: ["A dark road joins the shadow under a car. How can you keep a new effect off the road?", "Mark the road with Background and keep your Foreground strokes inside the car. Inspect the overlay and erase any remaining spill before assigning the mask."],
+  "photo-tools": ["A tree appears twice in an exposure merge. What should you check first?", "Check Auto-align frames and look for branches moving between shots. Try Reduce ghosts with the sharpest exposure open as your reference."],
   "first-edit": ["The wall looks right but the wheel is still too dark. What would you try next?", "Raise Shadows a little. Exposure brightens the wall as well, while Shadows concentrates on the dark parts of the wheel."],
   open: ["Why might a RAW file look flatter than the JPEG beside it?", "The camera has already chosen contrast and color for the JPEG. A RAW file still needs an interpretation of the recorded light."],
   workspace: ["A control is grey and won’t move. What should you check before resetting anything?", "Look for the setting that turns on the effect. Bloom spread, for example, needs some Bloom before there is any glow to spread."],
-  tour: ["You want to repeat the introduction without disturbing a project. Where do you start?", "Save the project, return to the start screen and choose Take the tour. The sample is a safe place to try each idea."],
+  tour: ["You want to repeat the introduction without disturbing a project. Where do you start?", "On Mac, choose Replay First Light from the start screen or search for it in the editor. The film uses a separate sample."],
   performance: ["A texture looks soft when the photo fits the window. How can you tell if it will survive export?", "Compare at 100% and inspect a small test export at actual size. Fitting the whole picture into a small space blends fine detail together."],
-  projects: ["Which file lets you move a caption tomorrow?", "Open the .etch project. An exported image contains the finished pixels, so its caption can no longer be moved as a separate layer."],
+  projects: ["Which file lets you move a caption tomorrow?", "Open the .silvergrain project. An exported image contains the finished pixels, so its caption can no longer be moved as a separate layer."],
   offline: ["You’re about to travel without internet. What should you test while still at home?", "Open the tools and save a project locally. Disconnect briefly and check the editor, project and intended export on that device. Keep the downloaded handbook as a separate copy."],
-  mac: ["A project disappeared from Open Recent after you renamed it. Where is the edit?", "Open the renamed .etch file from Finder. The recent list remembers where the file was, while the project carries the edits."],
+  mac: ["A project disappeared from Open Recent after you renamed it. Where is the edit?", "Open the renamed .silvergrain file from Finder. The recent list remembers where the file was, while the project carries the edits."],
   compare: ["When is Fit more useful than 100%?", "Fit shows the balance of the whole picture. Use 100% to check small details like a grain pattern or the edge of a mask."],
   histogram: ["A night scene has a large peak near the left edge. Must you brighten it?", "It may simply have many dark pixels. Check the important shadows with J and look for detail where you need it. A dark sky can stay dark."],
   history: ["How can you explore a second look and still find the first one later?", "Save a named version before starting the second edit. Save the project as well so the comparison survives closing the photo."],
