@@ -2,6 +2,24 @@
   "drafts": [],
   "entries": [
     {
+      "id": "mac-rc-10",
+      "date": "2026-12-14",
+      "kind": "Release",
+      "area": "Mac",
+      "version": "1.0.0-rc.10",
+      "title": "Silvergrain in Check for Updates",
+      "summary": "The Mac release candidate is available from Etch → Check for Updates. Save your project before you choose Install and Restart.",
+      "details": [
+        "First Light introduces the two interfaces. Try the eight Darkroom looks, adjust a grade, then save the original and the edit in one .silvergrain project.",
+        "The published disk image is for Apple silicon Macs running macOS 13 or later. The application keeps its Etch name in Applications. It uses an ad hoc Mac signature without Apple notarization.",
+        "The updater offered the signed archive to the rc.2 test client. The public manifest, archive and disk image matched the local build. The download test stopped before installation."
+      ],
+      "commits": [
+        "865c2b60361f",
+        "268fa30e302d"
+      ]
+    },
+    {
       "id": "matte",
       "date": "2026-12-14",
       "kind": "Added",

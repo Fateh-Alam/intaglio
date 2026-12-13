@@ -12,6 +12,18 @@ Dates follow development in Asia/Karachi. Only entries with a GitHub release lin
 
 ## December 2026
 
+### 2026-12-14 · Silvergrain in Check for Updates
+
+**Mac · Release** · [v1.0.0-rc.10](https://github.com/Fateh-Alam/intaglio/releases/tag/v1.0.0-rc.10)
+
+The Mac release candidate is available from Etch → Check for Updates. Save your project before you choose Install and Restart.
+
+- First Light introduces the two interfaces. Try the eight Darkroom looks, adjust a grade, then save the original and the edit in one .silvergrain project.
+- The published disk image is for Apple silicon Macs running macOS 13 or later. The application keeps its Etch name in Applications. It uses an ad hoc Mac signature without Apple notarization.
+- The updater offered the signed archive to the rc.2 test client. The public manifest, archive and disk image matched the local build. The download test stopped before installation.
+
+Source · [865c2b6](https://github.com/Fateh-Alam/intaglio/commit/865c2b60361f) · [268fa30](https://github.com/Fateh-Alam/intaglio/commit/268fa30e302d)
+
 ### 2026-12-14 · Personality and Deadass
 
 **Studio · Added**
