@@ -18,6 +18,8 @@ import { useShellCommands } from "./shell/useShellCommands";
 import { useDesktopBridge } from "./shell/useDesktopBridge";
 import { TopBar } from "./shell/TopBar";
 import { PhotoCanvas } from "./shell/PhotoCanvas";
+import type { PhotoDestination } from "./shell/EffectsTab";
+import { useSwitchRightMode } from "./shell/useSwitchRightMode";
 import { LeftPanel, RightPanel } from "./shell/SidePanels";
 import { EditorModals } from "./shell/EditorModals";
 import { useNativeViewportBenchmark } from "./render/nativeViewportBenchmark";
@@ -88,7 +90,27 @@ function EditorLayout() {
   };
   const [reader, setReader] = React.useState<GuideState | null>(null);
   const showReader = () => setReader({ id: reader?.id ?? "first-edit", pinned: false });
+  const changeMode = useSwitchRightMode();
+  const openPhotoDestination = (destination: PhotoDestination) => {
+    shell.setPanelsHidden(false);
+    shell.setPreview(null);
+    if (destination === "exposure") return openStudio("exposure");
+    if (destination === "film") {
+      shell.setLeftTab("looks");
+      shell.setLeftOpen(true);
+      return;
+    }
+    shell.setLeftOpen(false);
+    if (destination === "halation") setDevelopFocus("effects");
+    changeMode(destination === "text" ? "text" : "develop");
+  };
   const commands = [...appCommands, {
+    id: "double-exposure", title: "Double Exposure", section: "Looks", disabled: !imageSrc,
+    keywords: ["blend", "second photo", "overlay"], run: () => openPhotoDestination("exposure"),
+  }, {
+    id: "lens-halation", title: "Halation and Bloom", section: "Develop", disabled: !imageSrc,
+    keywords: ["light", "optics"], run: () => openPhotoDestination("halation"),
+  }, {
     id: "silvergrain-guide", title: "Silvergrain guide", section: "Help", keywords: ["tutorials", "docs", "learn", "practice"], run: showReader,
   }, ...useShellCommands(STUDIO_ENABLED ? {
     open: () => openStudio(), intro: () => setIntro(true), guide: () => setGuide(studioTool),
@@ -209,7 +231,10 @@ function EditorLayout() {
                 : "max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:max-w-[320px] max-md:border-r max-md:shadow-2xl"}`}
               aria-label="Editor library"
             >
-              <LeftPanel studio={STUDIO_ENABLED ? <StudioPanel tool={studioTool} setTool={setStudioTool} openGuide={setGuide} /> : undefined} />
+              <LeftPanel onPhotoDestination={openPhotoDestination} studio={
+                <StudioPanel exposureOnly={!STUDIO_ENABLED} tool={STUDIO_ENABLED ? studioTool : "exposure"} setTool={setStudioTool}
+                  openGuide={STUDIO_ENABLED ? setGuide : () => setReader({ id: "studio-exposure", pinned: false })} />
+              } />
             </motion.aside>
           )}
         </AnimatePresence>

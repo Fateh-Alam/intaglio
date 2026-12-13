@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { IconCheck, IconEye, IconPhoto, IconSearch } from "@tabler/icons-react";
+import { IconArrowUpRight, IconCheck, IconEye, IconPhoto, IconSearch } from "@tabler/icons-react";
 import { AnimatePresence } from "framer-motion";
 import type { EditorSettings } from "../../types/editor";
 import { Segmented, Switch } from "../../ui/Controls";
@@ -13,6 +13,23 @@ import { EffectThumbnailRenderer } from "../effects/effectThumbnails";
 import { CreativeEffectsStack } from "../effects/CreativeEffectsStack";
 import { useShell } from "./useShell";
 
+const destinations = [
+  ["film", "Film", "film stocks"],
+  ["halation", "Halation", "highlight glow"],
+  ["exposure", "Double Exposure", "blend overlay"],
+  ["text", "Text", "watermark caption"],
+] as const;
+export type PhotoDestination = (typeof destinations)[number][0];
+const photography = "Photography";
+const categories = [photography, ...EFFECT_GROUPS.filter(group => group !== photography)];
+const related = new Set(["bloom", "motion-blur", "aberration", "studio-frame"]);
+const aliases: Record<string, string> = {
+  "studio-frame": "frames border matte",
+  "black-white": "black and white b&w monochrome grayscale",
+  aberration: "color fringing",
+  "hdr-scape": "hdrscape tone mapping",
+};
+
 type Collection = "effects" | "looks";
 interface Item { id: string; name: string; group: string; layers: () => CreativeEffect[] }
 interface EffectPreview {
@@ -22,7 +39,15 @@ interface EffectPreview {
   held?: EffectPreview;
 }
 
-const EFFECT_ITEMS: readonly Item[] = EFFECTS.map((effect) => ({ id: effect.id, name: effect.name, group: effect.group, layers: () => [createEffect(effect.id)] }));
+const EFFECT_ITEMS: readonly Item[] = EFFECTS.map(({ id, name, group }) => ({
+  id, name, group,
+  layers: () => {
+    const layer = createEffect(id);
+    // Only start new library layers with a gentler highlight threshold.
+    // Existing recipes and documents keep their stored response.
+    return [id === "bloom" ? { ...layer, detail: 0.68, opacity: 0.32 } : layer];
+  },
+}));
 const LOOK_ITEMS: readonly Item[] = STUDIO_LOOKS.map((look) => ({ id: look.id, name: look.name, group: look.group, layers: () => createLookLayers(look) }));
 
 /** A thumbnail that renders only once it scrolls into view. */
@@ -52,7 +77,7 @@ function Thumbnail({ item, collection, renderer, onPointerEnter, onPointerLeave 
   }, [item, collection, renderer]);
   return (
     <span ref={ref} aria-hidden="true" onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave}
-      className="relative isolate grid size-14 shrink-0 place-items-center overflow-hidden rounded-[8px] bg-[var(--ui-raised)] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-inset after:ring-white/[0.12]">
+      className="sg-effect-sample relative isolate grid size-14 shrink-0 place-items-center overflow-hidden rounded-[8px] bg-[var(--ui-raised)] after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-inset after:ring-white/[0.12]">
       {url
         // eslint-disable-next-line @next/next/no-img-element
         ? <img src={url} alt="" className="absolute inset-0 size-full object-cover" draggable={false} />
@@ -62,7 +87,7 @@ function Thumbnail({ item, collection, renderer, onPointerEnter, onPointerLeave 
 }
 
 /** Browse effects and Studio looks. Hover to preview, click to apply, or hold a preview with the eye. */
-export function EffectsTab() {
+export function EffectsTab({ onPhotoDestination }: { onPhotoDestination: (target: PhotoDestination) => void }) {
   const { settings, updateSettings, imageSrc, rawSource, gradeGraph } = useEditorState();
   const shell = useShell();
   const { focusEffectsSearch, setFocusEffectsSearch } = shell;
@@ -128,10 +153,13 @@ export function EffectsTab() {
 
   const groups = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    const items = (collection === "effects" ? EFFECT_ITEMS : LOOK_ITEMS).filter((item) =>
-      (!category || item.group === category) && (!needle || `${item.name} ${item.group}`.toLowerCase().includes(needle)));
+    const items = (collection === "effects" ? EFFECT_ITEMS : LOOK_ITEMS).filter((item) => {
+      const alsoPhoto = collection === "effects" && category === photography && related.has(item.id);
+      const terms = [item.name, item.group, aliases[item.id]].join(" ").toLowerCase();
+      return (!category || item.group === category || alsoPhoto) && (!needle || terms.includes(needle));
+    });
     return items.reduce<Record<string, Item[]>>((result, item) => {
-      (result[item.group] ??= []).push(item);
+      (result[category === photography ? photography : item.group] ??= []).push(item);
       return result;
     }, {});
   }, [category, collection, query]);
@@ -157,10 +185,13 @@ export function EffectsTab() {
     setEffectPreview(next);
   };
 
-  const empty = Object.keys(groups).length === 0;
+  const shortcuts = collection === "effects" && (!category || category === photography)
+    ? destinations.filter(([, name, terms]) => (name + " " + terms).toLowerCase().includes(query.trim().toLowerCase()))
+    : [];
+  const empty = !shortcuts.length && !Object.keys(groups).length;
 
   return (
-    <div className="flex h-full flex-col" onKeyDown={(event) => {
+    <div className="sg-effects flex h-full flex-col" onKeyDown={(event) => {
       if (event.key !== "Escape") return;
       if (activePreview) clearPreview();
       else if (event.target === searchRef.current && query) setQuery("");
@@ -168,7 +199,7 @@ export function EffectsTab() {
       event.preventDefault();
       event.stopPropagation();
     }}>
-      <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-2 px-3 pb-2 pt-1 md:grid-cols-1">
+      <div className="sg-effect-filters grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-2 px-3 pb-2 pt-1 md:grid-cols-1">
         <Segmented
           label="Effect collections"
           className="col-span-2 md:col-span-1"
@@ -176,7 +207,7 @@ export function EffectsTab() {
           onChange={(value) => { clearPreview(); setCategory(""); setCollection(value); }}
           options={[{ id: "effects", label: "Individual effects" }, { id: "looks", label: "Studio looks" }]}
         />
-        <label className="flex h-8 items-center gap-2 rounded-[8px] bg-black/30 px-2.5 ring-1 ring-inset ring-[var(--ui-line)] focus-within:ring-[var(--ui-accent)]">
+        <label className="sg-tool-search flex h-8 items-center gap-2 rounded-[8px] bg-black/30 px-2.5 ring-1 ring-inset ring-[var(--ui-line)] focus-within:ring-[var(--ui-accent)]">
           <IconSearch size={14} className="text-[var(--ui-text-3)]" />
           <input
             ref={searchRef}
@@ -192,7 +223,7 @@ export function EffectsTab() {
           onChange={(event) => { clearPreview(); setCategory(event.target.value); }}
           className="ui-focus h-8 min-w-0 w-full rounded-[8px] bg-[var(--ui-control)] px-2 text-[12px] text-[var(--ui-text)] ring-1 ring-inset ring-[var(--ui-line)] md:h-7">
           <option value="">All categories</option>
-          {(collection === "effects" ? EFFECT_GROUPS : STUDIO_GROUPS).map((group) => <option key={group}>{group}</option>)}
+          {(collection === "effects" ? categories : STUDIO_GROUPS).map((group) => <option key={group}>{group}</option>)}
         </select>
         {collection === "looks" && (
           <div className="col-span-2 md:col-span-1">
@@ -201,19 +232,28 @@ export function EffectsTab() {
         )}
       </div>
 
-      <div className="relative min-h-0 flex-1">
+      <div className="sg-effect-body relative min-h-0 flex-1">
         <div ref={resultsRef} role="list" aria-label="Effect results" className="ui-scroll h-full overflow-y-auto px-2"
           style={{ paddingBottom: resultPadding, scrollPaddingBottom: resultPadding }}>
+          {!!shortcuts.length && <div className="grid grid-cols-[minmax(0,1.36fr)_minmax(0,1fr)] gap-1.5 px-1 pb-2 pt-1" role="group" aria-label="Photo shortcuts">
+            {shortcuts.map(([target, name]) => (
+              <button key={target} type="button"
+                className="ui-focus flex min-h-9 min-w-0 items-center justify-between gap-1 rounded-lg bg-[var(--ui-control)] px-2 text-left text-xs text-[var(--ui-text)] hover:bg-[var(--ui-accent-soft)]"
+                onClick={() => { clearPreview(); onPhotoDestination(target); }}>
+                {name}<IconArrowUpRight size={13} className="shrink-0 opacity-60" aria-hidden />
+              </button>
+            ))}
+          </div>}
           {Object.entries(groups).map(([group, items]) => (
             <section key={group} className="mb-2" aria-label={group}>
-              <div className="bg-[var(--ui-panel)] px-1.5 py-2 text-[10.5px] font-medium uppercase tracking-[0.08em] text-[var(--ui-text-3)] md:sticky md:top-0 md:z-10">{group}</div>
+              <div className="sg-task-label bg-[var(--ui-panel)] px-1.5 py-2 text-[10.5px] font-medium uppercase tracking-[0.08em] text-[var(--ui-text-3)] md:sticky md:top-0 md:z-10">{group}</div>
               {items.map((item) => {
                 const added = collection === "effects" && inStack.has(item.id);
                 const active = activePreview?.id === item.id;
                 const held = heldPreview?.id === item.id;
                 return (
-                  <div key={item.id} role="listitem" className={`flex items-center gap-1 rounded-[9px] pr-1 transition-colors ${active ? "bg-[var(--ui-accent-soft)]" : "hover:bg-white/[0.05]"}`}>
-                    <button type="button" onClick={() => add(item)} className="ui-focus flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-[9px] p-1.5 text-left">
+                  <div key={item.id} role="listitem" data-preview={active || undefined} className={`flex items-center gap-1 rounded-[9px] pr-1 transition-colors ${active ? "bg-[var(--ui-accent-soft)]" : "hover:bg-white/[0.05]"}`}>
+                    <button type="button" onClick={() => add(item)} className="sg-effect-name ui-focus flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-[9px] p-1.5 text-left">
                       <Thumbnail item={item} collection={collection} renderer={renderer}
                         onPointerEnter={(event) => {
                           if (event.pointerType !== "touch") showPreview(item, "hover");

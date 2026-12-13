@@ -13,6 +13,7 @@ uniform sampler2D tPattern;
 uniform vec2 uSize;
 uniform float uOpacity, uSizePx, uDetail, uAngle, uPhase, uGlyphCount;
 uniform vec3 uShadow, uLight;
+uniform vec4 uTuning;
 uniform bool uInvert;
 varying vec2 vUv;
 
@@ -107,32 +108,71 @@ float screenDot(vec2 point, float theta, float spacing, float density) {
   vec2 q=rot(point,theta)/spacing;
   return circle(fract(q)-0.5,0.54*sqrt(sat(density))) * step(0.001,density);
 }
-vec3 blurLine(vec2 at,vec2 displacement) {
-  vec3 acc=vec3(0);
+// A rational S-curve preserves both endpoints. For -1 < slope < 1
+// it is monotone, with controllable midtone contrast and smooth shoulders.
+float printContrast(float y, float slope) {
+  float x=2.0*y-1.0;
+  return 0.5+0.5*x*(1.0+slope)/(1.0+slope*x*x);
+}
+// Preserve hue when a luminance change would push one channel out of gamut.
+vec3 relight(float y, float chroma) {
+  y=sat(y);
+  vec3 delta=base-vec3(lum);
+  float high=max(delta.r,max(delta.g,delta.b));
+  float low=-min(delta.r,min(delta.g,delta.b));
+  // Scale colour toward black or white as the tone shifts. A hard gamut
+  // clamp alone pins the darkest colour channel to zero across shadow detail.
+  float limit=min((1.0-y)/max(high,0.00001),y/max(low,0.00001));
+  float scale=(y<lum) ? y/max(lum,0.00001) : (1.0-y)/max(1.0-lum,0.00001);
+  return vec3(y)+delta*min(chroma*scale,limit);
+}
+// Shift the midtones without moving black or white.
+float printLight(float y,float shift) {
+  return y+0.8*shift*y*(1.0-y);
+}
+vec3 printChroma(vec3 c,float amount) {
+  return mix(c,vec3(gray(c)),-amount);
+}
+float edgeFalloff(vec2 position) {
+  return smoothstep(0.18,0.72,length(position-0.5));
+}
+vec3 streakBlur(vec2 at,vec2 displacement,float falloff) {
+  // Pair opposite samples so even very long streaks stay centered. Jitter
+  // within each stratum at large radii to suppress repeated ghost edges.
+  float jitter=(hash(floor(p))-0.5)*smoothstep(12.0,38.0,length(displacement));
+  vec3 sum=vec3(0);
   float total=0.0;
-  for (int i=-6;i<=6;i++) {
-    float t=float(i)/6.0;
-    float w=exp(-2.8*t*t);
-    acc+=src(at+t*displacement/uSize)*w;
-    total+=w;
+  for(int i=0;i<16;i++){
+    float t=(float(i)+0.5+jitter)/16.0;
+    vec2 d=t*displacement/uSize;
+    float w=exp(-5.6*falloff*t*t);
+    sum+=(src(reflected(at+d))+src(reflected(at-d)))*w;
+    total+=2.0*w;
   }
-  return acc/total;
+  return sum/total;
+}
+vec3 blurLine(vec2 at,vec2 displacement) {
+  return streakBlur(at,displacement,0.5);
+}
+vec3 gatedSample(vec2 at,float cutoff) {
+  vec3 c=src(reflected(at));
+  if(cutoff<0.0)return c;
+  return c*smoothstep(cutoff,min(cutoff+0.24,1.001),gray(c));
 }
 vec3 blurDisk(float radius, float cutoff) {
-  vec3 original=base;
-  vec3 sum=original*smoothstep(cutoff,min(cutoff+0.24,1.001),lum)*2.0;
-  float weight=2.0;
-  for(int ring=1;ring<=3;ring++){
-    float r=float(ring)/3.0;
-    float w=exp(-2.2*r*r);
-    for(int i=0;i<8;i++){
-      vec2 q=p+rot(vec2(r*radius,0),float(i)*PI/4.0+float(ring)*1.3);
-      vec3 c=pixelSrc(q);
-      sum+=c*smoothstep(cutoff,min(cutoff+0.24,1.001),gray(c))*w;
-      weight+=w;
-    }
+  // Equal-mass samples from a truncated 2D Gaussian. The golden-angle
+  // spiral avoids concentric replicas of highlights and a sharp center tap.
+  float seed=hash(floor(p))*smoothstep(2.0,12.0,radius);
+  vec2 dir=rot(vec2(1.0,0.0),seed*PI);
+  vec3 sum=vec3(0.0);
+  for(int i=0;i<18;i++){
+    float t=(float(i)+0.5)/18.0;
+    float r=sqrt(-0.24*log(1.0-0.9845*t));
+    vec2 d=dir*(r*radius)/uSize;
+    sum+=gatedSample(uv+d,cutoff)+gatedSample(uv-d,cutoff);
+    dir=vec2(-0.7373689*dir.x-0.6754903*dir.y,0.6754903*dir.x-0.7373689*dir.y);
   }
-  return sum/weight;
+  return sum/36.0;
 }
 vec3 rgbShift(vec2 shift) {
   return vec3(displaced(shift).r,base.g,displaced(-shift).b);

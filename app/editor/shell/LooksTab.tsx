@@ -2,6 +2,8 @@
 
 import React, { useMemo, useState } from "react";
 import { IconCheck, IconSearch } from "@tabler/icons-react";
+import { percentDisplay } from "../develop/tracks";
+import { DevSlider } from "../../ui/DevSlider";
 import { FILM_EMULATIONS, type FilmEmulation } from "../../lib/filmEmulations";
 import { PRESETS } from "../../lib/presets";
 import { applyRecipe } from "../../lib/recipeEngine";
@@ -52,10 +54,9 @@ export function LooksTab() {
     return PRESETS.filter((recipe) => !needle || `${recipe.name} ${recipe.description} ${recipe.tags.join(" ")}`.toLowerCase().includes(needle));
   }, [query]);
 
-  const filmPatch = (film: FilmEmulation) => ({
-    filmEmulation: film.id,
-    filmEmulationStrength: settings.filmEmulation === "none" ? 1 : settings.filmEmulationStrength,
-  });
+  const strength = settings.filmEmulation === "none" ? 1 : settings.filmEmulationStrength;
+  const filmPatch = (film: FilmEmulation) => ({ filmEmulation: film.id, filmEmulationStrength: strength });
+  const selectedFilm = FILM_EMULATIONS.find(film => film.id === settings.filmEmulation && film.id !== "none");
 
   return (
     <div className="flex h-full flex-col" onPointerLeave={() => shell.setPreview(null)}>
@@ -110,6 +111,20 @@ export function LooksTab() {
         {collection === "films" && Object.keys(films).length === 0 && <p className="px-2 py-8 text-center text-[12px] text-[var(--ui-text-3)]">No films match “{query}”.</p>}
         {collection === "recipes" && recipes.length === 0 && <p className="px-2 py-8 text-center text-[12px] text-[var(--ui-text-3)]">No recipes match “{query}”.</p>}
       </div>
+      {collection === "films" && selectedFilm && (
+        <div className="sg-look-amount ui-scroll max-h-[45%] shrink-0 overflow-y-auto px-3 py-2" onPointerEnter={() => shell.setPreview(null)}>
+          <DevSlider label={selectedFilm.name} value={strength} defaultValue={1} min={0} max={1}
+            onChange={filmEmulationStrength => updateSettings({ filmEmulationStrength }, "Film Amount")}
+            hint="Amount of the applied film stock" />
+          <details className="mt-1">
+            <summary className="ui-focus cursor-pointer py-1 text-[11px] text-[var(--ui-text-2)]">Grain &amp; halation</summary>
+            <DevSlider label="Film grain" value={settings.grain} min={0} max={0.5} defaultValue={0}
+              {...percentDisplay(200)} onChange={grain => updateSettings({ grain }, "Film grain")} />
+            <DevSlider label="Film halo" value={settings.halation} min={0} max={2} defaultValue={0}
+              {...percentDisplay(50)} onChange={halation => updateSettings({ halation }, "Film halo")} />
+          </details>
+        </div>
+      )}
     </div>
   );
 }

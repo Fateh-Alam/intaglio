@@ -192,7 +192,7 @@ export const lessons: Lesson[] = [
     "Bloom is a soft haze around a bright source. Halation adds a warm fringe like light reflecting inside photographic film. A street lamp against a dark wall makes the difference easy to see.", [
       "Raise Bloom alone. Open More and increase Bloom threshold until only the lamps qualify. A lower threshold lets less-bright surfaces glow too.",
       "Raise Bloom spread to extend the haze farther. Then bring Bloom down until nearby edges become distinct again.",
-      "Reset Bloom and repeat with Halation. Adjust Halation threshold and Halation spread while watching the colored edge of the lamp.",
+      "Reset Bloom and repeat with Halation. Compare Fine rim, Cinema and Ember under Halation profiles. Each sets the amount, threshold and spread together. Adjust Halation threshold and Halation spread while watching the colored edge of the lamp.",
       "For a wide-screen look, add a little Anamorphic streaks under Lens character. These horizontal blue lines work best when there are a few isolated lights."
     ], "If the entire frame looks foggy, raise the threshold. If nothing happens, raise the main strength first and lower the threshold. Spread only changes the reach of existing glow."),
   lens("texture", "Give a photo a film finish", "Edit → Film Response and Effects",
@@ -243,7 +243,7 @@ export const lessons: Lesson[] = [
       "Open Looks and search by name, mood or subject. Hover over a stock to preview and move away to compare. Click to apply.",
       "Compare Portrait 400 on skin, Velvet 50 on foliage and Press 400 for black and white. With a night scene try Tungsten 800T and look at the shadows.",
       "In Edit → Look, lower the Film Amount to mix the stock with your own edit. Choose None in Film stocks to take the stock off without resetting the other sliders.",
-      "Save your favorite treatment in Versions. Compare at Fit for color, then at 100% for texture. Add Grain separately if you want it."
+      "Save your favorite treatment in Versions. Compare at Fit for color, then at 100% for texture. Expand Grain & halation under the applied stock to change Film grain and Film halo. These affect the whole edit, even if you later remove the stock."
     ], "If the stock barely changes the photo, check Amount. A stock can inherit a low strength from the previous choice."),
   style("recipes", "Reuse a look on another picture", "Looks → Recipes or File → Save look",
     "A recipe can change several groups of sliders at once. Keep it as a .etchlook when you want the same treatment on a different photograph.", [
@@ -256,13 +256,15 @@ export const lessons: Lesson[] = [
   style("effects", "Stack and tune creative effects", "Left panel → Effects → Individual effects",
     "An effect is one treatment. A stack feeds the result of one treatment into the next. The left Effects library is separate from the grain and lens controls in Edit → Effects.", [
       "Search by name or choose a category. Hover over a thumbnail to preview or use its eye to hold a preview. Click the effect to add it. A preview alone won’t appear in a saved picture.",
+      "Choose Photography and add Motion Blur. Expand its layer and hover over the four previews. Select Rush for a zoom or Swirl for rotation. Under Fine tune, use Keep centre sharp or choose an existing mask. Base resets the style while keeping opacity, the mask and any caption.",
       "Try Pixelate followed by Edge Glow. Expand each row in Applied effects. Make the pixels large enough to see and adjust Glow width. Opacity blends that layer with the picture beneath.",
       "Move Edge Glow up with the arrow. Now details can glow before the blocks form. Compare both orders. Use the eye to bypass one layer and double-click a slider to reset that value.",
       "Remove a layer with its trash control. Clear applied effects removes the stack. Save a version before clearing several layers or replacing them with a look."
     ], "If a change is invisible, check the layer eye and Opacity. Temporarily hide later layers. A fully opaque finish can conceal the layer you are adjusting."),
   style("studio-looks", "Take apart a Studio look", "Effects → Studio looks",
-    "Studio looks are ready-made stacks. They are available in the Effects browser on the web as well as on Mac. The separate Creative Studio workspace is a Mac feature.", [
+    "Studio looks are ready-made stacks. They are available in the Effects browser on the web as well as on Mac. Find Double Exposure under Effects on either platform. The Mac Studio workspace also includes Motion Prints and custom film stocks.", [
       "Save a version and search Studio looks by category or name. Leave Add to current stack off if you want the look to replace existing effects. Turn it on to keep them underneath.",
+      "Choose Darkroom and try Carbon Print. Hide the frame and compare the layers one by one. These eight stacks leave your light and color adjustments in place.",
       "Preview a look and click to apply. Expand Applied effects. Switch off the last layer and work backward until you find what adds the color, border or texture you like.",
       "Reduce that layer’s Opacity, move it or delete it. If the look uses Studio Frame or Stamp Ink, replace the sample Caption. Save the result as a recipe with Creative Effect Stack included."
     ], "If you meant to add a look and your previous effects disappeared, undo, turn Add to current stack on and apply it again."),
@@ -307,7 +309,7 @@ export const lessons: Lesson[] = [
     ], "These are samples of the preview. A tiny highlight can escape the graph. Check the photo as well, and keep natural variation in skin and lighting."),
   words("titles", "Make a title card or caption", "Text → Title cards · T",
     "A title card arranges words in the frame. A layer is one independently editable piece of text. Try making a location card for a photograph from a trip.", [
-      "Finish the crop. Press T and choose a title card. Opening title gives the scene a name, Subtitled frame carries dialogue, Location card places the scene, End credits lists contributors and Poster combines a larger composition.",
+      "Finish the crop. Press T and choose a title card. Opening title gives the scene a name, Subtitled frame carries dialogue, Location card places the scene, End credits lists contributors and Poster combines a larger composition. Try Field note for a travel title, Imprint for a caption on a dark label or Cover line for an open sky.",
       "Select a row in Titles & captions or click the words on the image. Replace the text and choose a look. For credits, type roles in lowercase and names in capitals. Use two spaces between credits.",
       "Use Add text for another line with independent placement. Use the eye to hide a layer. Extra layers can be deleted. Drag the text to move it. It snaps at the center. Use arrows to nudge, Shift for larger steps and Enter to edit.",
       "For a caption aim for at most two lines of 42 characters each. Check the length warning. Shorten the sentence or adjust Wrap width before shrinking the lettering."
@@ -330,8 +332,8 @@ export const lessons: Lesson[] = [
       "On the left in Info, check dimensions, assign a Color label, then fill in Title, Caption, Creator, Copyright and comma-separated Keywords. Save the project to keep those notes."
     ], "Before sharing, open the exported picture. Check the visible credit and any required file metadata separately. A watermark can be cropped out, so keep your original and project."),
   ...Object.entries(LESSONS).map(([id, item]): Lesson => ({
-    section: "Creative Studio · Mac", id: "studio-" + id, title: item.title, mac: true,
-    where: "Studio → " + ({ motion: "Motion", exposure: "Exposure", stock: "Film" }[id] ?? item.title),
+    section: id === "exposure" ? "Creative Studio" : "Creative Studio · Mac", id: "studio-" + id, title: item.title, mac: id !== "exposure",
+    where: id === "exposure" ? "Effects → Double Exposure" : "Studio → " + ({ motion: "Motion", exposure: "Exposure", stock: "Film" }[id] ?? item.title),
     intro: item.project,
     steps: item.sections.flatMap(part => part.steps),
     check: id === "motion" ? "Use Remove motion when you want the still frame back. If nothing moves, check the Ripple eye, opacity and painted coverage." :

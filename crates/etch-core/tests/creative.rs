@@ -42,6 +42,41 @@ fn the_entire_catalog_renders_on_the_gpu() {
             .render_to_rgba8(&photo, &PreparedEdit::from(&settings))
             .unwrap_or_else(|error| panic!("{id}: {error}"));
         assert_eq!(image.len(), pixels.len(), "{id}");
+        if matches!(
+            id,
+            "bloom"
+                | "motion-blur"
+                | "aberration"
+                | "studio-frame"
+                | "glow"
+                | "retrolux"
+                | "vintage"
+                | "black-white"
+                | "hdr-scape"
+                | "drama"
+                | "noir"
+                | "grunge"
+        ) {
+            // Absent tuning in legacy files must have the same response as zero.
+            let render = |engine: &mut Engine, tuning: [f32; 4]| {
+                let adjusted: DevelopSettings = serde_json::from_value(json!({
+                    "creativeEffects": [{ "effect": id, "angle": 23, "phase": 0.23, "size": 63,
+                                          "tuning": tuning }]
+                }))
+                .unwrap();
+                engine
+                    .render_to_rgba8(&photo, &PreparedEdit::from(&adjusted))
+                    .unwrap()
+            };
+            assert!(
+                image == render(&mut engine, [0.0; 4]),
+                "{id} changed at zero"
+            );
+            assert!(
+                image != render(&mut engine, [0.76; 4]),
+                "{id} ignored tuning"
+            );
+        }
         let (rgba, _) = image.as_chunks::<4>();
         assert!(
             rgba.iter().take(width as usize).all(|px| px[3] == 0),

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { EditorSettings } from "../../../types/editor";
 import { EFFECT_BY_ID, type EffectId } from "../../effects/catalog";
-import { hasCreativeEffects, hexRgb, type CreativeEffect } from "../../effects/settings";
+import { NEUTRAL_TUNING, hasCreativeEffects, hexRgb, type CreativeEffect } from "../../effects/settings";
 import { dimensionsFromRenderInput, RenderPass, textureFromRenderInput, type RenderInput } from "../RenderPass";
 import { print } from "../creative/print";
 import { geometric } from "../creative/geometric";
@@ -76,6 +76,7 @@ export class CreativeEffectsPass extends RenderPass {
         uDetail: { value: 0.5 },
         uAngle: { value: 0 },
         uPhase: { value: 0 },
+        uTuning: { value: new THREE.Vector4() },
         uGlyphCount: { value: 1 },
         uShadow: { value: new THREE.Vector3() },
         uLight: { value: new THREE.Vector3() },
@@ -139,6 +140,7 @@ export class CreativeEffectsPass extends RenderPass {
       u.uDetail.value = layer.detail;
       u.uAngle.value = THREE.MathUtils.degToRad(layer.angle);
       u.uPhase.value = layer.phase;
+      u.uTuning.value.set(...(layer.tuning ?? NEUTRAL_TUNING));
       u.uShadow.value.set(...hexRgb(layer.shadow));
       u.uLight.value.set(...hexRgb(layer.light));
       u.uInvert.value = layer.invert;

@@ -11,7 +11,7 @@ import { useShell } from "../shell/useShell";
 import { useSwitchRightMode } from "../shell/useSwitchRightMode";
 import { createEffect } from "../effects/settings";
 import { frameSettings } from "../render/videoExport";
-import { DEFAULT_STOCK, normalizeStock, type FilmStock, type SecondExposure } from "./model";
+import { EXPOSURE_BLENDS, DEFAULT_STOCK, normalizeStock, type FilmStock, type SecondExposure } from "./model";
 
 export const STUDIO_TOOLS = [
   { id: "motion", label: "Motion" },
@@ -47,7 +47,8 @@ function savedStocks(): SavedStock[] {
   } catch { return []; }
 }
 
-export function StudioPanel({ tool, setTool, openGuide }: {
+export function StudioPanel({ tool, setTool, openGuide, exposureOnly = false }: {
+  exposureOnly?: boolean;
   tool: StudioTool;
   setTool: (tool: StudioTool) => void;
   openGuide: (tool: StudioTool) => void;
@@ -164,7 +165,7 @@ export function StudioPanel({ tool, setTool, openGuide }: {
 
   return (
     <section className="ui-scroll flex h-full flex-col gap-5 overflow-y-auto p-3.5 [&>*]:shrink-0" aria-label="Creative Studio">
-      <Segmented label="Creative studio tools" value={tool} onChange={(value) => { setTool(value); setPlaying(false); setStatus(""); }} options={STUDIO_TOOLS} />
+      {!exposureOnly && <Segmented label="Creative studio tools" value={tool} onChange={(value) => { setTool(value); setPlaying(false); setStatus(""); }} options={STUDIO_TOOLS} />}
       {tool === "motion" && <>
         <div>
           <h2 className="text-base font-semibold">Motion Prints</h2>
@@ -203,7 +204,8 @@ export function StudioPanel({ tool, setTool, openGuide }: {
           <span title={exposure.name} className="truncate text-xs text-[var(--ui-text-2)]">{exposure.name}</span>
           <label className={note}>Blend mode
             <select value={exposure.blend} className={field} onChange={(event) => adjustExposure({ blend: event.target.value as SecondExposure["blend"] })}>
-              <option value="normal">Normal</option><option value="screen">Screen</option><option value="multiply">Multiply</option>
+              {EXPOSURE_BLENDS.map(mode =>
+                <option key={mode} value={mode}>{mode[0].toUpperCase() + mode.slice(1)}</option>)}
             </select>
           </label>
           <div className="space-y-3">

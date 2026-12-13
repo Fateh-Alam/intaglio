@@ -1,5 +1,11 @@
 import type { EditorSettings } from "../../types/editor";
 
+// Order is shared with fs_second and the native blend selector.
+export const EXPOSURE_BLENDS = [
+  "normal", "screen", "multiply", "lighten", "darken", "overlay", "difference", "add", "exclusion",
+] as const;
+export const exposureMode = (blend: SecondExposure["blend"]) => Math.max(0, EXPOSURE_BLENDS.indexOf(blend));
+
 export interface SecondExposure {
   assetId: string;
   name: string;
@@ -8,7 +14,7 @@ export interface SecondExposure {
   scale: number;
   angle: number;
   opacity: number;
-  blend: "normal" | "screen" | "multiply";
+  blend: (typeof EXPOSURE_BLENDS)[number];
   maskPlateId: string | null;
   luminance: number | null;
   feather: number;
@@ -54,7 +60,7 @@ export function normalizeExposure(value: Partial<SecondExposure> | null | undefi
     scale: clamp(value.scale, 1, 0.25, 4),
     angle: clamp(value.angle, 0, -180, 180),
     opacity: clamp(value.opacity, 0.6, 0, 1),
-    blend: value.blend === "screen" || value.blend === "multiply" ? value.blend : "normal",
+    blend: value.blend && EXPOSURE_BLENDS.includes(value.blend) ? value.blend : "normal",
     maskPlateId: typeof value.maskPlateId === "string" ? value.maskPlateId.slice(0, 128) : null,
     luminance: typeof value.luminance === "number" ? clamp(value.luminance, 0.5, 0, 1) : null,
     feather: clamp(value.feather, 0.2, 0.01, 1),

@@ -35,11 +35,13 @@ layout(set=0,binding=0,std140) uniform Creative {
   vec4 shadow;
   vec4 light;
   uvec4 mode;
+  vec4 tuning;
 } params;
 layout(set=0,binding=1) uniform texture2D inputTexture;
 layout(set=0,binding=2) uniform texture2D patternTexture;
 layout(set=0,binding=3) uniform sampler linearClamp;
 
+#define uTuning params.tuning
 #define uSize params.sizeOpacity.xy
 #define uOpacity params.sizeOpacity.z
 #define uSizePx params.controls.x
@@ -69,6 +71,7 @@ const fragment = web.effectFragment("return etchEffect_0();")
 const glsl = header + fragment.slice(fragment.indexOf("const float PI"))
   .replaceAll(/texture2D\(tInput,\s*/g, "sampleInput(")
   .replaceAll(/texture2D\(tPattern,\s*/g, "samplePattern(")
+  .replaceAll("textureSize(tPattern,0)", "textureSize(sampler2D(patternTexture, linearClamp), 0)")
   .replaceAll("gl_FragColor", "color");
 const catalog = JSON.stringify({
   effects: web.EFFECTS.map(({id}) => {

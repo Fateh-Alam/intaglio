@@ -38,7 +38,12 @@ export const isDiffusionMethod = (method: DitherMethod): method is DiffusionMeth
   (DIFFUSION_METHODS as readonly DitherMethod[]).includes(method);
 export type DitherPalette = keyof typeof DITHER_PALETTES;
 
+/** Signed adjustments in shader order. A missing vector keeps older photos unchanged. */
+export type PhotoTuning = [number, number, number, number];
+export const NEUTRAL_TUNING: PhotoTuning = [0, 0, 0, 0];
+
 export interface CreativeEffect {
+  tuning?: PhotoTuning;
   id: string;
   effect: EffectId;
   enabled: boolean;
@@ -87,6 +92,8 @@ export function normalizeCreativeEffects(value: unknown): CreativeEffect[] {
       : [];
     return [{
       ...defaults,
+      ...(Array.isArray(entry.tuning) && entry.tuning.length === 4
+        ? { tuning: entry.tuning.map(v => number(v, 0, -1, 1)) as PhotoTuning } : {}),
       enabled: entry.enabled !== false,
       opacity: number(entry.opacity, 1, 0, 1),
       size: number(entry.size, defaults.size, 1, 120),

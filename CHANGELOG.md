@@ -19,6 +19,18 @@ Separate work in progress. These drafts are omitted from the website.
 
 ## December 2026
 
+### 2026-12-14 · Compare photographic effects on your own picture
+
+**Effects · Added**
+
+Open Effects → Photography for twelve stackable effects and shortcuts to Film, Halation, Double Exposure and Text. Compare 36 styles on your photo before committing to one.
+
+- Try Glow, Retrolux, Vintage, Black & White, HDR Scape, Drama, Noir and Grunge. HDR Scape brings out local contrast in a single exposure. The earlier character look is now listed as ASCII Noir.
+- Under Studio looks, choose Darkroom for eight editable stacks. Try Winter Sun for soft amber light, Carbon Print for monochrome, or Night Train for a violet streak. The stacks keep your existing color and tone adjustments.
+- Adjust each layer with four extra controls. Switch styles without losing the layer’s mask, caption or opacity. Try a spinning shutter, rough paper or a rounded frame.
+- Change grain and halo under a film stock, compare three halation profiles, blend a second picture in nine ways on web and Mac, or add an Imprint, Cover line or Field note.
+- The web and Mac renderers share style settings. Checks cover older projects, style previews, saved settings and reopening an edit.
+
 ### 2026-12-13 · Learn with the field guide
 
 **Editing · Added**

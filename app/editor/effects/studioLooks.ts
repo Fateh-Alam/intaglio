@@ -1,3 +1,4 @@
+import { PHOTO_FAMILIES } from "./photography";
 import type { EffectId } from "./catalog";
 import { createEffect, type CreativeEffect, type DitherMethod, type DitherPalette } from "./settings";
 
@@ -22,10 +23,17 @@ const grain = (opacity: number, size = 2): Layer => fx("film-grain", size, 0.08,
 const glow = (size: number, opacity: number, detail = 0.48): Layer => fx("bloom", size, detail, opacity);
 const shade = (size: number, opacity: number): Layer => fx("vignette", size, 0.56, opacity);
 
+// Match the portable Darkroom stacks while leaving the photograph's grade alone.
+const photo = (effect: EffectId, name: string, opacity: number): Layer => {
+  const style = PHOTO_FAMILIES[effect]?.styles.find(style => style.name === name);
+  if (!style) throw new Error("Unknown photography style " + effect + " / " + name);
+  return [effect, { ...style.values, opacity }];
+};
+
 const groups = {
   "Classic Recipes": [
     ["classic-matrix", "Phosphor", text(" 01", "#070e08", "#a6fc79", 8), fx("scanline", 4, 0.35), fx("character-bloom", 6, 0.55, 0.62), shade(70, 0.53)],
-    ["classic-noir", "Noir", text(" .:-+*#%@", "#0e0d0f", "#f8ece2", 9), grain(0.52), fx("film-dust", 5, 0.54, 0.49), shade(51, 0.73)],
+    ["classic-noir", "ASCII Noir", text(" .:-+*#%@", "#0e0d0f", "#f8ece2", 9), grain(0.52), fx("film-dust", 5, 0.54, 0.49), shade(51, 0.73)],
     ["classic-vaporwave", "Vaporwave", fx("mosaic", 16, 0.44), tone("#302455", "#fdb8d4", 0.38, 0.44), fx("rgb-split", 8, 0.5, 0.48), glow(11, 0.34)],
     ["classic-bonsai", "Bonsai", raster("horizontal", "original", 2), tone("#65423a", "#f6dfb9", 0.40, 0.45)],
     ["classic-memento", "Memento", raster("atkinson", "cga1", 4), grain(0.28), glow(10, 0.21)],
@@ -225,6 +233,16 @@ const groups = {
     ["butterfly-wings", "Butterfly Wings", ["kaleidoscope", { detail: 0.07, angle: 17, opacity: 0.59 }], color("inlay", "#28204f", "#a8dbe9", 0.87, 12, 0.72), fx("petrol-sheen", 24, 0.79, 0.61)],
     ["lava-rock", "Lava Rock", color("relief", "#201b1b", "#81523c", 0.83, 18), color("molten-metal", "#1a1117", "#fb7424", 0.92, 23, 0.68), glow(13, 0.75)],
     ["fossil-stone", "Fossil Stone", color("relief", "#494031", "#dfc28e", 0.86, 20), color("woodgrain", "#4a3429", "#d6bc8c", 0.76, 25, 0.58), fx("crystallize", 11, 0.81, 0.29)],
+  ],
+  Darkroom: [
+    ["darkroom-winter-sun", "Winter Sun", photo("glow", "Silk", .41), photo("vintage", "Linen", .25), photo("bloom", "Amber", .46)],
+    ["darkroom-canal-road", "Canal Road", photo("motion-blur", "Pan", .7), photo("aberration", "Prism", .38), photo("bloom", "Frost", .45)],
+    ["darkroom-lahore-after-rain", "Lahore After Rain", photo("hdr-scape", "City", .45), photo("vintage", "Teal", .42), photo("bloom", "Amber", .63)],
+    ["darkroom-carbon-print", "Carbon Print", photo("black-white", "Red", .93), photo("drama", "Steel", .28), photo("noir", "Carbon", .47), photo("studio-frame", "Gallery", 1)],
+    ["darkroom-rose-window", "Rose Window", photo("vintage", "Rose", .36), photo("glow", "Velvet", .54), photo("bloom", "Pearl", .4)],
+    ["darkroom-last-reel", "Last Reel", photo("vintage", "Linen", .5), photo("retrolux", "Flare", .72), photo("grunge", "Oxide", .18), photo("studio-frame", "Slide", 1)],
+    ["darkroom-night-train", "Night Train", photo("motion-blur", "Rush", .56), photo("aberration", "Orbit", .38), photo("retrolux", "Dusk", .44), photo("bloom", "Frost", .72)],
+    ["darkroom-found-negative", "Found Negative", photo("noir", "Smoke", .84), photo("retrolux", "Attic", .32), photo("grunge", "Canvas", .26), photo("studio-frame", "Torn", 1)],
   ],
 } as const satisfies Record<string, readonly Look[]>;
 

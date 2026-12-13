@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type Ref } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { IconArrowDown, IconArrowUp, IconChevronRight, IconEye, IconEyeOff, IconMovie, IconPlayerPause, IconPlayerPlay, IconRotate2, IconTrash } from "@tabler/icons-react";
+import { StyleStrip, PhotoDials } from "./PhotoControls";
 import { hasAnimatedEffects } from "../render/videoExport";
 import { Button, IconButton, Switch } from "../../ui/Controls";
 import { DevSlider } from "../../ui/DevSlider";
@@ -31,10 +32,20 @@ function LayerControls({ layer, definition, change, playing, togglePlayback }: {
   playing: boolean;
   togglePlayback: () => void;
 }) {
+  const { settings } = useEditorState();
+  const plates = settings.adjustmentLayers.filter(plate => plate.maskIds.length);
   const custom = layer.customPalette;
   const diffusion = Boolean(definition.palette && isDiffusionMethod(layer.dither));
   return (
     <div className="px-2.5 pb-2 pt-0.5">
+      <label className="mb-2 flex items-center justify-between gap-2 text-[11px] text-[var(--ui-text-2)]">Apply to
+        <select aria-label="Effect mask" className={`${field} h-7 max-w-[65%]`} value={layer.maskPlateId ?? ""} onChange={e=>change({maskPlateId:e.target.value||undefined},"Mask")}>
+         <option value="">Whole photo</option>
+         {layer.maskPlateId && !plates.some(p=>p.id===layer.maskPlateId) && <option disabled value={layer.maskPlateId}>Missing mask</option>}
+         {plates.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
+      </label>
+      <StyleStrip layer={layer} change={change} />
       <DevSlider label="Opacity" min={0} max={1} step={0.01} value={layer.opacity} defaultValue={1} format={percent}
         onChange={(opacity) => change({ opacity }, "Opacity")} />
       {definition.controls.map(({ key, label, initial }) => {
@@ -56,7 +67,8 @@ function LayerControls({ layer, definition, change, playing, togglePlayback }: {
             onChange={(value) => change({ [key]: value }, label)} />
         );
       })}
-      {layer.enabled && !diffusion && definition.controls.some(({ key }) => key === "phase") && (
+      <PhotoDials layer={layer} change={change} />
+      {layer.enabled && !diffusion && definition.controls.some(control => control.animated) && (
         <Button className="mt-1 w-full" icon={playing ? <IconPlayerPause size={13} /> : <IconPlayerPlay size={13} />} onClick={togglePlayback}>
           {playing ? "Freeze frame" : "Play effect"}
         </Button>

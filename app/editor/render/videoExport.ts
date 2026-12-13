@@ -29,7 +29,7 @@ export interface VideoExportOptions {
 
 /** Effects whose look moves with their phase control. */
 export function isAnimated(layer: CreativeEffect): boolean {
-  return layer.enabled && layer.opacity > 0 && Boolean(EFFECT_BY_ID.get(layer.effect)?.controls.some((control) => control.key === "phase"));
+  return layer.enabled && layer.opacity > 0 && Boolean(EFFECT_BY_ID.get(layer.effect)?.controls.some((control) => control.animated));
 }
 
 export function hasAnimatedEffects(settings: Pick<EditorSettings, "creativeEffects">): boolean {

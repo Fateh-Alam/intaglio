@@ -17,6 +17,7 @@ pub struct CreativeLayer {
     detail: Option<f64>,
     angle: Option<f64>,
     phase: Option<f64>,
+    tuning: Option<[f32; 4]>,
     shadow: Option<String>,
     light: Option<String>,
     glyphs: Option<String>,
@@ -58,6 +59,7 @@ pub struct PreparedCreative {
     pub(crate) detail: f64,
     pub(crate) angle: f64,
     pub(crate) phase: f64,
+    tuning: [f32; 4],
     shadow: [u8; 3],
     light: [u8; 3],
     pub(crate) glyphs: Option<String>,
@@ -140,6 +142,7 @@ impl PreparedCreative {
             detail: number(layer.detail, defaults.detail, 0.0, 1.0),
             angle: number(layer.angle, defaults.angle, -180.0, 180.0),
             phase: number(layer.phase, defaults.phase, 0.0, 1.0),
+            tuning: layer.tuning.unwrap_or_default().map(|v| v.clamp(-1.0, 1.0)),
             shadow: color(&layer.shadow, &defaults.shadow),
             light: color(&layer.light, &defaults.light),
             glyphs,
@@ -182,6 +185,7 @@ impl PreparedCreative {
                 self.angle.to_radians() as f32,
                 self.phase as f32,
             ],
+            tuning: self.tuning,
             shadow: normalized(self.shadow),
             light: normalized(self.light),
             mode: [0, u32::from(self.invert), u32::from(self.raster()), 0],
@@ -198,6 +202,7 @@ pub(crate) struct CreativeParams {
     shadow: [f32; 4],
     light: [f32; 4],
     mode: [u32; 4],
+    tuning: [f32; 4],
 }
 
 pub(crate) struct CreativePipeline {

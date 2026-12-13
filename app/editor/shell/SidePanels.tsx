@@ -9,7 +9,7 @@ import { MasksPanel } from "../masks/MasksPanel";
 import { Segmented, IconButton } from "../../ui/Controls";
 import { useShell, type LeftTab, type RightMode } from "./useShell";
 import { LooksTab } from "./LooksTab";
-import { EffectsTab } from "./EffectsTab";
+import { EffectsTab, type PhotoDestination } from "./EffectsTab";
 import { useSwitchRightMode } from "./useSwitchRightMode";
 import { HistoryTab } from "./HistoryTab";
 import { VersionsTab } from "./VersionsTab";
@@ -25,7 +25,7 @@ const LEFT_TABS: ReadonlyArray<{ id: LeftTab; label: string }> = [
   { id: "info", label: "Info" },
 ];
 
-export function LeftPanel({ studio }: { studio?: React.ReactNode } = {}) {
+export function LeftPanel({ studio, onPhotoDestination }: { studio: React.ReactNode; onPhotoDestination: (target: PhotoDestination) => void }) {
   const shell = useShell();
   return (
     <div className="flex h-full flex-col">
@@ -42,7 +42,7 @@ export function LeftPanel({ studio }: { studio?: React.ReactNode } = {}) {
       <div className="min-h-0 flex-1">
         {shell.leftTab === "studio" && studio}
         {shell.leftTab === "looks" && <LooksTab />}
-        {shell.leftTab === "effects" && <EffectsTab />}
+        {shell.leftTab === "effects" && <EffectsTab onPhotoDestination={onPhotoDestination} />}
         {shell.leftTab === "history" && <HistoryTab />}
         {shell.leftTab === "versions" && <VersionsTab />}
         {shell.leftTab === "info" && <InfoTab />}

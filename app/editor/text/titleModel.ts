@@ -377,6 +377,33 @@ export const TITLE_CARDS: readonly TitleCard[] = [
     }, { matte: { ratio: 0, color: "#000000", opacity: 1 }, scrim: 0.85 }),
   },
   {
+    id: "field-note",
+    name: "Field note",
+    description: "A photograph with a small date and place",
+    apply: (document, _aspect, tone) => plan(document, {
+      title: { size: 0.054, x: 0.50, y: 0.82, align: "left", maxWidth: 0.84, look: "revenant", overrides: tone && tone.bottom > BRIGHT ? darkInk : {} },
+      dateline: { size: 0.022, x: 0.50, y: 0.90, align: "left", maxWidth: 0.84, look: "interstellar", overrides: tone && tone.bottom > BRIGHT ? darkInk : {} },
+    }, { matte: { ratio: 0, color: "#000000", opacity: 1 }, scrim: tone && tone.bottom > BRIGHT ? 0 : 0.46 }),
+  },
+  {
+    id: "imprint",
+    name: "Imprint",
+    description: "An ink label at the foot of the print",
+    apply: document => plan(document, {
+      caption: { x: 0.5, y: 0.91, size: 0.027, align: "center", maxWidth: 0.86, look: "caption_broadcast",
+        overrides: { font: "mono", textCase: "upper", tracking: 0.13, plate: 0.86, color: "#ffe8bd" } },
+    }, { matte: { ratio: 0, color: "#000000", opacity: 1 }, scrim: 0 }),
+  },
+  {
+    id: "cover-line",
+    name: "Cover line",
+    description: "Editorial lettering across the sky",
+    apply: (document, _aspect, tone) => plan(document, {
+      title: { size: 0.105, x: 0.5, y: 0.16, maxWidth: 0.88, align: "center", look: "lost_in_translation",
+        overrides: { tracking: -0.025, weight: 600, ...(tone && tone.top > BRIGHT ? darkInk : {}) } },
+    }, { matte: { ratio: 0, color: "#000000", opacity: 1 }, scrim: 0 }),
+  },
+  {
     id: "poster",
     name: "Poster",
     description: "Big serif title, credits below",

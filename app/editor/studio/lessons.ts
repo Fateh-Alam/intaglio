@@ -49,13 +49,14 @@ export const LESSONS: Record<StudioTool, {
     sections: [
       { title: "Choose complementary images", steps: [
         "Open your base photograph first. A clean portrait silhouette, a building against an even sky, or a simple landscape gives the second exposure a readable shape.",
-        "Choose Studio → Exposure → Add second photo. The second file can be JPEG, PNG, or WebP. The base photo can be RAW.",
+        "Choose Effects → Double Exposure → Add second photo. On Mac you can also choose Studio → Exposure. The second file can be JPEG, PNG, or WebP. The base photo can be RAW.",
         "Silvergrain prepares an sRGB second image with a longest edge up to 4,096 pixels and embeds that prepared image inside the saved project.",
       ] },
       { title: "Align the two exposures", steps: [
         "Set Opacity around 50 percent while aligning the images. Both layers should remain visible as you work.",
         "Use Scale to size the second image. Use Move horizontally and Move vertically to put its main subject in the right place. Rotation corrects tilt or creates a deliberate diagonal.",
         "Choose Normal for a straight blend, Screen for a luminous blend where light detail carries through, or Multiply for darker overlap. Return to Opacity after selecting a mode.",
+        "Lighten or Darken picks the brighter or darker channel. Add builds up lights quickly. Overlay increases contrast. Difference turns matching pixels black, useful when aligning similar shots. Exclusion makes a softer negative effect.",
         "If part of the second image runs beyond its own edges, the base photograph fills that area. Scale up or move it back if the edge lands somewhere unintended.",
       ] },
       { title: "Decide what shows through", steps: [

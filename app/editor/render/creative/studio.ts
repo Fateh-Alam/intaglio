@@ -40,29 +40,46 @@ export const studio = {
     return mix(tone(mask/levels),quantize(base,levels),0.38)*(1.0-visibleShadow*0.85)+ridge*0.29+fiber;
   `,
   "studio-frame": `
-    vec2 pos=rot(uv-0.5,a)+0.5;
+    // Rotate in physical pixels. Uniform fit preserves the image aspect
+    // even for wide mounts and reserves extra space below the print.
+    float fit=abs(cos(a))+abs(sin(a))*max(uSize.x/uSize.y,uSize.y/uSize.x);
+    vec2 pos=rot(center,a)*unit*fit/uSize+0.5;
     float margin=0.015+uSizePx/600.0;
-    float matt=margin*(detail>0.66?2.4:1.2);
-    float edgeX=step(margin,pos.x)*step(pos.x,1.0-margin);
-    float edgeY=step(margin+matt,pos.y)*step(pos.y,1.0-margin);
-    vec2 at=(pos-vec2(margin,margin+matt))/vec2(1.0-2.0*margin,1.0-2.0*margin-matt);
-    vec3 photograph=src(at);
+    float inset=margin*(1.0+0.32*detail);
+    float lift=margin*detail*0.49;
+    vec2 mounted=pos-vec2(0.5,0.5+lift);
+    vec2 at=mounted/(1.0-2.0*inset)+0.5;
+    vec2 dist=(abs(mounted)-vec2(0.5-inset))*uSize/fit;
+    // The original square opening uses the maximum axis distance, including
+    // for the keyline's outside corners. Only change that curve for round mounts.
+    float d=max(dist.x,dist.y);
+    if(uTuning.x>0.0){
+      float radius=uTuning.x*0.12*unit/fit;
+      vec2 corner=dist+radius;
+      d=length(max(corner,vec2(0.0)))+min(max(corner.x,corner.y),0.0)-radius;
+    }
+    if(uTuning.z>0.0)d+=(fbm(p*34.0/unit)-0.5)*uTuning.z*unit*0.022;
+    float coverage=1.0-smoothstep(-0.65,0.65,d);
+    float thickness=max(1.0,unit*0.0016/fit);
+    thickness*=1.0+max(uTuning.y,0.0)*5.0;
+    float rule=(1.0+min(uTuning.y,0.0))*(1.0-smoothstep(thickness-0.55,thickness+0.55,d));
     float fiber=(hash(floor(p))-0.5)*0.028;
-    float thickness=max(0.002,0.7/unit);
-    float rule=(step(margin-thickness,pos.x)*step(pos.x,1.0-margin+thickness)-edgeX)*edgeY;
-    rule+=edgeX*(step(margin+matt-thickness,pos.y)*step(pos.y,1.0-margin+thickness)-edgeY);
-    float location=detail<0.32?0.025:detail>0.66?0.20:margin;
-    vec2 textPos=(pos-vec2(location,margin*0.57))/vec2(0.5,max(0.028,matt*0.55));
-    if(detail<0.22)textPos.y=(pos.y-(1.0-margin*0.83))/max(0.025,margin*0.70);
+    float captionArea=detail<0.22?inset-lift:inset+lift;
+    float glyphAspect=0.714286*max(1.0,uGlyphCount)*uSize.y/uSize.x;
+    float height=min(min(captionArea*0.51,0.043),(1.0-2.0*inset)/glyphAspect);
+    float left=mix(inset,0.5-height*glyphAspect*0.5,smoothstep(0.30,0.74,detail));
+    float mid=detail<0.22?1.0-captionArea*0.5:captionArea*0.5;
+    vec2 textPos=(pos-vec2(left,mid-height*0.5))/vec2(height*glyphAspect,height);
     float index=floor(textPos.x*uGlyphCount);
     float lettering=step(0.0,textPos.x)*step(textPos.x,1.0)*glyph(vec2(fract(textPos.x*uGlyphCount),textPos.y),index/max(1.0,uGlyphCount-1.0));
     float perforation=0.0;
-    if(detail>0.83) {
+    if(detail>0.83 && pos.y>=0.0 && pos.y<=1.0) {
       vec2 hole=vec2(fract(pos.y*30.0)-0.5,min(pos.x,1.0-pos.x)/margin-0.32);
       perforation=box(hole,vec2(0.23,0.16),0.04);
     }
+    fiber*=1.0+uTuning.w*4.0;
     vec3 paper=mix(uLight+fiber,uShadow,sat(rule+lettering*0.90+perforation));
-    return mix(paper,photograph,edgeX*edgeY);
+    return mix(paper,src(at),coverage);
   `,
   "signal-grid": `
     float ring=length(center);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EFFECTS, EFFECT_BY_ID } from "../../app/editor/effects/catalog";
 import { createEffect, DITHER_METHODS, normalizeCreativeEffects } from "../../app/editor/effects/settings";
-import { STUDIO_LOOKS } from "../../app/editor/effects/studioLooks";
+import { STUDIO_LOOKS, createLookLayers } from "../../app/editor/effects/studioLooks";
 import { hydrateEditorSettings, serializeEditorSettings } from "../../app/editor/pageTypes";
 import { ditherRgba, sortRgba } from "../../app/editor/render/creative/raster";
 
@@ -9,10 +9,23 @@ describe("creative effect stacks", () => {
   it("keeps identifiers unique and every recipe layer addressable", () => {
     expect(EFFECT_BY_ID.size).toBe(EFFECTS.length);
     expect(new Set(STUDIO_LOOKS.map(({ id }) => id)).size).toBe(STUDIO_LOOKS.length);
-    expect(STUDIO_LOOKS.filter(({ group }) => group !== "Classic Recipes")).toHaveLength(171);
+    expect(STUDIO_LOOKS.filter(({ group }) => group !== "Classic Recipes")).toHaveLength(179);
     for (const look of STUDIO_LOOKS) {
       expect(look.layers.length).toBeGreaterThan(0);
       for (const [effect] of look.layers) expect(EFFECT_BY_ID.has(effect)).toBe(true);
+    }
+  });
+
+  it("keeps each Darkroom stack independently editable and serializable", () => {
+    const looks = STUDIO_LOOKS.filter(look => look.group === "Darkroom");
+    expect(looks).toHaveLength(8);
+    for (const look of looks) {
+      const layers = createLookLayers(look);
+      expect(layers.length).toBeGreaterThanOrEqual(3);
+      expect(layers.every(layer => layer.tuning?.length === 4)).toBe(true);
+      expect(normalizeCreativeEffects(layers)).toEqual(layers);
+      const second = createLookLayers(look);
+      expect(layers.every((layer, i) => layer.id !== second[i].id)).toBe(true);
     }
   });
 

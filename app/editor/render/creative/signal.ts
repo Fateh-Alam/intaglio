@@ -112,7 +112,17 @@ export const signal = {
     return tone(sat(edgeLight+glow*0.36+lum*0.11));
   `,
   aberration: `
-    vec2 shift=center*pow(length(center)*1.85,0.4+detail*2.0)*width*2.5;
-    return rgbShift(shift);
+    // Express dispersion relative to the frame diagonal. Wide panoramas
+    // should not wrap reflected copies of a subject into the corners.
+    vec2 lens=uv-0.5-vec2(uTuning.x,-uTuning.y)*0.5;
+    float r=length(lens*uSize)/length(0.5*uSize);
+    vec2 shift=lens*width*2.2*pow(r,0.45+detail*2.2);
+    shift=rot(mix(shift,vec2(width,0),abs(uTuning.z)),a);
+    vec2 room=min(p,uSize-p);
+    shift*=smoothstep(vec2(0.0),abs(shift)*1.6+vec2(0.5),room);
+    // Move the green plane independently to separate violet and lime edges.
+    vec3 rgb=rgbShift(shift);
+    if(uTuning.w!=0.0)rgb.g=displaced(shift*uTuning.w).g;
+    return rgb;
   `,
 } as const;

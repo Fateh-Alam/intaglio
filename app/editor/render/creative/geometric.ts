@@ -145,7 +145,29 @@ export const geometric = {
     float slope=q.y*detail*0.43+sin(q.y/(width*1.6))*width*detail;
     return displaced(rot(vec2(slope,0),-a));
   `,
-  "motion-blur": `return blurLine(uv,rot(vec2(width*(0.65+detail),0),a));`,
+  "motion-blur": `
+    // A pan, an optical zoom and a rotation can share one shutter path.
+    // Skew exposure time toward either end and hold a sharp centre if desired.
+    vec2 pan=rot(vec2(width,0),a);
+    if(all(equal(uTuning,vec4(0.0))))return streakBlur(uv,pan,detail);
+    vec2 radial=center*width*2.4;
+    float linear=1.0-max(abs(uTuning.y),abs(uTuning.z));
+    vec2 direction=pan*linear+radial*uTuning.y;
+    float spin=uTuning.z*width*2.4/unit;
+    vec3 sum=vec3(0.0);
+    float total=0.0;
+    float jitter=hash(floor(p))-0.5;
+    for(int i=0;i<32;i++){
+      float t=(float(i)+0.5+jitter)*0.0625-1.0;
+      float w=exp(-5.6*detail*t*t+3.2*uTuning.x*t);
+      vec2 arc=(rot(center,t*spin)-center)*unit;
+      sum+=displaced(direction*t+arc)*w;
+      total+=w;
+    }
+    float keep=smoothstep(0.0,0.24,abs(uTuning.w))*
+      (1.0-smoothstep(abs(uTuning.w)*0.35,abs(uTuning.w)*0.35+0.16,length(center)));
+    return mix(sum/total,base,keep);
+  `,
   "tilt-shift": `
     float height=abs(rot(center,a).y);
     float b=smoothstep(detail*0.33,detail*0.33+0.21,height);

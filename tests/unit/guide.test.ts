@@ -23,7 +23,8 @@ describe("Silvergrain guide", () => {
       expect(item.check.length, item.id).toBeGreaterThan(30);
       expect(JSON.stringify(item)).not.toContain("undefined");
     }
-    expect(lessons.filter(entry => entry.mac)).toHaveLength(4);
+    expect(lessons.filter(entry => entry.mac)).toHaveLength(3);
+    expect(byId.get("studio-exposure")).toMatchObject({ mac: false, where: "Effects → Double Exposure" });
   });
 
   it("covers each library item and offers instructions for every effect", () => {

@@ -105,6 +105,16 @@ export function EffectsSection({ dev, open, onToggle }: SectionProps) {
       <SubHeading>Glow</SubHeading>
       <Param dev={dev} k="halation" label="Halation" min={0} max={2} format={scaled(50)} parse={unscaled(50)}
         hint="The red-orange glow film gets around bright lights, from light bouncing inside the film." />
+      {dev.supports("halation") && dev.supports("halationRadius") && dev.supports("halationThreshold") && (
+        <div role="group" aria-label="Halation profiles" className="mb-2 grid grid-cols-3 gap-1">
+          {([["Fine rim", 0.62, 0.58, 0.76], ["Cinema", 0.96, 1.24, 0.66], ["Ember", 1.22, 2.15, 0.55]] as const)
+            .map(([label, halation, halationRadius, halationThreshold]) => (
+              <button key={label} type="button" onClick={() => dev.patch({ halation, halationRadius, halationThreshold }, "Halation · " + label)}
+                aria-pressed={v.halation === halation && v.halationRadius === halationRadius && v.halationThreshold === halationThreshold}
+                className="ui-focus h-7 rounded-md bg-[var(--ui-control)] text-[11px] text-[var(--ui-text-2)] hover:text-[var(--ui-text)] aria-pressed:bg-[var(--ui-accent-soft)]">{label}</button>
+            ))}
+        </div>
+      )}
       <Param dev={dev} k="bloom" label="Bloom" min={0} max={1} format={scaled(100)} parse={unscaled(100)}
         hint="A soft, dreamy glow around the brightest parts of the photo." />
       <More>

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { EditorSettings } from "../../../types/editor";
+import { exposureMode } from "../../studio/model";
 import { exposureTexture } from "../../studio/exposureAsset";
 import { dimensionsFromRenderInput, RenderPass, textureFromRenderInput, type RenderInput } from "../RenderPass";
 import { fullScreenVertex } from "../creative/shader";
@@ -15,7 +16,7 @@ export class SecondExposurePass extends RenderPass {
     fragmentShader: `
       uniform sampler2D basePhoto, secondPhoto;
       uniform vec2 offset, aspects;
-      uniform float scale, angle, opacity, luminance, feather;
+      uniform float scale, angle, opacity, lumaThreshold, feather;
       uniform int blend;
       varying vec2 vUv;
       void main() {
@@ -32,8 +33,15 @@ export class SecondExposurePass extends RenderPass {
         vec3 composite = exposure.rgb;
         if (blend == 1) composite = 1. - (1. - base.rgb) * (1. - exposure.rgb);
         if (blend == 2) composite = base.rgb * exposure.rgb;
-        float coverage = luminance < 0. ? 1. : smoothstep(
-          luminance - feather * .5, luminance + feather * .5, dot(base.rgb, vec3(.2126, .7152, .0722)));
+        if (blend == 3) composite = max(base.rgb, exposure.rgb);
+        if (blend == 4) composite = min(base.rgb, exposure.rgb);
+        if (blend == 5) composite = mix(2. * base.rgb * exposure.rgb,
+          1. - 2. * (1. - base.rgb) * (1. - exposure.rgb), step(vec3(0.5), base.rgb));
+        if (blend == 6) composite = abs(base.rgb - exposure.rgb);
+        if (blend == 7) composite = min(base.rgb + exposure.rgb, vec3(1.));
+        if (blend == 8) composite = base.rgb + exposure.rgb - 2. * base.rgb * exposure.rgb;
+        float coverage = lumaThreshold < 0. ? 1. : smoothstep(
+          lumaThreshold - feather * .5, lumaThreshold + feather * .5, dot(base.rgb, vec3(.2126, .7152, .0722)));
         gl_FragColor = vec4(mix(base.rgb, composite, opacity * coverage * exposure.a), base.a);
       }
     `,
@@ -41,7 +49,7 @@ export class SecondExposurePass extends RenderPass {
       basePhoto: { value: null }, secondPhoto: { value: null },
       offset: { value: new THREE.Vector2() }, aspects: { value: new THREE.Vector2() },
       scale: { value: 1 }, angle: { value: 0 }, opacity: { value: 1 }, blend: { value: 0 },
-      luminance: { value: -1 }, feather: { value: 0.2 },
+      lumaThreshold: { value: -1 }, feather: { value: 0.2 },
     },
     depthTest: false,
     depthWrite: false,
@@ -62,8 +70,8 @@ export class SecondExposurePass extends RenderPass {
     u.scale.value = exposure.scale;
     u.angle.value = THREE.MathUtils.degToRad(exposure.angle);
     u.opacity.value = exposure.opacity;
-    u.blend.value = exposure.blend === "screen" ? 1 : exposure.blend === "multiply" ? 2 : 0;
-    u.luminance.value = exposure.luminance ?? -1;
+    u.blend.value = exposureMode(exposure.blend);
+    u.lumaThreshold.value = exposure.luminance ?? -1;
     u.feather.value = exposure.feather;
   }
 

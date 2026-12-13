@@ -2,12 +2,13 @@ export interface EffectControl {
   key: "size" | "detail" | "angle" | "phase";
   label: string;
   initial: number;
+  animated?: boolean;
 }
 
 const size = (label: string, initial: number): EffectControl => ({ key: "size", label, initial });
 const detail = (label: string, initial: number): EffectControl => ({ key: "detail", label, initial });
 const angle = (initial = 0): EffectControl => ({ key: "angle", label: "Angle", initial });
-const phase: EffectControl = { key: "phase", label: "Phase", initial: 0 };
+const phase: EffectControl = { key: "phase", label: "Phase", initial: 0, animated: true };
 const ink = [size("Spacing", 11), detail("Ink coverage", 0.55)];
 const bend = [size("Radius", 70), detail("Distortion", 0.55)];
 const glass = [size("Pattern size", 23), detail("Refraction", 0.55), angle()];
@@ -121,7 +122,7 @@ const groups = {
     ["warpbloom", "Warpbloom", [size("Glow radius", 24), detail("Warp strength", 0.64), phase], colors("#692dee", "#ffcfac")],
     ["duotone", "Duotone", [detail("Tonal contrast", 0.55)], colors("#18314a", "#f5ae85")],
     ["edge-glow", "Edge Glow", [size("Glow width", 9), detail("Sensitivity", 0.64)], colors("#130723", "#63e9fb")],
-    ["aberration", "Aberration", [size("Dispersion", 9), detail("Radial bias", 0.67)]],
+    ["aberration", "Chromatic Aberration", [size("Dispersion", 9), detail("Radial bias", 0.67), { key: "angle", label: "Shift angle", initial: 0 }]],
   ],
   Glass: [
     ["frosted-glass", "Frosted Glass", glass],
@@ -159,7 +160,7 @@ const groups = {
     ["weave", "Weave", [size("Thread spacing", 8), detail("Thread depth", 0.58), angle(45)], colors("#3a273b", "#efccad")],
     ["woodgrain", "Woodgrain", [size("Ring spacing", 20), detail("Grain depth", 0.61), angle(16)], colors("#452016", "#eca860")],
     ["layered-paper", "Layered Paper", [size("Layer spacing", 14), detail("Number of layers", 0.58), angle(35)], colors("#173e4d", "#fae4c4")],
-    ["studio-frame", "Studio Frame", [size("Margin", 24), detail("Layout", 0.48), angle()], type("ETCH", ["#202020", "#eee7d7"], { shadow: "Ink", light: "Paper" })],
+    ["studio-frame", "Studio Frame", [size("Margin", 24), detail("Layout", 0.48), angle()], type(" ", ["#202020", "#eee7d7"], { shadow: "Ink", light: "Paper" })],
     ["signal-grid", "Signal Grid", [size("Grid spacing", 38), detail("Sweep", 0.54), phase], colors("#001010", "#63ffaf")],
     ["negative", "Negative", [detail("Color crossover", 0.4)], colors("#10335b", "#ffe6a0")],
     ["scan-slice", "Scan Slice", [size("Viewport", 64), detail("Slice direction", 0.5), angle()], colors("#080c11", "#8ff1eb")],
@@ -187,6 +188,17 @@ const groups = {
     ["fragment", "Fragment", [size("Offset", 11), detail("Spread", 0.55), angle(0)]],
     ["color-overlay", "Color Overlay", [detail("Luminosity preservation", 0.72)], colors("#5e204f", "#f59583")],
     ["lens-flare", "Lens Flare", [size("Spread", 52), detail("Flare position", 0.68), angle(20)], colors("#913a21", "#ffd4a1")],
+  ],
+  // Append new groups to preserve the GPU indices of existing effects.
+  "Photography": [
+    ["glow", "Glow", [size("Softness", 26), detail("Diffusion", 0.54)], colors("#121212", "#ffe7cf", { light: "Diffusion tint" })],
+    ["retrolux", "Retrolux", [size("Scratch scale", 7), detail("Wear", 0.59), angle(18), phase], colors("#283044", "#ff8835", { shadow: "Faded blacks", light: "Light leak" })],
+    ["vintage", "Vintage", [size("Vignette radius", 76), detail("Fade", 0.6)], colors("#37283a", "#ffdea9", { shadow: "Shadow tint", light: "Paper" })],
+    ["black-white", "Black & White", [detail("Contrast", 0.43), { key: "angle", label: "Filter hue", initial: 35 }, { key: "phase", label: "Filter strength", initial: 0.18 }]],
+    ["hdr-scape", "HDR Scape", [size("Local radius", 34), detail("Tone compression", 0.58)]],
+    ["drama", "Drama", [size("Structure radius", 20), detail("Intensity", 0.58)]],
+    ["noir", "Noir", [size("Grain size", 2), detail("Black contrast", 0.56), { key: "phase", label: "Grain", initial: 0.35 }]],
+    ["grunge", "Grunge", [size("Texture scale", 49), detail("Distress", 0.66), angle(12), phase], colors("#30251e", "#d4b385", { shadow: "Stain", light: "Paper" })],
   ],
 } as const satisfies Record<string, readonly EffectRow[]>;
 

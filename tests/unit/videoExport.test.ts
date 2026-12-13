@@ -7,11 +7,13 @@ import type { EditorSettings } from "../../app/types/editor";
 const withEffects = (...layers: ReturnType<typeof createEffect>[]): EditorSettings => ({ ...DEFAULT_SETTINGS, creativeEffects: layers });
 
 describe("video export", () => {
-  it("only treats enabled effects with a phase control as animated", () => {
+  it("only animates phase controls marked for playback", () => {
     expect(hasAnimatedEffects(withEffects(createEffect("ripple")))).toBe(true);
     expect(hasAnimatedEffects(withEffects({ ...createEffect("ripple"), enabled: false }))).toBe(false);
     expect(hasAnimatedEffects(withEffects({ ...createEffect("ripple"), opacity: 0 }))).toBe(false);
     expect(hasAnimatedEffects(withEffects(createEffect("color-overlay")))).toBe(false);
+    expect(hasAnimatedEffects(withEffects(createEffect("black-white"), createEffect("noir")))).toBe(false);
+    expect(hasAnimatedEffects(withEffects(createEffect("retrolux")))).toBe(true);
   });
 
   it("keeps one forward cycle for intrinsically periodic effects", () => {

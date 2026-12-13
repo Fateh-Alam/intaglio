@@ -42,3 +42,12 @@ export const parseNumber = (text: string) => {
 };
 export const formatDegrees = (value: number) => `${value > 0.004 ? "+" : ""}${value.toFixed(1)}°`;
 export const formatPercent = (value: number) => `${Math.round(value * 100)}`;
+
+/** Display and parse a fractional photography control using the same scale. */
+export const percentDisplay = (factor = 100) => ({
+  format: (value: number) => Math.round(value * factor) + "%",
+  parse: (text: string) => {
+    const value = parseNumber(text);
+    return value === null ? null : value / factor;
+  },
+});
