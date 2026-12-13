@@ -12,6 +12,18 @@ Dates follow development in Asia/Karachi. Only entries with a GitHub release lin
 
 ## December 2026
 
+### 2026-12-14 · Silvergrain for Mac with twelve Dock icons
+
+**Mac · Release** · [v1.0.0-rc.11](https://github.com/Fateh-Alam/intaglio/releases/tag/v1.0.0-rc.11)
+
+Open Check for Updates to receive the renamed Mac app. Choose an icon in Silvergrain → Settings or press ⌘, to open the picker.
+
+- New installations use Silvergrain.app. The signed updater replaces existing installations in place. Finder displays Silvergrain while the original folder path and application data stay intact.
+- The update keeps the original verification key. The archive and disk image matched their published checksums. Disposable Mac installations passed the name, icon and signature checks at both paths.
+- The Apple silicon build requires macOS 13 or later and uses an ad hoc Mac signature without Apple notarization.
+
+Source · [714fe17](https://github.com/Fateh-Alam/intaglio/commit/714fe175614d)
+
 ### 2026-12-14 · Choose a Silvergrain Dock icon
 
 **Mac · Changed**
