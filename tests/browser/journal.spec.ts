@@ -5,7 +5,8 @@ test("the Journal keeps drafts out of the page and opens linked notes on phones"
   await page.setViewportSize({ width: 360, height: 740 });
   const response = await page.goto("/changelog#first-frame");
   const html = await response!.text();
-  for (const draft of drafts) expect(html).not.toContain(draft.title);
+  const pending: ReadonlyArray<{ title: string }> = drafts;
+  for (const draft of pending) expect(html).not.toContain(draft.title);
   const notes = page.locator("main details");
   await expect(notes).toHaveCount(entries.length);
   await expect(page.locator("#first-frame ul")).toBeVisible();

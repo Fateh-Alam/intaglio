@@ -23,7 +23,7 @@ interface StartScreenProps {
 const ASSURANCES = [
   { icon: IconLock, text: "Photos stay on this device" },
   { icon: IconHistory, text: "Every edit can be undone" },
-  { icon: IconDeviceDesktop, text: "No install, no account" },
+  { icon: IconDeviceDesktop, text: "No account required" },
 ];
 
 const ease = [0.2, 0.8, 0.2, 1] as const;
@@ -71,7 +71,7 @@ export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, o
 
   return (
     <div className="ui-root edge-start relative flex min-h-[100dvh] w-full flex-col overflow-hidden">
-      <header className="relative z-10 flex min-h-16 items-center justify-between gap-2 border-b border-[var(--ui-line)] px-4 sm:px-6">
+      <header className="relative z-20 flex min-h-16 items-center justify-between gap-2 border-b border-[var(--ui-line)] px-4 sm:px-6">
         <Link href="/" className="ui-focus flex items-center gap-2.5 rounded-[8px] px-1 text-[var(--ui-text)]">
           <SilvergrainLockup />
         </Link>

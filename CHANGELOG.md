@@ -21,6 +21,7 @@ Follow Firebird from exposure to a signed print in First Light on Mac. Pick scul
 - Watch it straight through with the original score, pause to explore a tool or jump to a chapter. The filmstrip stays ready between scenes. The web editor opens directly.
 - Switch interfaces later without losing the photo, the grade or its history. Fine slider input, keyboard adjustments and reduced motion are available in both.
 - Try Blue hour, Firebird or Aurora. Open the Guide from the toolbar or the File menu on smaller screens.
+- On smaller windows, Compare interfaces stays above the import panel in Deadass. The start screen also describes offline use correctly on Mac. Browser checks cover a complete playthrough, sample exposure and the choice at the end.
 
 ### 2026-12-14 · Keep an edit or share the look
 
@@ -31,6 +32,7 @@ Save as Project keeps the original and editable work together in a .silvergrain 
 - Older Etch and Intaglio projects and looks still open. Projects keep Photo tools strokes, guides and extra frames. The save indicator stays clear of the File button.
 - The Mac update keeps the Etch bundle identity and signed update channel. Test builds use separate preferences, skip update checks and leave file associations alone.
 - Checks cover project and recipe round trips, switching interfaces, local fonts, update manifests and recovery.
+- The Journal test now handles an empty draft list after integration.
 
 ### 2026-12-14 · Native processing and selections
 
