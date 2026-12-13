@@ -549,7 +549,7 @@ export const toFileStem = (name: string) =>
     .replace(/\.[^.]+$/, "")
     .replace(/[^a-z0-9_-]+/gi, "_")
     .replace(/^_+|_+$/g, "")
-    .toLowerCase() || "etch-session";
+    .toLowerCase() || "silvergrain-session";
 
 export const createTimestampSlug = () =>
   new Date().toISOString().replace(/[:.]/g, "-");

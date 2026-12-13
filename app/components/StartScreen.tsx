@@ -162,7 +162,7 @@ export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, o
           {origin === BRAND.domain && (
             <p className="mt-4 text-center text-xs text-[var(--ui-text-3)]">
               <a href={LEGACY_WEB_ORIGIN + "/editor?recover=1"} className="ui-focus rounded-sm underline underline-offset-4 hover:text-[var(--ui-text)]">
-                Find edits saved on the old Etch site
+                Find edits saved on the old site
               </a>
             </p>
           )}

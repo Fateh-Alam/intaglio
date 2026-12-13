@@ -1,0 +1,50 @@
+[
+  {
+    "id": "edgeprint",
+    "name": "Edgeprint"
+  },
+  {
+    "id": "iris",
+    "name": "Iris"
+  },
+  {
+    "id": "cherry",
+    "name": "Cherry"
+  },
+  {
+    "id": "alpenglow",
+    "name": "Alpenglow"
+  },
+  {
+    "id": "prism",
+    "name": "Prism"
+  },
+  {
+    "id": "matcha",
+    "name": "Matcha"
+  },
+  {
+    "id": "afterglow",
+    "name": "Afterglow"
+  },
+  {
+    "id": "instant",
+    "name": "Instant"
+  },
+  {
+    "id": "blueprint",
+    "name": "Cyanotype"
+  },
+  {
+    "id": "noice",
+    "name": "Noice"
+  },
+  {
+    "id": "orbit",
+    "name": "Orbit"
+  },
+  {
+    "id": "mono",
+    "name": "Monochrome"
+  }
+]

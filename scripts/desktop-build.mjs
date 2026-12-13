@@ -1,4 +1,4 @@
-// Builds Etch.app and the .dmg (`pnpm desktop:build`).
+// Builds Silvergrain.app and the .dmg (`pnpm desktop:build`).
 //
 // With the update key present (~/.tauri/etch-updater.key, password in the
 // macOS Keychain item "etch-updater-key"), it also signs the update archive
@@ -50,6 +50,17 @@ if (candidate || process.argv.includes("--preview")) {
   process.exit(local.status ?? 1);
 }
 
+// Tauri installs updates in place. Finder treats a mismatched filename as a
+// user rename, and only applies localized names to a matching display key.
+// This gives Etch.app upgrades and new Silvergrain.app installs the same name.
+// Preview identities remain independent.
+if (process.platform === "darwin") {
+  args.push("--config", JSON.stringify({ bundle: { macOS: {
+    infoPlist: "Upgrade.plist",
+    files: { "Resources/en.lproj/InfoPlist.strings": "Silvergrain.strings" },
+  } } }));
+}
+
 const canSignUpdates = existsSync(keyPath);
 if (canSignUpdates) {
   env.TAURI_SIGNING_PRIVATE_KEY = readFileSync(keyPath, "utf8");
@@ -76,12 +87,12 @@ const signature = readFileSync(path.join(bundleDir, "macos", `${UPDATE_ARCHIVE}.
 const manifestPath = path.join(bundleDir, "latest.json");
 writeFileSync(manifestPath, `${JSON.stringify(buildUpdateManifest({ version, signature, notes: process.env.ETCH_RELEASE_NOTES ?? "" }), null, 2)}\n`);
 
-const dmg = path.join(bundleDir, "dmg", `Etch_${version}_aarch64.dmg`);
+const dmg = path.join(bundleDir, "dmg", `Silvergrain_${version}_aarch64.dmg`);
 // GitHub excludes prereleases from the /latest endpoint. Only opt in to
 // distributing a candidate there when explicitly promoting it to all users.
 const channel = process.argv.includes("--latest") ? " --latest" : version.includes("-rc.") ? " --prerelease" : "";
 console.log(`
-Release files for Etch ${version}:
+Release files for Silvergrain ${version}:
   ${dmg}
   ${path.join(bundleDir, "macos", UPDATE_ARCHIVE)}
   ${manifestPath}

@@ -1,7 +1,7 @@
-// The `latest.json` the Etch Mac app's updater reads (see src-tauri/src/updates.rs).
+// The `latest.json` the Silvergrain Mac app's updater reads (see src-tauri/src/updates.rs).
 
 export const RELEASES_REPO = "Fateh-Alam/intaglio";
-export const UPDATE_ARCHIVE = "Etch.app.tar.gz";
+export const UPDATE_ARCHIVE = "Silvergrain.app.tar.gz";
 
 /** Download URL of the update archive attached to the release for `version`. */
 export function releaseAssetUrl(version, asset = UPDATE_ARCHIVE, repo = RELEASES_REPO) {

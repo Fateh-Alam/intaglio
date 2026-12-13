@@ -44,6 +44,7 @@ import { TaskBar } from "./shell/TaskBar";
 import "./personality.css";
 import "./tools.css";
 
+const AppSettings = dynamic(() => import("../ui/AppSettings"), { ssr: false });
 const EditorGuide = dynamic(() => import("../guide/EditorGuide"), { ssr: false });
 
 const STUDIO_ENABLED = process.env.NEXT_PUBLIC_ETCH_TARGET === "desktop";
@@ -105,6 +106,7 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
   }, [sourceFile, setPreview, setPicking, setCropDraft, setSelectedComponentId, setCompare, setSelectedTitleId]);
   const [drawer, setDrawer] = React.useState<DrawerSize>("normal");
   const { feedback, mode, neutral, choose } = ui;
+  const [settingsOpen, setSettingsOpen] = React.useState(false);
   const [trial, setTrial] = React.useState(false);
   const [switchScore] = React.useState(() => new OpeningScore());
   React.useEffect(() => () => switchScore.dispose(), [switchScore]);
@@ -190,7 +192,15 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
     if (destination === "halation") setDevelopFocus("effects");
     changeMode(destination === "text" ? "text" : "develop");
   };
-  const commands = [...appCommands, {
+  const openSettings = () => {
+    if (intro || trial || guide || document.querySelector('.sg-slider[data-held], [aria-modal=true]:not([aria-label="Command bar"])')) return;
+    setIsCommandBarOpen(false);
+    setSettingsOpen(true);
+  };
+  const commands = [...appCommands, ...(isDesktopApp() ? [{
+    id: "app-settings", title: "Settings…", section: "Silvergrain", shortcut: "⌘,",
+    keywords: ["preferences", "app icon", "dock"], run: openSettings,
+  }] : []), {
     id: "double-exposure", title: "Double Exposure", section: "Looks", disabled: !imageSrc,
     keywords: ["blend", "second photo", "overlay"], run: () => openPhotoDestination("exposure"),
   }, {
@@ -201,14 +211,14 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
   }, ...useShellCommands(switchInterface, STUDIO_ENABLED ? {
     open: () => openStudio(), intro: () => setIntro(true), guide: () => setGuide(studioTool),
   } : undefined)];
-  useShellShortcuts(Boolean(imageSrc) && !isCommandBarOpen && !isShortcutHelpOpen && !intro && !guide && !trial && (!reader || reader.pinned));
+  useShellShortcuts(Boolean(imageSrc) && !settingsOpen && !isCommandBarOpen && !isShortcutHelpOpen && !intro && !guide && !trial && (!reader || reader.pinned));
   const browsingEffects = shell.leftOpen && shell.leftTab === "effects" && !shell.panelsHidden;
   useDesktopBridge({
-    commands,
+    commands: settingsOpen ? [] : commands,
     openFile: (file) => { setTrial(false); setIntro(false); void openDroppedFile(file); },
-    undo: handleUndo,
-    redo: handleRedo,
-    openCommandBar: () => setIsCommandBarOpen(true),
+    undo: () => { if (!settingsOpen) handleUndo(); },
+    redo: () => { if (!settingsOpen) handleRedo(); },
+    openCommandBar: () => { if (!settingsOpen) setIsCommandBarOpen(true); },
   });
 
   const openSample = React.useCallback((name = "Demo Sample", changes: Partial<typeof DEFAULT_SETTINGS> = {}) => {
@@ -252,7 +262,8 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
   }
   const showLibrary = shell.leftOpen && !shell.panelsHidden && !(feedback && shell.cropDraft);
   return (
-    <InterfaceContext.Provider value={{...ui, mode, choose: switchInterface, compare: () => setTrial(true)}}>
+    <InterfaceContext.Provider value={{...ui, mode, choose: switchInterface, compare: () => setTrial(true), openSettings}}>
+      {settingsOpen && isDesktopApp() && <AppSettings close={() => setSettingsOpen(false)} />}
       {intro && FirstLight && <React.Suspense fallback={<div className="fixed inset-0 z-[1000] bg-[#151518]" />}>
         <FirstLight linkPhrase={introPhrase} hasPhoto={!!imageSrc} exit={(choice: IntroExit) => {
           if (choice.mode) choose(choice.mode);

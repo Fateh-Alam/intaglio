@@ -8,8 +8,11 @@ describe("macOS menu bar", () => {
   it("only points at editor commands that exist", () => {
     const menu = read("src-tauri/src/menu.rs");
     const menuIds = [...menu.matchAll(/item\(app, "([a-z0-9-]+)"/g)].map((match) => match[1]);
-    const commandSource = read("app/editor/hooks/useEditorState.tsx") + read("app/editor/shell/useShellCommands.ts");
+    const commandSource = [
+      "app/editor/hooks/useEditorState.tsx", "app/editor/shell/useShellCommands.ts", "app/editor/page.tsx",
+    ].map(read).join("\n");
     const commandIds = new Set([...commandSource.matchAll(/id: "([a-z0-9-]+)"/g)].map((match) => match[1]));
+    expect(menuIds).toContain("app-settings");
     expect(menuIds.length).toBeGreaterThan(20);
     expect(menuIds.filter((id) => !commandIds.has(id))).toEqual([]);
   });

@@ -1,6 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Etch",
+  "productName": "Silvergrain",
+  "mainBinaryName": "Silvergrain",
   "version": "../package.json",
   "identifier": "com.fatehalam.etch",
   "build": {
@@ -89,8 +90,8 @@
           "intaglio",
           "int"
         ],
-        "name": "Intaglio File (legacy)",
-        "description": "Legacy Intaglio project or recipe",
+        "name": "Legacy Silvergrain File",
+        "description": "Legacy project or recipe",
         "role": "Editor",
         "rank": "Default"
       },

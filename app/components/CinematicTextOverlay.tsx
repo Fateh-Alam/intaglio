@@ -87,7 +87,7 @@ export const DEFAULT_TEXT_OVERLAY: TextOverlaySettings = {
     .toUpperCase(),
   locationText: "",
   billingBlockEnabled: false,
-  billingBlockText: "ETCH STUDIO PRESENTS  ·  DIRECTED BY YOUR NAME\nPHOTOGRAPHY BY YOUR NAME  ·  GRADED IN ETCH",
+  billingBlockText: "SILVERGRAIN STUDIO PRESENTS  ·  DIRECTED BY YOUR NAME\nPHOTOGRAPHY BY YOUR NAME  ·  GRADED IN SILVERGRAIN",
   subtitleX: 0,
   subtitleY: 30, // Percentage from bottom
   dateX: 0,

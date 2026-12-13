@@ -191,7 +191,7 @@ export const DEFAULT_LAYERS: readonly TitleLayer[] = [
   { id: "title", kind: "title", enabled: false, text: "The Long Way Home", look: "blade_runner", size: 0.075, x: 0.5, y: 0.62, align: "center", maxWidth: 0.86, opacity: 1, overrides: {} },
   { id: "caption", kind: "caption", enabled: false, text: "I kept the car. I never could let it go.", look: "caption_cinema", size: 0.036, x: 0.5, y: 0.88, align: "center", maxWidth: 0.8, opacity: 1, overrides: {} },
   { id: "dateline", kind: "dateline", enabled: false, text: "Copenhagen · October 2026", look: "blade_runner", size: 0.022, x: 0.5, y: 0.1, align: "center", maxWidth: 0.86, opacity: 1, overrides: {} },
-  { id: "credits", kind: "credits", enabled: false, text: "a film by YOUR NAME\nphotography by YOUR NAME  graded in ETCH", look: "blade_runner", size: 0.026, x: 0.5, y: 0.93, align: "center", maxWidth: 0.9, opacity: 1, overrides: {} },
+  { id: "credits", kind: "credits", enabled: false, text: "a film by YOUR NAME\nphotography by YOUR NAME  graded in SILVERGRAIN", look: "blade_runner", size: 0.026, x: 0.5, y: 0.93, align: "center", maxWidth: 0.9, opacity: 1, overrides: {} },
 ];
 
 export const DEFAULT_TITLES: TitleDocument = {

@@ -45,6 +45,7 @@ type InterfaceControls = {
   neutral: boolean;
   setNeutral: (on: boolean) => void;
   compare: () => void;
+  openSettings: () => void;
 };
 export const InterfaceContext = createContext<InterfaceControls | null>(null);
 
@@ -72,6 +73,16 @@ export function InterfaceMenu({ start = false }: { start?: boolean }) {
             </button>
             <FeedbackOptionsList />
           </>}
+          {isDesktopApp() && (
+            <button type="button" role="menuitem" className="sg-option ui-focus" onClick={event => {
+              // Restore focus to the persistent trigger when the dialog closes.
+              event.currentTarget.closest(".sg-appearance")?.querySelector<HTMLButtonElement>(".sg-mode")?.focus();
+              close();
+              controls.openSettings();
+            }}>
+              Settings…<span aria-hidden>⌘,</span>
+            </button>
+          )}
         </>}
       </Popover>
     </div>

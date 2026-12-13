@@ -1,9 +1,9 @@
-//! Keeping Etch up to date.
+//! Keeping Silvergrain up to date.
 //!
 //! Release builds check for a new version at most once a day, a few seconds after
-//! launch, and whenever someone chooses Etch → Check for Updates…. The check
+//! launch, and whenever someone chooses Silvergrain → Check for Updates…. The check
 //! downloads a small `latest.json` from the project's GitHub releases; no
-//! photos or edits are sent. Updates are signed with Etch's own update key and
+//! photos or edits are sent. Updates are signed with Silvergrain's own update key and
 //! verified before they are installed, and nothing installs without a yes.
 
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -82,7 +82,7 @@ fn tell<R: Runtime>(app: &AppHandle<R>, kind: MessageDialogKind, title: &str, me
     dialog.blocking_show();
 }
 
-/// Looks for a newer Etch and offers to install it. `asked` is true when the
+/// Looks for a newer Silvergrain and offers to install it. `asked` is true when the
 /// user chose Check for Updates…, so they also hear "you're up to date" and
 /// about failures; the background check stays quiet unless there is news.
 pub async fn check<R: Runtime>(app: AppHandle<R>, asked: bool) {
@@ -99,14 +99,14 @@ pub async fn check<R: Runtime>(app: AppHandle<R>, asked: bool) {
         Ok(None) => {
             if asked {
                 let version = app.package_info().version.to_string();
-                tell(&app, MessageDialogKind::Info, "Etch is up to date", format!("You have the latest version of Etch ({version})."));
+                tell(&app, MessageDialogKind::Info, "Silvergrain is up to date", format!("You have the latest version of Silvergrain ({version})."));
             }
             return;
         }
         Err(error) => {
-            eprintln!("Etch: update check failed: {error}");
+            eprintln!("Silvergrain: update check failed: {error}");
             if asked {
-                tell(&app, MessageDialogKind::Warning, "Couldn't check for updates", "Etch couldn't get update information right now. If you're offline, connect to the internet and try again later. Your current version keeps working.".into());
+                tell(&app, MessageDialogKind::Warning, "Couldn't check for updates", "Silvergrain couldn't get update information right now. If you're offline, connect to the internet and try again later. Your current version keeps working.".into());
             }
             return;
         }
@@ -115,10 +115,10 @@ pub async fn check<R: Runtime>(app: AppHandle<R>, asked: bool) {
     let mut question = app
         .dialog()
         .message(format!(
-            "Etch {} is available. You have {}.\n\nSave your project first: installing restarts Etch, and unsaved edits will be lost.",
+            "Silvergrain {} is available. You have {}.\n\nSave your project first: installing restarts Silvergrain, and unsaved edits will be lost.",
             update.version, update.current_version
         ))
-        .title("A new version of Etch is ready")
+        .title("A new version of Silvergrain is ready")
         .kind(MessageDialogKind::Info)
         .buttons(MessageDialogButtons::OkCancelCustom("Install and Restart".into(), "Later".into()));
     if let Some(window) = app.get_webview_window("main") {
@@ -131,8 +131,8 @@ pub async fn check<R: Runtime>(app: AppHandle<R>, asked: bool) {
     match update.download_and_install(|_, _| {}, || {}).await {
         Ok(()) => app.restart(),
         Err(error) => {
-            eprintln!("Etch: update install failed: {error}");
-            tell(&app, MessageDialogKind::Error, "The update didn't install", format!("Etch couldn't install the update ({error}). Your current version still works. Try again later from Etch → Check for Updates…."));
+            eprintln!("Silvergrain: update install failed: {error}");
+            tell(&app, MessageDialogKind::Error, "The update didn't install", format!("Silvergrain couldn't install the update ({error}). Your current version still works. Try again later from Silvergrain → Check for Updates…."));
         }
     }
 }

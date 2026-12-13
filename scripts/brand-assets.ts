@@ -2,9 +2,8 @@
  *  node scripts/brand-assets.ts [--mac]
  *  --mac also refreshes the artwork used by the native app bundle.
  */
-import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
 import shapes from "../app/components/brand/edgeprint.json" with { type: "json" };
@@ -82,18 +81,7 @@ async function main() {
     await raster(tile(512, .88), "public/logo.png");
     await raster(shareCard(), "public/og-image.png");
     if (process.argv.includes("--mac")) {
-      const source = "src-tauri/icon-source.png";
-      await raster(tile(1024, .73, true), source);
-      const scratch = mkdtempSync(join(tmpdir(), "edgeprint-icons-"));
-      try {
-        execFileSync(process.execPath, [join(root, "node_modules/@tauri-apps/cli/tauri.js"), "icon", join(root, source), "-o", scratch]);
-        const destination = join(root, "src-tauri/icons");
-        for (const name of readdirSync(destination)) {
-          if (/\.(png|icns|ico)$/.test(name)) copyFileSync(join(scratch, name), join(destination, name));
-        }
-      } finally {
-        rmSync(scratch, { recursive: true, force: true });
-      }
+      execFileSync(process.execPath, [join(root, "scripts/app-icons.mjs")], { stdio: "inherit" });
     }
   } finally {
     await browser.close();

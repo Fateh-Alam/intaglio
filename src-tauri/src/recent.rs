@@ -42,7 +42,7 @@ impl Recents {
     }
 }
 
-/// The saved list, loaded on first use. macOS can hand Etch a file on a cold
+/// The saved list, loaded on first use. macOS can hand Silvergrain a file on a cold
 /// start before the app's setup hook has run, so this can't wait for setup.
 pub fn ensure<R: Runtime>(app: &AppHandle<R>) -> tauri::State<'_, Recents> {
     if app.try_state::<Recents>().is_none() {
@@ -117,7 +117,7 @@ pub fn refresh_menu<R: Runtime>(app: &AppHandle<R>) {
     let Some(submenu) = find_submenu(app) else { return };
     let saved: Vec<PathBuf> = ensure(app).list.lock().unwrap().clone();
     if let Err(error) = rebuild(app, &submenu, &saved) {
-        eprintln!("Etch: could not update Open Recent: {error}");
+        eprintln!("Silvergrain: could not update Open Recent: {error}");
     }
 }
 

@@ -186,7 +186,7 @@ export function BatchExportModal(): React.ReactElement | null {
       if (outputs.size > 0) {
         const archive = await createBatchZip(outputs, manifest);
         try {
-          const saved = await saveFile(archive, `etch-batch-${new Date().toISOString().replace(/[:.]/g, "-")}.zip`);
+          const saved = await saveFile(archive, `silvergrain-batch-${new Date().toISOString().replace(/[:.]/g, "-")}.zip`);
           if (!saved) {
             setItems(current => current.map(item => pending.some(input => input.id === item.id) && item.outputName && outputs.has(item.outputName)
               ? { ...item, status: "queued", detail: "Save cancelled. Ready to export again.", progress: 0 } : item));

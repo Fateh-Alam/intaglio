@@ -52,6 +52,8 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     }
     let app_menu = app_menu
         .separator()
+        .item(&item(app, "app-settings", "Settings…", Some("CmdOrCtrl+Comma"))?)
+        .separator()
         .services()
         .separator()
         .hide()

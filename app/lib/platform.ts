@@ -124,6 +124,16 @@ export async function pickDesktopFile(kind: "photo" | "project" | "look"): Promi
   return invokeDesktop<boolean>("pick_file", { kind });
 }
 
+// Keep Dock changes in order, including a read after closing and reopening Settings.
+let iconQueue = Promise.resolve();
+export function requestAppIcon(id?: string): Promise<string> {
+  const result = iconQueue.then(() => id === undefined
+    ? invokeDesktop<string>("current_app_icon")
+    : invokeDesktop<string>("set_app_icon", { id }));
+  iconQueue = result.then(() => {}, () => {});
+  return result;
+}
+
 export async function syncInterfaceMenu(tactile: boolean): Promise<void> {
   if (!isDesktopApp()) return;
   try {

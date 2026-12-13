@@ -23,18 +23,18 @@ Do not report a public-beta release from a local build or synthetic WebKit resul
 
 ## macOS app (Tauri shell)
 
-The Mac app is built from `src-tauri/` with `pnpm desktop:build` (roadmap §10, phase D1).
+Silvergrain is built from `src-tauri/` with `pnpm desktop:build` (roadmap §10, phase D1).
 
 ### Distribution without notarization (decided 2026-11-24)
-Etch ships outside the paid Apple Developer Program, so builds are **ad-hoc signed, not notarized** (`bundle.macOS.signingIdentity: "-"`). What that means:
+Silvergrain ships outside the paid Apple Developer Program, so builds are **ad-hoc signed, not notarized** (`bundle.macOS.signingIdentity: "-"`). What that means:
 
-- **First launch needs one extra step.** macOS blocks apps from unidentified developers. On macOS 15 and later: open Etch, dismiss the warning, then **System Settings → Privacy & Security → Open Anyway**. The download page must show these steps with screenshots, in plain words, because this step is where a beginner gives up (roadmap rule 9).
-- **After that, nothing changes.** Updates from the in-app updater are signed with Etch's own update key (not Apple's), and files the app downloads itself aren't quarantined, so updates install without warnings.
+- **First launch needs one extra step.** macOS blocks apps from unidentified developers. On macOS 15 and later: open Silvergrain, dismiss the warning, then **System Settings → Privacy & Security → Open Anyway**. The download page must show these steps with screenshots, in plain words, because this step is where a beginner gives up (roadmap rule 9).
+- **After that, nothing changes.** Updates from the in-app updater are signed with Silvergrain's own update key (not Apple's), and files the app downloads itself aren't quarantined, so updates install without warnings.
 - **Ad-hoc signatures change every build.** macOS may ask again for permissions it ties to the signature (for example, folder access) after an update. Keep anything that needs a permission optional.
 - **No Mac App Store** for now. If a Developer ID becomes affordable later, add `APPLE_SIGNING_IDENTITY` and the notary credentials to the build environment; nothing else changes.
 
 ### Update key (keep it safe)
-Updates are signed with Etch's own key, not Apple's. Installed copies trust only this key, so:
+Updates are signed with Silvergrain's own key, not Apple's. Installed copies trust only this key, so:
 
 - **Private key:** `~/.tauri/etch-updater.key`. **Password:** the macOS Keychain item `etch-updater-key`. Neither ever goes in the repository.
 - **Back up both now**, together, somewhere other than this Mac (for example a password manager's secure note). If the key is lost, existing installs can never receive another update; people would have to download a new copy by hand.
@@ -43,14 +43,14 @@ Updates are signed with Etch's own key, not Apple's. Installed copies trust only
 
 ### Publishing a release
 1. Bump `version` in `package.json` and record candidate changes in [the Journal source](journal.json). Run `pnpm changelog` and `pnpm changelog:check`. Once the build is published, verify its tag, assets and date and add the release entry as described in [the Journal guide](CHANGELOG.md).
-2. Run `pnpm desktop:build` for a normal build. When explicitly promoting a candidate to everyone, use `pnpm desktop:build --latest` to print the corresponding GitHub command. This signs `Etch.app.tar.gz` and writes `latest.json` if the update key is available. Keep the production identifier and archive name. The separate `pnpm desktop:rc` build has no updater.
-3. Run the release checks below, verify the exact commit, then push the matching tag and use the printed command. It uploads the `.dmg` (for new installs), `Etch.app.tar.gz` and `latest.json` (for updates) to a release tagged `v<version>`.
+2. Run `pnpm desktop:build` for a normal build. When explicitly promoting a candidate to everyone, use `pnpm desktop:build --latest` to print the corresponding GitHub command. This signs `Silvergrain.app.tar.gz` and writes `latest.json` if the update key is available. Keep the production identifier, update endpoint and verification key. The manifest points to the versioned Silvergrain archive. The separate `pnpm desktop:rc` build has no updater.
+3. Run the release checks below, verify the exact commit, then push the matching tag and use the printed command. It uploads the `.dmg` (for new installs), `Silvergrain.app.tar.gz` and `latest.json` (for updates) to a release tagged `v<version>`.
 4. Installed copies find it through `releases/latest/download/latest.json` within a day, or at once from **Check for Updates…**. A draft or pre-release isn't "latest", so mark the release as published only when it is ready.
 
 ### Release checks
-- `codesign -dv src-tauri/target/release/bundle/macos/Etch.app` shows `Signature=adhoc`.
-- On a second Mac: download the `.dmg` from the release page, drag Etch to Applications, follow the first-launch steps, and confirm it opens.
-- Open a photo, edit, **Export** (native Save sheet writes the file), **Save Project** and reopen it by double-clicking it in Finder, open a JPEG with **Open With → Etch**, use **File → Open Recent**, and drop a RAW file on the window.
+- `codesign -dv src-tauri/target/release/bundle/macos/Silvergrain.app` shows `Signature=adhoc`.
+- On a second Mac: download the `.dmg` from the release page, drag Silvergrain to Applications, follow the first-launch steps, and confirm it opens.
+- Open a photo, edit, **Export** (native Save sheet writes the file), **Save Project** and reopen it by double-clicking it in Finder, open a JPEG with **Open With → Silvergrain**, use **File → Open Recent**, and drop a RAW file on the window.
 - Every menu item works, and ⌘O/⌘S/⌘E/⌘Z fire once (not twice).
 - The render contract matches Safari on the same machine.
 
@@ -65,3 +65,17 @@ ETCH_CHECK_FEED=live cargo test --locked --manifest-path src-tauri/Cargo.toml --
 ```
 
 The local check substitutes loopback URLs for the GitHub URLs. The live check uses the production endpoint unchanged. Both use the Tauri updater with the installed rc.2 version and production public key. They check that the offered version, archive URL, signed version, signature and bytes match the local build. Installation and restart are separate checks.
+
+
+### App identity and Dock artwork
+
+Build the production app with `pnpm desktop:build`. The binary and new app are named Silvergrain. Preserve `com.fatehalam.etch`, the verification key and the established GitHub endpoint. The updater replaces a bundle in place and restarts using its new executable. Older installations retain their original filename. Finder localizes a bundle name only if the unlocalized display key matches the existing filename. The production build pairs `Upgrade.plist` with `Silvergrain.strings` for this reason. Never move an installation during an update.
+
+Use `pnpm icons:mac` to rebuild the icon family. The first item in `src-tauri/app-icons.json` supplies the signed application icon. Other choices in Settings change the running Dock icon. Their identifiers persist in the per-application preferences. Finder always uses the signed artwork.
+
+After signing, test the current archive against temporary legacy and new app paths. This exercises Tauri installation and checks both displayed names, signatures, executable and icon.
+
+```sh
+ETCH_CHECK_FEED=local cargo test --locked --manifest-path src-tauri/Cargo.toml --lib verify_release_install_in_disposable_bundles -- --ignored --nocapture
+cargo test --locked --manifest-path src-tauri/Cargo.toml --lib dock_icon_smoke -- --ignored
+```

@@ -2,6 +2,20 @@
   "drafts": [],
   "entries": [
     {
+      "id": "silvergrain-mac-icons",
+      "date": "2026-12-14",
+      "kind": "Changed",
+      "area": "Mac",
+      "title": "Choose a Silvergrain Dock icon",
+      "summary": "Open Silvergrain → Settings or press ⌘, to choose one of twelve original designs. Change the Dock immediately and keep the selection for the next session.",
+      "details": [
+        "Finder uses the new Edgeprint icon. The app menu, update dialogs, new export names and built-in title templates now say Silvergrain. Older files and the signed update channel keep working.",
+        "Use the arrow keys to switch designs. Reset to default restores Edgeprint. The app stores this choice on your Mac, outside your photos and recipes.",
+        "The Mac build generates the native artwork and Settings previews from one catalog. Release checks cover icon loading and signed test installs at both old and new bundle paths."
+      ],
+      "commits": []
+    },
+    {
       "id": "mac-rc-10",
       "date": "2026-12-14",
       "kind": "Release",

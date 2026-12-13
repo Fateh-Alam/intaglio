@@ -12,6 +12,16 @@ Dates follow development in Asia/Karachi. Only entries with a GitHub release lin
 
 ## December 2026
 
+### 2026-12-14 · Choose a Silvergrain Dock icon
+
+**Mac · Changed**
+
+Open Silvergrain → Settings or press ⌘, to choose one of twelve original designs. Change the Dock immediately and keep the selection for the next session.
+
+- Finder uses the new Edgeprint icon. The app menu, update dialogs, new export names and built-in title templates now say Silvergrain. Older files and the signed update channel keep working.
+- Use the arrow keys to switch designs. Reset to default restores Edgeprint. The app stores this choice on your Mac, outside your photos and recipes.
+- The Mac build generates the native artwork and Settings previews from one catalog. Release checks cover icon loading and signed test installs at both old and new bundle paths.
+
 ### 2026-12-14 · Silvergrain in Check for Updates
 
 **Mac · Release** · [v1.0.0-rc.10](https://github.com/Fateh-Alam/intaglio/releases/tag/v1.0.0-rc.10)

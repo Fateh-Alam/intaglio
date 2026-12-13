@@ -387,7 +387,7 @@ fn run(mut viewport: Viewport, mailbox: mpsc::Receiver<Message>) {
                         viewport.engine.retain_creative_atlases(&ramps);
                         for atlas in atlases {
                             if let Err(error) = viewport.engine.set_creative_atlas(atlas.ramp, &atlas.pixels) {
-                                eprintln!("Etch native viewport: {error}");
+                                eprintln!("Silvergrain native viewport: {error}");
                             }
                         }
                     }
@@ -461,7 +461,7 @@ fn run(mut viewport: Viewport, mailbox: mpsc::Receiver<Message>) {
                     }
                 }
                 Err(error) => {
-                    eprintln!("Etch native viewport: {error}");
+                    eprintln!("Silvergrain native viewport: {error}");
                     for (reply, _) in acknowledgements {
                         let _ = reply.try_send(Err(error.clone()));
                     }
@@ -696,7 +696,7 @@ pub async fn viewport_close(window: WebviewWindow, state: State<'_, NativeViewpo
 /// Lets the developer test page write measurements to the app's log.
 #[tauri::command]
 pub fn viewport_log(message: String) {
-    eprintln!("Etch native viewport: {message}");
+    eprintln!("Silvergrain native viewport: {message}");
 }
 
 /// Keeps the drawable in step with the window size.

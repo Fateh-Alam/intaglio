@@ -10,6 +10,8 @@ mod batch_export;
 mod atomic_save;
 mod menu;
 #[cfg(target_os = "macos")]
+mod app_icon;
+#[cfg(target_os = "macos")]
 mod native_viewport;
 #[cfg(target_os = "macos")]
 mod metal_export;
@@ -188,6 +190,8 @@ pub fn run() {
         .setup(|app| {
             #[cfg(target_os = "macos")]
             tauri::Manager::manage(app, batch_export::BatchExport::default());
+            #[cfg(target_os = "macos")]
+            app_icon::restore();
             recent::refresh_menu(app.handle());
             updates::schedule(app.handle());
             Ok(())
@@ -206,6 +210,10 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             control_detent,
             menu::interface_menu,
+            #[cfg(target_os = "macos")]
+            app_icon::current_app_icon,
+            #[cfg(target_os = "macos")]
+            app_icon::set_app_icon,
             save_file,
             #[cfg(target_os = "macos")]
             save_video,

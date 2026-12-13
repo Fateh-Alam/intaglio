@@ -14,7 +14,7 @@ const LENGTHS = [{ id: "3", label: "3 s" }, { id: "5", label: "5 s" }, { id: "8"
 const SIZES = [{ id: "720", label: "720p" }, { id: "1080", label: "1080p" }, { id: "2160", label: "4K" }] as const;
 const RATES = [{ id: "24", label: "24 fps" }, { id: "30", label: "30 fps" }, { id: "60", label: "60 fps" }] as const;
 
-const stem = (name: string) => name.replace(/\.[^.]+$/, "").replace(/[^\w-]+/g, "_").replace(/^_+|_+$/g, "") || "etch";
+const stem = (name: string) => name.replace(/\.[^.]+$/, "").replace(/[^\w-]+/g, "_").replace(/^_+|_+$/g, "") || "silvergrain";
 
 /** Export animated Creative Effects as a seamless MP4 loop, rendered on this device. */
 export function VideoExportModal() {
