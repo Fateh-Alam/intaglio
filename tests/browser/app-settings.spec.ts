@@ -4,7 +4,9 @@ import icons from "../../src-tauri/app-icons.json";
 async function mockMac(page: Page, mode: "classic" | "tactile" = "classic") {
   await page.addInitScript(interfaceMode => {
     localStorage.setItem("silvergrain:first-light:1", "1");
-    localStorage.setItem("silvergrain:interface:1", JSON.stringify(interfaceMode));
+    if (!localStorage.getItem("silvergrain:interface:1")) {
+      localStorage.setItem("silvergrain:interface:1", JSON.stringify(interfaceMode));
+    }
     let counter = 0;
     const callbacks = new Map<number, (event: { payload: string }) => void>();
     const menus = new Set<number>();
@@ -20,13 +22,25 @@ async function mockMac(page: Page, mode: "classic" | "tactile" = "classic") {
           callbacks.set(++counter, callback);
           return counter;
         },
-        async invoke(command: string, args: { id: string; event: string; handler: number }) {
+        async invoke(command: string, args: { id: string; event: string; handler: number; automatic?: boolean }) {
           if (command === "plugin:event|listen") {
             if (args.event === "etch:menu") menus.add(args.handler);
             return args.handler;
           }
           if (command === "take_opened_files") return [];
           if (command === "viewport_open") throw new Error("No Metal in a browser");
+          if (command === "update_preferences") return {
+            version: "1.0.0-rc.12", automatic: localStorage.getItem("mock-auto") !== "false",
+            available: true, lastAttempt: Number(localStorage.getItem("mock-attempt")) || null,
+          };
+          if (command === "set_automatic_updates") {
+            localStorage.setItem("mock-auto", String(args.automatic));
+            return args.automatic;
+          }
+          if (command === "check_for_updates") {
+            localStorage.setItem("mock-attempt", String(Math.floor(Date.now() / 1000)));
+            return null;
+          }
           if (command === "current_app_icon") return localStorage.getItem("mock-icon") ?? "edgeprint";
           if (command === "set_app_icon") {
             if (args.id === "iris") await new Promise(resolve => setTimeout(resolve, 150));
@@ -54,7 +68,7 @@ test("Mac Start screen shows all icons and restores the saved Dock choice", asyn
   await page.goto("/editor");
   await openSettings(page);
   const dialog = settings(page);
-  const options = dialog.getByRole("radio");
+  const options = dialog.getByRole("radiogroup", { name: "App icon" }).getByRole("radio");
   await expect(options).toHaveText(icons.map(icon => icon.name));
   await expect.poll(() => dialog.locator("img").evaluateAll(images =>
     images.every(image => image instanceof HTMLImageElement && image.naturalWidth === 192))).toBe(true);
@@ -66,7 +80,7 @@ test("Mac Start screen shows all icons and restores the saved Dock choice", asyn
   await expect(appearance(page)).toBeFocused();
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("mock-menu", { detail: "app-settings" })));
   await expect(dialog.getByRole("radio", { name: "Matcha" })).toBeChecked();
-  await dialog.getByRole("button", { name: "Reset to default" }).click();
+  await dialog.getByRole("button", { name: "Reset icon" }).click();
   await expect(options.first()).toBeChecked();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
@@ -100,10 +114,206 @@ test("web hides Mac Settings from menus and commands", async ({ page }) => {
   await page.goto("/editor?sample=1");
   await expect(page.getByRole("slider", { name: "Exposure", exact: true })).toBeVisible();
   await appearance(page).click();
-  await expect(page.getByRole("menuitemradio", { name: /Personality/ })).toBeVisible();
+  await expect(page.getByRole("menuitemradio", { name: /Glitch/ })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: /Settings/ })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Control+k");
   await page.getByPlaceholder("Search commands…").fill("app icon");
   await expect(page.getByText("No matching commands.")).toBeVisible();
+});
+test.describe("Mac workspace", () => {
+  test.skip(process.env.ETCH_TARGET !== "desktop", "Packaged Mac editor");
+
+  test("rolls a fresh exercise on Firebird and protects the current edit", async ({ page }) => {
+    await mockMac(page, "tactile");
+    await page.goto("/editor");
+    const url = page.url();
+    const reader = page.getByRole("dialog", { name: "Silvergrain guide" });
+    await page.getByRole("button", { name: "Surprise me" }).click();
+    const heading = reader.locator("h1");
+    await expect(heading).toBeVisible();
+    const first = await heading.textContent();
+    await reader.getByRole("button", { name: "Surprise me" }).click();
+    await expect(heading).not.toHaveText(first!);
+    await expect(reader.locator(".sg-lesson-sample")).toBeVisible();
+    await reader.getByRole("button", { name: "Enlarge sample" }).click();
+    await expect(reader.locator(".sg-photo")).toBeVisible();
+    await expect(heading).toBeHidden();
+    await reader.getByRole("button", { name: "Restore sample size" }).click();
+    await expect(heading).toBeVisible();
+    await reader.getByRole("button", { name: "Save page" }).click();
+    await reader.getByRole("button", { name: "Mark complete" }).click();
+    await expect(reader.getByText("Noice!", { exact: true })).toBeVisible();
+    await reader.getByRole("button", { name: "Practice on Firebird" }).click();
+    const practice = page.getByRole("region", { name: "Guided practice" });
+    await expect(practice).toBeVisible();
+    await practice.getByLabel("End practice").click();
+    const exposure = page.getByRole("slider", { name: "Exposure", exact: true });
+    await exposure.press("ArrowRight");
+    const edited = await exposure.getAttribute("aria-valuenow");
+    await page.evaluate(() => dispatchEvent(new CustomEvent("mock-menu", { detail: "silvergrain-guide" })));
+    await expect(reader).toBeVisible();
+    await expect(reader.locator("a")).toHaveCount(0);
+    if (await reader.getByRole("slider", { name: "Compare original and edit" }).count()) {
+      await reader.getByRole("slider", { name: "Exposure", exact: true }).press("ArrowRight");
+    }
+    await page.keyboard.press("Control+e");
+    await reader.getByRole("button", { name: "Close guide" }).click();
+    await expect(exposure).toHaveAttribute("aria-valuenow", edited!);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page).toHaveURL(url);
+  });
+
+  test("keeps compact help, Mac notes and commands in place", async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 680 });
+    await mockMac(page, "tactile");
+    await page.goto("/editor");
+    const desk = page.locator(".sg-desk");
+    await expect(desk).toBeVisible();
+    await expect(desk.locator("a")).toHaveCount(0);
+    await desk.getByRole("button", { name: "What’s new" }).click();
+    const notes = page.getByRole("dialog", { name: "What’s new" });
+    await expect(notes.locator(".sg-mac-note").first()).toContainText(/Silvergrain|Firebird/);
+    await expect(notes.locator("img")).toHaveCount(12);
+    await notes.getByRole("button", { name: "Done" }).click();
+    await desk.getByRole("button", { name: "Guide", exact: true }).click();
+    await page.getByRole("button", { name: "Browse & search" }).click();
+    const search = page.getByLabel("Search guide");
+    await search.fill("ripple");
+    await search.press("Enter");
+    await expect(page.getByRole("heading", { name: "Ripple", exact: true })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.evaluate(() => dispatchEvent(new CustomEvent("mock-menu", { detail: "show-shortcuts" })));
+    await expect(page.locator("dialog.sg-reference")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(desk).toBeVisible();
+    await expect(page).toHaveURL(/\/editor\/?$/);
+  });
+});
+
+test("Settings switches both ways, retaining the icon, photo and adjustments", async ({ page }) => {
+  await mockMac(page, "classic");
+  await page.setViewportSize({ width: 1024, height: 680 });
+  await page.goto("/editor?sample=1");
+  const exposure = page.getByRole("slider", { name: "Exposure", exact: true });
+  await exposure.press("ArrowRight");
+  const value = await exposure.getAttribute("aria-valuenow");
+  await openSettings(page);
+  const dialog = settings(page);
+  const personality = dialog.getByRole("radio", { name: "Glitch" });
+  const deadass = dialog.getByRole("radio", { name: "Deadass" });
+  const icon = dialog.getByRole("radio", { name: "Noice" });
+  await icon.click();
+  await expect(deadass).toBeChecked();
+  await expect(deadass.locator('svg[data-face-icon="classic"]')).toBeVisible();
+  await expect(personality.locator('svg[data-face-icon="tactile"]')).toBeVisible();
+  // Both keystrokes land before the first shutter frame, even on a busy Mac.
+  await deadass.evaluate(control => {
+    control.focus();
+    for (const key of ["ArrowLeft", "ArrowRight"]) {
+      document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true }));
+    }
+  });
+  await expect(dialog.locator("canvas")).toHaveCount(0);
+  await expect(deadass).toBeChecked();
+  await expect(deadass).toBeFocused();
+  await personality.click();
+  await expect(personality).toBeChecked();
+  await expect(icon).toBeChecked();
+  await expect(dialog.locator("canvas")).toHaveCount(0);
+  await personality.press("ArrowRight");
+  await expect(deadass).toBeChecked();
+  await expect(deadass).toBeFocused();
+  await expect(icon).toBeChecked();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await deadass.press("ArrowLeft");
+  await expect(personality).toBeChecked();
+  await expect(dialog.locator("canvas")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(appearance(page)).toHaveAccessibleName("Interface · Glitch");
+  await expect(exposure).toHaveAttribute("aria-valuenow", value!);
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("silvergrain:interface:1"))).toBe('"tactile"');
+  await page.reload();
+  await expect(appearance(page)).toHaveAccessibleName("Interface · Glitch");
+  await openSettings(page);
+  await expect(personality).toBeChecked();
+  await expect(icon).toBeChecked();
+});
+test("Settings tabs share workspace and control preferences, help and the updater", async ({ page }) => {
+  await mockMac(page, "tactile");
+  await page.setViewportSize({ width: 1024, height: 680 });
+  await page.goto("/editor");
+  await openSettings(page);
+  const dialog = settings(page);
+  const tab = (name: string) => dialog.getByRole("tab", { name, exact: true });
+  const toggle = (name: string) => dialog.getByRole("switch", { name, exact: true });
+  await expect(dialog.getByRole("tab")).toHaveCount(6);
+  await tab("Appearance").press("ArrowDown");
+  await expect(tab("Workspace")).toBeFocused();
+  await dialog.getByLabel("Preview quality").selectOption("draft");
+  await dialog.getByRole("button", { name: "Medium grey" }).click();
+  await dialog.getByLabel("Histogram", { exact: true }).selectOption("hidden");
+  await toggle("Clipping warnings").check();
+  await tab("Controls").click();
+  await toggle("Control sounds").check();
+  await toggle("Trackpad haptics").uncheck();
+  await toggle("Neutral workspace").check();
+  await toggle("Reduce motion").check();
+  await dialog.getByLabel("Tooltips").selectOption("slow");
+  await tab("Guide").click();
+  await toggle("Larger text").check();
+  await toggle("Resume the last lesson").check();
+  await toggle("Play the soundtrack").uncheck();
+  await tab("Updates").click();
+  await toggle("Check automatically").uncheck();
+  await expect(toggle("Check automatically")).toBeEnabled();
+  await dialog.getByRole("button", { name: "Check for Updates" }).click();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("mock-attempt"))).toBeTruthy();
+  await page.reload();
+  await openSettings(page);
+  await tab("Updates").click();
+  await expect(toggle("Check automatically")).not.toBeChecked();
+  await tab("Workspace").click();
+  await expect(dialog.getByLabel("Preview quality")).toHaveValue("draft");
+  await expect(dialog.getByRole("button", { name: "Medium grey" })).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.getByLabel("Histogram", { exact: true })).toHaveValue("hidden");
+  await expect(toggle("Clipping warnings")).not.toBeChecked();
+  await tab("Controls").click();
+  await expect(toggle("Control sounds")).toBeChecked();
+  await expect(toggle("Trackpad haptics")).not.toBeChecked();
+  await expect(toggle("Neutral workspace")).toBeChecked();
+  await expect(toggle("Reduce motion")).toBeChecked();
+  await expect(dialog.getByLabel("Tooltips")).toHaveValue("slow");
+  await tab("Guide").click();
+  await expect(toggle("Play the soundtrack")).not.toBeChecked();
+  await dialog.getByRole("button", { name: "Open Guide" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".sg-guide-dialog")).toHaveAttribute("data-large-text", "true");
+});
+
+test("export preferences seed a new edit without changing a photo already open", async ({ page }) => {
+  await mockMac(page, "tactile");
+  await page.goto("/editor");
+  await openSettings(page);
+  const dialog = settings(page);
+  const tab = dialog.getByRole("tab", { name: "Export", exact: true });
+  const format = dialog.getByLabel("Default file format");
+  await tab.click();
+  await format.selectOption("image/png");
+  await dialog.getByLabel("Default export scale").selectOption("2");
+  const mac = await page.evaluate(() => navigator.platform.startsWith("Mac"));
+  if (mac) await dialog.getByLabel("Default PNG colour and range").selectOption("p3");
+  await page.reload();
+  await page.getByText("Sample Photograph", { exact: true }).click();
+  await openSettings(page);
+  await tab.click();
+  await expect(format).toHaveValue("image/png");
+  await format.selectOption("image/jpeg");
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await page.evaluate(() => dispatchEvent(new CustomEvent("mock-menu", { detail: "export-image" })));
+  const exportPanel = page.locator(".sg-delivery");
+  await expect(exportPanel.getByRole("button", { name: "PNG", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(exportPanel.getByRole("button", { name: "2×", exact: true })).toHaveAttribute("aria-pressed", "true");
+  if (mac) await expect(page.locator("#delivery-profile")).toHaveValue("p3");
 });

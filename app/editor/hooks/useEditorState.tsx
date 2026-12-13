@@ -1,6 +1,8 @@
+import { readPreference, writePreference } from "../../ui/storage";
+import { loadExportDefaults, standardExport, type ExportDefaults } from "../../ui/exportDefaults";
 import { makeExposureAsset, prepareExposure } from "../studio/exposureAsset";
 import { normalizeExposure } from "../studio/model";
-import { VirtualCopy, ExportFormat, ExportRecipeId, ExportSafetyWarning, createHistoryState, ExportRecipe, EXPORT_RECIPES, PERFORMANCE_MODES, COMPOSITION_GUIDES, isExportFormat, isExportRecipeId, ImageFileInfo } from "../pageTypes";
+import { VirtualCopy, ExportFormat, ExportRecipeId, ExportSafetyWarning, createHistoryState, ExportRecipe, EXPORT_RECIPES, PERFORMANCE_MODES, COMPOSITION_GUIDES, isPerformanceMode, isExportFormat, isExportRecipeId, ImageFileInfo } from "../pageTypes";
 import { capturePhotoTools, emptySessions, restorePhotoTools } from "../../lib/photoSessions";
 import { tools as photoTools, type Tool as PhotoTool } from "../../lib/photoTools";
 import type { EditorSettings, EditorSettingKey, EditorSettingValue, CompositionGuide, HistogramData, ImageBounds, PerformanceMode, SerializableEditorSettings, WatermarkSettings, AssetMetadataSettings, AppCommand, GridOverlayMode } from "../../types/editor";
@@ -215,14 +217,26 @@ function useEditorStateController() {
   const [isShortcutHelpOpen, setIsShortcutHelpOpen] = useState(false);
 
   // Export Settings
-  const [exportFormat, setExportFormat] = useState<ExportFormat>("image/jpeg");
-  const [exportProfile, setExportProfile] = useState<import("../render/metalExport").OutputProfile>("srgb");
-  const [exportQuality, setExportQuality] = useState(90);
-  const [exportScale, setExportScale] = useState(1);
+  const [initialExport] = useState(() => loadExportDefaults() ?? standardExport);
+  const [exportFormat, setExportFormat] = useState<ExportFormat>(initialExport.format);
+  const [exportProfile, setExportProfile] = useState(initialExport.profile);
+  const [exportQuality, setExportQuality] = useState(initialExport.quality);
+  const [exportScale, setExportScale] = useState(initialExport.scale);
   const [activeExportRecipeId, setActiveExportRecipeId] =
     useState<ExportRecipeId | null>(null);
-  const [performanceMode, setPerformanceMode] =
-    useState<PerformanceMode>("balanced");
+  const applyExportDefaults = useCallback((defaults: ExportDefaults) => {
+    setActiveExportRecipeId(null);
+    setExportFormat(defaults.format);
+    setExportProfile(defaults.profile);
+    setExportQuality(defaults.quality);
+    setExportScale(defaults.scale);
+  }, []);
+  const [performanceMode, updatePerformanceMode] = useState<PerformanceMode>(() =>
+    isDesktopApp() ? readPreference("silvergrain:preview:1", "balanced", isPerformanceMode) : "balanced");
+  const setPerformanceMode = useCallback((mode: PerformanceMode) => {
+    updatePerformanceMode(mode);
+    if (isDesktopApp()) writePreference("silvergrain:preview:1", mode);
+  }, []);
   const [compositionGuide, setCompositionGuide] =
     useState<CompositionGuide>("off");
   const activeExportRecipe = useMemo(
@@ -438,6 +452,7 @@ function useEditorStateController() {
   // Keyboard Shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || document.querySelector('dialog[open], [aria-modal="true"]')) return;
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable)) return;
       const key = e.key.toLowerCase();
@@ -595,6 +610,10 @@ function useEditorStateController() {
       if (controller.signal.aborted) return false;
       const objectUrl = URL.createObjectURL(displayFile);
       endDocumentInteraction();
+      // Only fresh imports use app defaults. Drafts, projects and RAW redevelopment
+      // have their own paths and must retain the photo's export profile.
+      const defaults = loadExportDefaults();
+      if (defaults) applyExportDefaults(defaults);
       // A look chosen in Presets before the first import belongs to it.
       // Subsequent photos get their own grade, masks and undo timeline.
       if (imageSrc) {
@@ -648,7 +667,7 @@ function useEditorStateController() {
         setRawProgress(null);
       }
     }
-  }, [imageSrc, endDocumentInteraction]);
+  }, [imageSrc, endDocumentInteraction, applyExportDefaults]);
 
   const handleUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -1131,7 +1150,7 @@ function useEditorStateController() {
     const profile = restoredExport?.colorProfile;
     setExportProfile(isDesktopApp() && navigator.platform.startsWith("Mac") && (profile === "pq" || profile === "p3") ? profile : "srgb");
     setActiveExportRecipeId(isExportRecipeId(restoredExport?.id) ? restoredExport.id : null);
-    setPerformanceMode("balanced");
+    if (!isDesktopApp()) updatePerformanceMode("balanced");
     setCompositionGuide("off");
     const hydrateSavedSettings = (saved: SerializableEditorSettings): EditorSettings => ({
       ...hydrateEditorSettings(saved),
@@ -1663,6 +1682,7 @@ function useEditorStateController() {
 
   useEffect(() => {
     const handleGlobalShortcuts = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || document.querySelector('dialog[open], [aria-modal="true"]')) return;
       const target = event.target as HTMLElement | null;
       const isTyping =
         target instanceof HTMLInputElement ||
@@ -1828,6 +1848,7 @@ function useEditorStateController() {
     handleCopySettings,
     handlePasteSettings,
     applyExportRecipe,
+    applyExportDefaults,
     activeExportRecipeId,
     setActiveExportRecipeId,
     setExportFormat,

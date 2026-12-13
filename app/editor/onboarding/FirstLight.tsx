@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useLayoutEffect, useRef, useState, type KeyboardEvent, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
-import { IconArrowRight, IconPlayerPlayFilled, IconPlayerPauseFilled, IconRotateClockwise, IconVolume, IconVolumeOff, IconPhoto, IconAperture, IconChevronRight, IconAdjustmentsHorizontal } from "@tabler/icons-react";
+import { IconArrowRight, IconPlayerPlayFilled, IconPlayerPauseFilled, IconRotateClockwise, IconVolume, IconVolumeOff, IconPhoto, IconChevronRight } from "@tabler/icons-react";
 import { SilvergrainLockup } from "../../components/brand/SilvergrainMark";
-import { savedInterface, type InterfaceMode } from "../../ui/Interface";
-import { readPreference, writePreference } from "../../ui/storage";
+import { ModeMark } from "../../ui/ModeMark";
+import { savedInterface, titles, type InterfaceMode } from "../../ui/Interface";
+import { flag, setFlag } from "../../ui/localPreferences";
 import { irisTransition } from "../../ui/irisTransition";
 import { DevSlider } from "../../ui/DevSlider";
 import { EV, formatSliderValue } from "../../ui/sliderValues";
@@ -37,7 +38,7 @@ type Scene = "opening"|"light"|"colour"|"style";
 // original behind them. Redrawing hidden WebGL buffers queues work until the
 // next visible frame and can stall the entire camera on slower renderers.
 const originalFrame = negativeSettings(0,"clean");
-const CUT=5000, SOUND="silvergrain:first-light:score";
+const CUT=5000;
 const ease=(n:number)=> { const t=Math.max(0,Math.min(1,n));return t*t*(3-2*t); };
 
 export default function FirstLight({exit, linkPhrase, hasPhoto}:Props) {
@@ -47,7 +48,7 @@ export default function FirstLight({exit, linkPhrase, hasPhoto}:Props) {
   const [index,setIndex]=useState(false);
   const [extra,setExtra]=useState<Frame|null>(null);
   const [score]=useState(()=>new OpeningScore());
-  const [sound,setSound]=useState(()=>readPreference(SOUND,true,(v):v is boolean=>typeof v==="boolean"));
+  const [sound,setSound]=useState(()=>flag("firstLightSound"));
   const [mode,setMode]=useState<InterfaceMode>(()=>savedInterface()??"tactile");
   const [scene,setScene]=useState<Scene>("opening");
   const [paused,setPaused]=useState(false);
@@ -68,7 +69,7 @@ export default function FirstLight({exit, linkPhrase, hasPhoto}:Props) {
   const wasPlaying=useRef(false);
   const scrubbing=useRef(false);
   const pausedBeforeMenu=useRef(false);
-  const [still,setStill]=useState(()=>matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const [still,setStill]=useState(()=>flag("reduceMotion") || matchMedia("(prefers-reduced-motion: reduce)").matches);
   const playing=scene==="light"||scene==="colour";
   const final=scene==="style";
   const opening=scene==="opening";
@@ -91,7 +92,7 @@ export default function FirstLight({exit, linkPhrase, hasPhoto}:Props) {
     node.showModal();
     node.focus();
     const motion=matchMedia("(prefers-reduced-motion: reduce)");
-    const change=()=>setStill(motion.matches);
+    const change=()=>setStill(flag("reduceMotion") || motion.matches);
     const hide=()=>{
       if(!document.hidden)return;
       score.dispose();music.dispose();
@@ -205,7 +206,7 @@ export default function FirstLight({exit, linkPhrase, hasPhoto}:Props) {
   function toggleSound(){
     if(sound){score.dispose();music.dispose();}
     else if(!paused){if(playing)music.start(clock.current/1000);else score.play("tick");}
-    setSound(!sound);writePreference(SOUND,!sound);
+    setSound(!sound);setFlag("firstLightSound",!sound);
   }
   function swap(next:InterfaceMode){
     if(next===mode)return;
@@ -336,8 +337,8 @@ export default function FirstLight({exit, linkPhrase, hasPhoto}:Props) {
           <h1>Choose your controls</h1>
           <p>Both have every tool. Switch anytime.</p>
           <div className="op-pick" role="group" aria-label="Interface">
-            <button type="button" aria-label="Personality" aria-pressed={!plain} onClick={()=>swap("tactile")}><IconAperture/><span>Personality<small>Tactile and playful</small></span></button>
-            <button type="button" aria-label="Deadass" aria-pressed={plain} onClick={()=>swap("classic")}><IconAdjustmentsHorizontal/><span>Deadass<small>Flat and quiet</small></span></button>
+            <button type="button" aria-label={titles.tactile} aria-pressed={!plain} onClick={()=>swap("tactile")}><ModeMark mode="tactile" size={36} /><span>{titles.tactile}<small>Tactile and playful</small></span></button>
+            <button type="button" aria-label={titles.classic} aria-pressed={plain} onClick={()=>swap("classic")}><ModeMark mode="classic" size={36} /><span>{titles.classic}<small>Flat and quiet</small></span></button>
           </div>
           <div className="op-tool ui-root" data-personality={plain?undefined:""}>
             <div className="sg-basic">

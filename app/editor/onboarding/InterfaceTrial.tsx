@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import * as THREE from "three";
 import { SilvergrainLockup } from "../../components/brand/SilvergrainMark";
+import { ModeMark } from "../../ui/ModeMark";
+import { titles } from "../../ui/Interface";
 import { DevSlider } from "../../ui/DevSlider";
 import { EV } from "../../ui/sliderValues";
 import { DEFAULT_SETTINGS } from "../pageTypes";
@@ -11,8 +13,8 @@ import { markPhotoTexture } from "../render/sourceTexture";
 import "./trial.css";
 
 const modes = {
-  tactile: { title: "Personality", description: "Sculpted tools. A little extra.", prompt: "Try moving the light." },
-  classic: { title: "Deadass", description: "The classic layout. Quiet controls.", prompt: "Straight to the photo." },
+  tactile: { title: titles.tactile, description: "Sculpted tools. A little extra.", prompt: "Try moving the light." },
+  classic: { title: titles.classic, description: "The classic layout. Quiet controls.", prompt: "Straight to the photo." },
 } as const;
 type Mode = keyof typeof modes;
 type Preview = "loading" | "live" | "still" | "missing";
@@ -196,7 +198,7 @@ export function InterfaceTrial({ onChoose }: { onChoose: (mode: Mode | null) => 
             {(["tactile", "classic"] as const).map((name) => (
               <button type="button" key={name} aria-label={modes[name].title} aria-pressed={mode === name}
                 aria-describedby={`trial-${name}`} onClick={() => choose(name)}>
-                <strong>{modes[name].title}</strong>
+                <strong><ModeMark mode={name} />{modes[name].title}</strong>
                 <span id={`trial-${name}`}>{modes[name].description}</span>
               </button>
             ))}

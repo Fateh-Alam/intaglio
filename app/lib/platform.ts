@@ -85,7 +85,10 @@ export async function askConfirm(message: string, options: { title?: string; con
 export async function onDesktopMenu(handler: (commandId: string) => void): Promise<() => void> {
   if (!isDesktopApp()) return () => {};
   const { listen } = await import("@tauri-apps/api/event");
-  return listen<string>("etch:menu", (event) => handler(event.payload));
+  return listen<string>("etch:menu", event => {
+    // AppKit shortcuts bypass DOM key handlers and the dialog's inert background.
+    if (!window.document?.querySelector("dialog[data-update-progress][open]")) handler(event.payload);
+  });
 }
 
 const MIME_BY_EXTENSION: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
@@ -151,4 +154,33 @@ export async function playAlignmentFeedback(): Promise<void> {
   } catch {
     // Also safe in older desktop builds without this command.
   }
+}
+
+export interface UpdateProgress {
+  phase: "downloading" | "verifying" | "installing" | "restarting" | "idle";
+  version: string;
+  received: number;
+  total: number | null;
+}
+
+/** Subscribe before requesting a snapshot. Never replay a late snapshot over a live event. */
+export async function onUpdateProgress(handler: (progress: UpdateProgress) => void): Promise<() => void> {
+  if (!isDesktopApp()) return () => {};
+  const { listen } = await import("@tauri-apps/api/event");
+  let live = true;
+  let eventReceived = false;
+  const unlisten = await listen<UpdateProgress>("silvergrain:update-progress", event => {
+    eventReceived = true;
+    if (live) handler(event.payload);
+  });
+  void invokeDesktop<UpdateProgress>("update_progress").then(snapshot => {
+    if (live && !eventReceived && snapshot) handler(snapshot);
+  }).catch(() => {
+    // An older shell can still send events even if the snapshot is unavailable.
+  });
+  return () => { live = false; unlisten(); };
+}
+
+export function cancelUpdateDownload(): Promise<null> {
+  return invokeDesktop<null>("cancel_update_download");
 }

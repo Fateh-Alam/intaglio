@@ -2,12 +2,12 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 
-for (const mode of ["Deadass", "Personality"]) {
+for (const mode of ["Deadass", "Glitch"]) {
   test(mode + " can inspect the encoded file and save those exact bytes", async ({ page }, info) => {
     test.setTimeout(90_000);
     const errors: string[] = [];
     page.on("pageerror", e => errors.push(e.message));
-    if (mode === "Personality") {
+    if (mode === "Glitch") {
       await page.addInitScript(() => localStorage.setItem("silvergrain:interface:1", JSON.stringify("tactile")));
     }
     await page.goto("/editor?sample=1");

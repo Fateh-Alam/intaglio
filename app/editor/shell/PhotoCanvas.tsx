@@ -155,6 +155,7 @@ export function PhotoCanvas() {
   useEffect(() => {
     if (!imageSrc) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || document.querySelector('dialog[open], [aria-modal="true"]')) return;
       if (isTypingTarget(event.target) || cropping) return;
       const key = event.key.toLowerCase();
       if (event.metaKey || event.ctrlKey) {

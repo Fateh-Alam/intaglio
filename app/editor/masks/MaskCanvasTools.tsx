@@ -173,6 +173,7 @@ function BrushTool({ mask, size, zoom }: { zoom: number; mask: Extract<MaskLayer
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (event.type === "keydown" && (event.defaultPrevented || document.querySelector('dialog[open], [aria-modal="true"]'))) return;
       setAltDown(event.altKey);
       const target = event.target as HTMLElement | null;
       if (event.type !== "keydown" || event.metaKey || event.ctrlKey || event.altKey || target?.closest("input, textarea, select, [contenteditable='true']")) return;

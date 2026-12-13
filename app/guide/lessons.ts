@@ -34,9 +34,9 @@ const files = chapter("Save & share");
 
 export const lessons: Lesson[] = [
   begin("first-edit", "Your first edit", "Sample Photograph → Edit → Basic",
-    "Make a photo a little brighter, give it the feel of film and save a copy you can send. Choose Browse sample photos on the opening screen. Try the lesson on Firebird, or explore low light with Blue hour and Aurora. Your original file stays untouched.", [
+    "Find the rim of Firebird’s front wheel in the shadows. Bring it into the light, try a film stock and save a copy. Your original stays untouched.", [
       "On the sample, look at the dark wheel of the car and the pale wall around the window. Aim to reveal the wheel rim while keeping texture in the wall. On your own photo, pick one shadow and one bright area.",
-      "On the right, open Edit → Basic. Drag Exposure a little to the right. Try +0.30. Watch the wheel brighten. If the wall loses texture, ease back and raise Shadows instead.",
+      "On the right, open Edit → Basic. Drag Exposure a little to the right. Try +0.30. Lift Shadows to +60 and watch the rim appear. Ease back if the tire starts looking grey.",
       "Open Looks on the left. If the panel is hidden, press L. Under Film stocks, try Portrait 400. Back in Edit → Look, lower Film Amount to about 60%. Look at how the color of the wall changes.",
       "Press Y. Drag the divider across the wheel. Press Y again to return. To keep the brighter picture without the film, choose None under Film stocks. Undo also takes you back one change at a time.",
       "Choose File → Save as Project for an editable .silvergrain file. Then open Export, choose JPG (JPEG) at 1× and about 90% quality, and save the picture. Open that JPEG to check it."
@@ -66,7 +66,7 @@ export const lessons: Lesson[] = [
       "Choose Play film. The iris opens on the wheel. Watch the tread as exposure changes, then follow the same detail through the color and masking tools.",
       "Press Space to pause and read the tool notes. Open Chapters to find a particular effect, film stock or preset. Close the list to return to the film.",
       "Watch how the recipe carries the grade while the project holds the original, masks and history. Use Skip film at any time to go to the interface choice.",
-      "Try the same exposure in Personality and Deadass. Personality adds sculpted controls and feedback. Deadass keeps the layout quiet. Both use the same editor and rendering engine.",
+      "Try the same exposure in Glitch and Deadass. Glitch adds sculpted controls and feedback. Deadass keeps the layout quiet. Both use the same editing tools and rendering engine. On Mac, press ⌘, and choose either interface in Settings.",
       "Choose Edit this photo to continue with the Firebird and your adjustments, or Open a photo to pick your own. Use the Interface menu to switch later."
     ], "If you replay the film while editing a picture, the sample stays separate from that picture."), mac: true },
   begin("performance", "When the preview is slow or soft", "Search commands → Set Performance Mode",
@@ -81,7 +81,10 @@ export const lessons: Lesson[] = [
       "Choose Open photo or Open a project. To reuse a .slvr recipe, start with its destination photo open. Choose File → Open Recent to revisit a file. Clear Menu clears the list and leaves the files on disk.",
       "In Edit, choose Create Virtual Copy before experimenting. Command+Shift+C copies edit settings and Command+Shift+V pastes them. In a text field, ordinary Command+C and Command+V work on the selected words.",
       "Photo opens Crop & Straighten. View takes you to panels, comparison, clipping, the histogram or full screen. Help contains Search Commands, Keyboard Shortcuts, Replay First Light and Creative Studio Tutorials.",
-      "Choose Save as Project and select the destination in the Save sheet. If you use Check for Updates from the application menu, finish saving first. Installing an update restarts the app."
+      "Press Command and comma to open Settings. Appearance switches between Glitch and Deadass and lets you choose a Dock icon. Under Workspace, try a grey surround, move the histogram or lower preview quality. These choices leave your exported pixels alone.",
+      "In Controls, tune Glitch sounds, trackpad taps and neutral colours. Reduce Motion simplifies First Light and skips the iris. The Guide tab lets you enlarge the text, resume lessons and replay First Light with or without its soundtrack.",
+      "In Export, choose a format and size for new photos. Set quality for JPEG or WebP, or choose a PNG colour profile. Use last settings carries your previous choices to the next import. A saved project keeps its own export settings.",
+      "Save your project before installing an update. Updates shows the current version and lets you choose automatic or manual checks. You can cancel while the file downloads. After verification begins, wait for Silvergrain to finish installing and restart."
     ], "Preview builds keep their own preferences and do not replace your existing file associations. If a recent item was moved or renamed, locate it in Finder and open it again."), mac: true },
   begin("projects", "Save, reopen and recover work", "File → Save as Project",
     "A project is the copy to keep. It bundles the photograph with its edit instructions and associated assets. A recovery copy is a convenience on this device. Clearing site data can erase it.", [

@@ -125,12 +125,25 @@ fn signed_feed_accepts_only_intact_bytes_and_matching_version() {
             update.download_url.as_str(),
             format!("http://{address}/Silvergrain.app.tar.gz")
         );
-        let received = update.download(|_, _| {}, || {}).await.unwrap();
+        let tracker = super::Tracker::default();
+        let received = {
+            let flight = tracker.begin(true, |_| {}).unwrap();
+            let bytes = flight.download(&update).await.unwrap().unwrap();
+            assert_eq!(serde_json::to_value(tracker.snapshot()).unwrap(), json!({
+                "phase":"verifying", "version":"2.0.0", "received":payload.len(), "total":payload.len()
+            }));
+            bytes
+        };
         assert_eq!(received, payload);
-        assert!(matches!(
-            update.download(|_, _| {}, || {}).await,
-            Err(Error::Minisign(_))
-        ));
+        {
+            let flight = tracker.begin(true, |_| {}).unwrap();
+            assert!(matches!(
+                flight.download(&update).await,
+                Some(Err(Error::Minisign(_)))
+            ));
+            assert_eq!(tracker.snapshot(), super::Progress::default());
+            assert!(!flight.installing());
+        }
         update.signature = "invalid!".into();
         assert!(update.verify(&received).is_err());
         let forged = updater.check().await.unwrap().unwrap();
@@ -213,7 +226,16 @@ fn verify_release_download_without_installing() {
         if !local {
             assert_eq!(update.download_url.as_str(), expected);
         }
-        let received = update.download(|_, _| {}, || {}).await.unwrap();
+        let tracker = super::Tracker::default();
+        let flight = tracker.begin(true, |_| {}).unwrap();
+        let received = flight.download(&update).await.unwrap().unwrap();
+        let verified = serde_json::to_value(tracker.snapshot()).unwrap();
+        assert_eq!(verified["phase"], "verifying");
+        assert_eq!(verified["received"], archive.len());
+        assert_eq!(verified["version"], version);
+        if !verified["total"].is_null() {
+            assert_eq!(verified["total"], archive.len());
+        }
         assert!(
             received == archive,
             "installed updater received a different archive"
@@ -321,7 +343,7 @@ fn check_disposable_installs(scratch: &Path) {
     feed["platforms"]["darwin-aarch64"]["url"] =
         json!("https://127.0.0.1:1/Silvergrain.app.tar.gz");
     let mut context = mock_context(noop_assets());
-    context.package_info_mut().version = "1.0.0-rc.10".parse().unwrap();
+    context.package_info_mut().version = "1.0.0-rc.11".parse().unwrap();
     context
         .config_mut()
         .plugins

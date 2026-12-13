@@ -10,6 +10,8 @@ mod batch_export;
 mod atomic_save;
 mod menu;
 #[cfg(target_os = "macos")]
+mod navigation;
+#[cfg(target_os = "macos")]
 mod app_icon;
 #[cfg(target_os = "macos")]
 mod native_viewport;
@@ -27,7 +29,7 @@ use std::path::Path;
 
 use percent_encoding::percent_decode_str;
 use tauri::ipc::{InvokeBody, Request};
-use tauri::{AppHandle, WebviewWindow};
+use tauri::{AppHandle, Manager, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 const FILENAME_HEADER: &str = "x-etch-filename";
@@ -172,13 +174,23 @@ fn control_detent(app: AppHandle) -> Result<(), String> {
 pub fn run() {
     let context = tauri::generate_context!();
     let mut builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.plugin(navigation::init(context.config().build.dev_url.as_ref()));
+    }
     if updates::enabled(&context.config().identifier) {
         builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     }
     let app = builder
         .manage(opened_files::OpenedFiles::default())
         .manage(native_viewport_state())
+        .manage(updates::Tracker::default())
         .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "main" && window.state::<updates::Tracker>().replacing_app() {
+                    api.prevent_close();
+                }
+            }
             #[cfg(target_os = "macos")]
             if let tauri::WindowEvent::Resized(size) = event {
                 native_viewport::on_resize(window, size.width, size.height);
@@ -210,6 +222,11 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             control_detent,
             menu::interface_menu,
+            updates::update_preferences,
+            updates::set_automatic_updates,
+            updates::check_for_updates,
+            updates::update_progress,
+            updates::cancel_update_download,
             #[cfg(target_os = "macos")]
             app_icon::current_app_icon,
             #[cfg(target_os = "macos")]
@@ -269,6 +286,11 @@ pub fn run() {
         .expect("error while building Silvergrain");
 
     app.run(|handle, event| {
+        if let tauri::RunEvent::ExitRequested { api, code, .. } = &event {
+            if *code != Some(tauri::RESTART_EXIT_CODE) && handle.state::<updates::Tracker>().replacing_app() {
+                api.prevent_exit();
+            }
+        }
         // Finder double-click, "Open With" and drops on the Dock icon.
         #[cfg(target_os = "macos")]
         if let tauri::RunEvent::Opened { urls } = event {

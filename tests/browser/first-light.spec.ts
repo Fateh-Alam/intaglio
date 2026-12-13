@@ -45,7 +45,7 @@ test.describe("Desktop First Light", () => {
     await expect(intro).toBeVisible();
     await expect(intro).toHaveAttribute("data-scene", "opening");
     await expect(button(intro, "Play film")).toBeVisible();
-    await expect(button(intro, "Personality")).toHaveCount(0);
+    await expect(button(intro, "Glitch")).toHaveCount(0);
     await expect(button(intro, "Deadass")).toHaveCount(0);
     return intro;
   }
@@ -55,7 +55,7 @@ test.describe("Desktop First Light", () => {
     const intro = await open(page);
     await button(intro, "Play film").click();
     await expect(intro).toHaveAttribute("data-scene", "light", { timeout: 15_000 });
-    await expect(button(intro, "Personality")).toHaveCount(0);
+    await expect(button(intro, "Glitch")).toHaveCount(0);
     const canvas = intro.getByTestId("first-light-engine");
     const first = await canvas.elementHandle();
     await expect(intro).toHaveAttribute("data-scene", "colour", { timeout: 20_000 });
@@ -64,7 +64,7 @@ test.describe("Desktop First Light", () => {
     await expect(intro).toHaveAttribute("data-scene", "style", { timeout: 290_000 });
     await expect(canvas).toHaveAttribute("data-live", "true");
     expect(await canvas.evaluate((node, initial) => node === initial, first)).toBe(true);
-    await expect(button(intro, "Personality")).toHaveAttribute("aria-pressed", "true");
+    await expect(button(intro, "Glitch")).toHaveAttribute("aria-pressed", "true");
     await expect(button(intro, "Deadass")).toHaveAttribute("aria-pressed", "false");
     expect(await stored(page, preference)).toBeNull();
     expect(await stored(page, seen)).toBeNull();
@@ -72,7 +72,7 @@ test.describe("Desktop First Light", () => {
     await button(intro, "Edit this photo").click();
     await expect(intro).toHaveCount(0);
     await expectFirebird(page, "0.65");
-    await expect(button(page, "Interface · Personality")).toBeVisible();
+    await expect(button(page, "Interface · Glitch")).toBeVisible();
     expect(await stored(page, preference)).toBe(JSON.stringify("tactile"));
     expect(await stored(page, seen)).toBe("1");
     await exposure(page).press("ArrowRight");
@@ -145,7 +145,7 @@ test.describe("Desktop First Light", () => {
     await expect(intro).toHaveAttribute("data-scene", "style");
     await button(intro, "Deadass").click();
     await expect(button(intro, "Deadass")).toHaveAttribute("aria-pressed", "true");
-    await expect(button(intro, "Personality")).toHaveAttribute("aria-pressed", "false");
+    await expect(button(intro, "Glitch")).toHaveAttribute("aria-pressed", "false");
     expect(await stored(page, preference)).toBeNull();
     await button(intro, "Start empty").click();
     await expect(intro).toHaveCount(0);
@@ -161,8 +161,8 @@ test.describe("Desktop First Light", () => {
     await expect(intro).toHaveAttribute("data-scene", "opening");
     await button(intro, "Skip film").click();
     await expect(button(intro, "Deadass")).toHaveAttribute("aria-pressed", "true");
-    await button(intro, "Personality").click();
-    await expect(button(intro, "Personality")).toHaveAttribute("aria-pressed", "true");
+    await button(intro, "Glitch").click();
+    await expect(button(intro, "Glitch")).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("Escape");
     await expect(intro).toHaveCount(0);
     expect(await stored(page, preference)).toBe(JSON.stringify("classic"));
@@ -201,7 +201,7 @@ test.describe("Desktop First Light", () => {
     await button(intro, "Open a photo").click();
     await (await picker).setFiles([]);
     await expect(intro).toHaveCount(0);
-    await expect(button(page, "Interface · Personality")).toBeVisible();
+    await expect(button(page, "Interface · Glitch")).toBeVisible();
   });
 });
 
@@ -242,7 +242,7 @@ test.describe("Feature reels", () => {
     await expect(intro.locator(".fl-type")).toHaveAttribute("data-cue", "amber");
     await expect.poll(chroma).toBeGreaterThan(12);
     await button(intro, "Skip film").click();
-    await expect(button(intro, "Personality")).toBeVisible();
+    await expect(button(intro, "Glitch")).toBeVisible();
     await expect(negative).toHaveAttribute("data-live", "true");
     expect(await size()).toEqual(initial);
     expect(await stored(page, preference)).toBeNull();
@@ -306,7 +306,7 @@ test.describe("Feature reels", () => {
     }
     await button(intro, "Skip film").click();
     await expect(lettering).toHaveCount(0);
-    await expect(button(intro, "Personality")).toBeVisible();
+    await expect(button(intro, "Glitch")).toBeVisible();
     expect(await stored(page, preference)).toBeNull();
   });
 
@@ -319,7 +319,7 @@ test.describe("Feature reels", () => {
     await menu.locator(".op-content button").filter({ hasText: "Film recipes" }).first().click();
     await expect(intro.locator(".op-story h1")).toHaveText("Film recipes");
     await expect(intro.locator(".op-stock-ribbon,.mv-table")).toHaveCount(0);
-    await expect(button(intro, "Personality")).toHaveCount(0);
+    await expect(button(intro, "Glitch")).toHaveCount(0);
     await button(intro, "Skip film").click();
     await expect(button(intro, "Deadass")).toBeVisible();
     await expect(intro.locator(".sg-pop,.op-sticker")).toHaveCount(0);
@@ -354,7 +354,7 @@ test.describe("Feature reels", () => {
     await expect(intro).toHaveAttribute("data-frame","glow");
     expect(await stored(page,preference)).toBeNull();
     await button(intro,"Skip film").click();
-    await expect(button(intro,"Personality")).toBeVisible();
+    await expect(button(intro,"Glitch")).toBeVisible();
   });
 
   test("advanced shots are searchable, readable at minimum size and leave the photo untouched", async ({page}) => {
@@ -396,6 +396,6 @@ test.describe("Feature reels", () => {
       await expect(intro.getByTestId("first-light-engine")).toHaveAttribute("data-live", "true");
     }
     expect(await stored(page,preference)).toBeNull();
-    await expect(button(intro,"Personality")).toHaveCount(0);
+    await expect(button(intro,"Glitch")).toHaveCount(0);
   });
 });

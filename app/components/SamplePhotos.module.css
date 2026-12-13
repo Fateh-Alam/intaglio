@@ -116,3 +116,19 @@
   .actions button { flex: auto; padding: 11px 7px; }
   .picker header { padding: 7px 14px; }
 }
+:global([data-personality]) .picker { background:#1a1c27; color:#f6efdf; border-radius:18px 36px 28px 28px; box-shadow:0 20px 70px #0009 }
+:global([data-personality]) .picker::backdrop { backdrop-filter:blur(8px) }
+:global([data-personality]) .picker header button { color:var(--ink); background:var(--bone); box-shadow:var(--rim) }
+:global([data-personality]) .picker .choose { background:#e5decf; border:0; gap:9px }
+:global([data-personality]) .choose button { color:#38353d; border-radius:14px; border:0; padding:6px; font-weight:600 }
+:global([data-personality]) .choose img { border-radius:10px }
+:global([data-personality]) .choose button:hover { background:#ffffff70 }
+:global([data-personality]) .choose button[aria-pressed=true] { color:var(--ink); background:#fffaf0; box-shadow:var(--rim),var(--lift) }
+:global([data-personality]) .choose button[aria-pressed=true] span::before { content:""; display:inline-block; border-radius:50%; width:8px; height:8px; margin-right:5px; background:var(--pop) }
+:global([data-personality]) .picker .details { color:var(--ink); background:var(--bone) }
+:global([data-personality]) .details > p { color:#36333b }
+:global([data-personality]) .details h3 + p,:global([data-personality]) .details small { color:#555159 }
+:global([data-personality]) .details small button,:global([data-personality]) .details small a,:global([data-personality]) .details .error { color:#a21b38 }
+:global([data-personality]) .details small input { color:var(--ink); background:#fff9eb }
+:global([data-personality]) .picker .actions .primary { background:linear-gradient(#ff7587,#ff465f); color:#210e1b; border-radius:16px; box-shadow:var(--rim),0 2px 0 #b82243,var(--lift) }
+:global([data-personality]) .picker .body :focus-visible { outline-color:#a21b38 }

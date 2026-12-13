@@ -1,0 +1,73 @@
+.sg-updater {
+  --sg-transfer: var(--ui-accent);
+  --sg-track: var(--ui-chrome);
+  --sg-track-height: 9px;
+  color: var(--ui-text);
+}
+.sg-updater-label { color: var(--ui-accent-strong); }
+.sg-updater-footer { background: var(--ui-chrome); }
+.sg-updater-rail {
+  height: var(--sg-track-height);
+  overflow: hidden;
+  border-radius: 99px;
+  background: var(--sg-track);
+  box-shadow: inset 0 1px 3px #0006, 0 1px 0 var(--ui-line-strong);
+}
+.sg-updater-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--sg-transfer);
+}
+/* Unknown byte totals and signature checks never show a made-up completion fraction. */
+.sg-updater-rail:not([aria-valuenow]) .sg-updater-fill {
+  width: 100%;
+  background: linear-gradient(115deg, transparent 25%, var(--sg-transfer) 25% 50%, transparent 50% 75%, var(--sg-transfer) 75%);
+  background-size: 24px 100%;
+  opacity: .78;
+}
+.sg-updater-cancel {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 0 14px;
+  background: var(--ui-control);
+  color: var(--ui-text);
+  font-size: 12.5px;
+  font-weight: 550;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--ui-line-strong);
+}
+.sg-updater-cancel:enabled:hover { background: var(--ui-control-hover); }
+.sg-updater-cancel:disabled { opacity: .65; }
+
+[data-personality] .sg-updater.ui-root[role=dialog] {
+  --sg-transfer: var(--pop);
+  --sg-track: #11121d;
+  --sg-track-height: 15px;
+  --ui-accent-strong: #ff8594;
+  --ui-text: var(--bone);
+  --ui-text-2: #d7d2cc;
+  --ui-chrome: var(--ink);
+  --ui-control: var(--bone);
+  --ui-control-hover: #fffaf1;
+}
+[data-personality] .sg-updater-rail {
+  padding: 2px;
+  box-shadow: inset 0 2px 4px #080911d4, inset 0 0 1px #0009, 0 1px 1px #fff3;
+}
+[data-personality] .sg-updater-rail[aria-valuenow] .sg-updater-fill {
+  box-shadow: inset 0 1px 1px #ffffff85, inset 0 -2px 3px #a0103299, 0 1px 3px #0008;
+}
+[data-personality] .sg-updater-cancel {
+  color: var(--ink);
+  font-weight: 680;
+  border-radius: 32px;
+  box-shadow: var(--rim), 0 3px 5px #07081375;
+}
+[data-personality] .sg-updater-cancel:enabled:active { box-shadow: var(--scoop); }
+@media (prefers-reduced-motion: no-preference) {
+  .sg-updater-rail:not([aria-valuenow]) .sg-updater-fill { animation: sg-transfer-active 1.1s linear infinite; }
+  [data-personality] .sg-updater-cancel { transition: transform 100ms, box-shadow 100ms; }
+  [data-personality] .sg-updater-cancel:enabled:active { transform: scale(.98) translateY(1px); }
+}
+@keyframes sg-transfer-active { to { background-position: 24px 0; } }

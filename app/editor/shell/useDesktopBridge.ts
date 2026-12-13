@@ -35,10 +35,13 @@ export function useDesktopBridge(actions: DesktopBridgeActions) {
     const keep = (cleanup: () => void) => (disposed ? cleanup() : cleanups.push(cleanup));
 
     void onDesktopMenu((id) => {
+      // Native menu accelerators can arrive even when a modal owns keyboard focus.
+      if (document.querySelector('dialog[open], [aria-modal="true"]') && id !== "undo" && id !== "redo") return;
       const { commands, undo, redo, openCommandBar } = latest.current;
       // In a text field, Undo/Redo edit the text, as on any Mac.
       if (id === "undo" || id === "redo") {
         if (isEditingText()) document.execCommand(id);
+        else if (document.querySelector('dialog[open], [aria-modal="true"]')) return;
         else if (id === "undo") undo();
         else redo();
         return;

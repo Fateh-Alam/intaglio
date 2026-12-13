@@ -5,13 +5,15 @@ import { IconChevronDown } from "@tabler/icons-react";
 import { readPreference, writePreference } from "./storage";
 import { isDesktopApp, syncInterfaceMenu } from "../lib/platform";
 import { ControlFeedback, type FeedbackOptions } from "./feedback";
+import { flag, setFlag } from "./localPreferences";
+import { ModeMark } from "./ModeMark";
 import { Popover } from "./Popover";
 
 export const FeedbackContext = createContext<ControlFeedback | null>(null);
 
 export type InterfaceMode = "classic" | "tactile";
 const preference = "silvergrain:interface:1";
-export const titles = { classic: "Deadass", tactile: "Personality" };
+export const titles = { classic: "Deadass", tactile: "Glitch" };
 
 export function savedInterface() {
   return readPreference<InterfaceMode | null>(preference, null, (v): v is InterfaceMode => v === "classic" || v === "tactile");
@@ -23,7 +25,11 @@ export function useInterface() {
   const hydrated = React.useSyncExternalStore(subscribe, () => true, () => false);
   const [selected, setMode] = useState<InterfaceMode>(() => savedInterface() ?? "classic");
   const mode = hydrated ? selected : null;
-  const [neutral, setNeutral] = useState(false);
+  const [neutral, updateNeutral] = useState(() => flag("neutral"));
+  const setNeutral = (enabled: boolean) => {
+    updateNeutral(enabled);
+    setFlag("neutral", enabled);
+  };
   const [feedback] = useState(() => new ControlFeedback());
   useEffect(() => {
     if (mode) void syncInterfaceMenu(mode === "tactile");
@@ -36,11 +42,12 @@ export function useInterface() {
     void syncInterfaceMenu(value === "tactile");
   }, [feedback]);
 
-  return { mode, choose, neutral, setNeutral, feedback: mode === "tactile" ? feedback : null };
+  return { mode, choose, neutral, setNeutral, controls: feedback, feedback: mode === "tactile" ? feedback : null };
 }
 
 type InterfaceControls = {
   mode: InterfaceMode;
+  controls: ControlFeedback;
   choose: (mode: InterfaceMode) => void;
   neutral: boolean;
   setNeutral: (on: boolean) => void;
@@ -57,13 +64,13 @@ export function InterfaceMenu({ start = false }: { start?: boolean }) {
     <div className="sg-appearance">
       <Popover side="bottom" align="end" width={222} trigger={({ open, toggle }) =>
         <button type="button" className="ui-focus sg-mode" onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-label={"Interface · " + titles[mode]}>
-          <span className="sg-mode-mark" aria-hidden />{titles[mode]}<IconChevronDown size={14} />
+          <ModeMark mode={mode} />{titles[mode]}<IconChevronDown size={14} />
         </button>}>
         {(close) => <>
           {(["tactile", "classic"] as const).map(option => (
             <button type="button" role="menuitemradio" aria-checked={mode === option} key={option}
               className="sg-option ui-focus" onClick={() => { choose(option); close(); }}>
-              {titles[option]}<span>{option === "tactile" ? "Tactile" : "Classic"}</span>
+              <ModeMark mode={option} size={21} />{titles[option]}<span>{option === "tactile" ? "Tactile" : "Classic"}</span>
             </button>
           ))}
           {start && <button type="button" role="menuitem" className="sg-option ui-focus" onClick={() => { close(); compare(); }}>Compare interfaces…</button>}

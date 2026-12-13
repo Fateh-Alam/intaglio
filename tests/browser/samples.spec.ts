@@ -33,14 +33,14 @@ async function browseFromFile(page: Page) {
   await page.getByRole("button", { name: "File", exact: true }).click();
   const browse = page.getByRole("menuitem", { name: "Browse sample photos…", exact: true });
   await expect(browse).toBeEnabled();
-  // The picker consumes the query on mount, so observe the navigation itself.
-  const navigation = page.waitForRequest(request => {
-    const url = new URL(request.url());
-    return request.isNavigationRequest() && /^\/editor\/?$/.test(url.pathname) && url.searchParams.get("sample") === "photos";
-  });
+  const url = page.url();
+  const current = await page.evaluateHandle(() => document);
   await browse.click();
-  await navigation;
-  return picker(page);
+  const panel = await picker(page);
+  expect(page.url()).toBe(url);
+  expect(await current.evaluate(before => before === document)).toBe(true);
+  await current.dispose();
+  return panel;
 }
 
 async function saved(page: Page) {
@@ -83,6 +83,7 @@ test("the three-photo picker starts on Blue hour and fits a narrow phone", async
   await expect.poll(() => panel.locator("img").evaluateAll(images =>
     images.length > 0 && images.every(image => (image as HTMLImageElement).naturalWidth > 0),
   )).toBe(true);
+  await expect(panel.getByRole("link", { name: "Source" })).toHaveAttribute("target", "_blank");
   await page.screenshot({ path: info.outputPath("sample-picker.png") });
   await page.setViewportSize({ width: 340, height: 760 });
   await expect(panel).toBeInViewport();
@@ -105,9 +106,21 @@ test("each sample saves its original bytes and File starts a fresh edit without 
   await saved(page);
   await verifyOriginal(page, photos[0]);
 
+  // Previewing a different original and cancelling must keep the exact
+  // same document and its undo timeline, even before a recovery round trip.
+  const panel = await browseFromFile(page);
+  await panel.getByRole("button", { name: "Aurora", exact: true }).click();
+  await panel.getByRole("button", { name: "Close samples" }).click();
+  await expect(panel).toBeHidden();
+  await expect(exposure).toHaveAttribute("aria-valuenow", edited!);
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
+  await verifyOriginal(page, photos[0]);
+
   for (const photo of photos.slice(1)) {
     await edit(page, await browseFromFile(page), photo);
     await expect(exposure).toHaveAttribute("aria-valuenow", initial!);
+    await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Redo", exact: true })).toBeDisabled();
     await verifyOriginal(page, photo);
   }
   await page.reload({ waitUntil: "domcontentloaded" });
@@ -133,4 +146,43 @@ test("offline restart opens Aurora and restores the saved Blue hour original", a
   await page.getByRole("button", { name: "Continue editing · Blue hour.png", exact: true }).click();
   await saved(page);
   await verifyOriginal(page, photos[0]);
+});
+
+test("Mac sample credits stay in the picker and replacement returns to Develop", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("silvergrain:first-light:1", "1");
+    localStorage.setItem("silvergrain:interface:1", JSON.stringify("classic"));
+    let counter = 0;
+    Object.assign(window, {
+      __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener() {} },
+      __TAURI_INTERNALS__: {
+        transformCallback() { return ++counter; },
+        async invoke(command: string, args: { handler: number }) {
+          if (command === "plugin:event|listen") return args.handler;
+          if (command === "take_opened_files") return [];
+          if (command === "viewport_open") throw new Error("No Metal in a browser");
+        },
+      },
+    });
+    Object.defineProperty(navigator, "clipboard", {
+      value: { async writeText(url: string) { sessionStorage.setItem("copied-credit", url); } },
+    });
+  });
+  await page.goto("/editor?sample=1");
+  await saved(page);
+  const workspace = page.locator(".sg-workspace");
+  await page.keyboard.press("m");
+  await expect(workspace).toHaveAttribute("data-tool", "masks");
+  const dialog = await browseFromFile(page);
+  await expect(dialog.getByRole("link")).toHaveCount(0);
+  await dialog.getByRole("button", { name: /copy source link/i }).click();
+  expect(await page.evaluate(() => sessionStorage.getItem("copied-credit"))).toContain("RAW_CANON_5DMARK2_PREPROD.CR2");
+  await dialog.getByRole("button", { name: /copy CC BY-NC-SA 4.0 link/i }).click();
+  expect(await page.evaluate(() => sessionStorage.getItem("copied-credit"))).toBe("https://creativecommons.org/licenses/by-nc-sa/4.0/");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(workspace).toHaveAttribute("data-tool", "masks");
+  await edit(page, await browseFromFile(page), photos[2]);
+  await expect(workspace).toHaveAttribute("data-tool", "develop");
+  await expect(page.locator("header").getByText("Aurora.jpg", { exact: true })).toBeAttached();
 });

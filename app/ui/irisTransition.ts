@@ -1,3 +1,4 @@
+import { flag } from "./localPreferences";
 import edgeprint from "../components/brand/edgeprint.json";
 import type { InterfaceMode } from "./Interface";
 
@@ -125,7 +126,7 @@ function drawIris(ctx: CanvasRenderingContext2D, mark: Path2D, warm: boolean, ti
  * synchronous style change. Never leave a pending choice behind a paused RAF. */
 export function irisTransition(mode: InterfaceMode, commit: () => void): void {
   finishPrevious?.();
-  if (typeof document === "undefined" || !document.body || document.hidden ||
+  if (typeof document === "undefined" || !document.body || document.hidden || flag("reduceMotion") ||
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || typeof Path2D === "undefined") {
     commit();
     return;

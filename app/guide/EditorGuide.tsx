@@ -2,8 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import { IconChevronLeft, IconChevronRight, IconX } from "@tabler/icons-react";
-import { Reader } from "./Reader";
-import { finishLesson } from "./progress";
+import { Reader, surpriseLesson } from "./Reader";
+import { flag } from "../ui/localPreferences";
+import { finishLesson, rememberLesson, previousLesson } from "./progress";
 import { pageKey } from "./learning";
 import { byId } from "./reference";
 import { lessons, type Lesson } from "./lessons";
@@ -36,10 +37,12 @@ function toolFor(lesson: Lesson, step: number) {
   return projectSteps[lesson.id]?.[step] ?? panels[lesson.id] ?? panels[lesson.section];
 }
 
-export interface GuideState { id: string; pinned: boolean }
+export interface GuideState { id: string; pinned: boolean; roll?: boolean; resume?: boolean }
 
-export default function EditorGuide({ state, change, commands }: { state: GuideState; commands: AppCommand[]; change: (next: GuideState | null) => void }) {
+export default function EditorGuide({ state, change, commands, startPractice }: { startPractice?: () => void; state: GuideState; commands: AppCommand[]; change: (next: GuideState | null) => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const [initialRoll] = useState(() => state.roll ? surpriseLesson(pageKey(previousLesson()).id).id : null);
+  useEffect(() => { if (initialRoll) rememberLesson(initialRoll); }, [initialRoll]);
   const [step, setStep] = useState(0);
   const lesson = byId.get(pageKey(state.id).id) ?? lessons[0];
   const last = step === lesson.steps.length;
@@ -59,6 +62,7 @@ export default function EditorGuide({ state, change, commands }: { state: GuideS
     <button className="sg-return" onClick={() => change({ id: state.id, pinned: false })}>
       {lesson.title} · {last ? "Check" : (step + 1) + "/" + lesson.steps.length}
     </button>
+    <progress aria-label="Practice progress" value={step + 1} max={lesson.steps.length + 1} />
     <p aria-live="polite">{last ? lesson.check : lesson.steps[step]}</p>
     <div>
       {command && !last && <button className="sg-open-tool" onClick={() => {
@@ -72,9 +76,12 @@ export default function EditorGuide({ state, change, commands }: { state: GuideS
     </div>
   </section>;
 
-  return <dialog className="sg-guide-dialog" ref={dialog} aria-label="Silvergrain guide"
-    onCancel={close} onKeyDown={event => event.stopPropagation()}>
-    <Reader initialId={state.id} close={close} practice={id => {
+  const start = state.resume && flag("resumeLesson") ? previousLesson() : state.id;
+  return <dialog data-large-text={flag("largerLessons") || undefined} className="sg-guide-dialog" ref={dialog} aria-label="Silvergrain guide"
+    aria-modal="true" onCancel={close} onKeyDown={event => event.stopPropagation()}
+    onClick={event => { if (event.target === event.currentTarget) close(); }}>
+    <Reader initialId={state.roll && initialRoll ? initialRoll : start} fresh={!!startPractice} close={close} practice={id => {
+      startPractice?.();
       if (id !== state.id) setStep(0);
       change({ id, pinned: true });
     }} />

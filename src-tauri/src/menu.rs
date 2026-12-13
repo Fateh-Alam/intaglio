@@ -98,7 +98,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .build()?;
 
     let appearance = SubmenuBuilder::with_id(app, "appearance", "Interface")
-        .item(&CheckMenuItem::with_id(app, "interface-tactile", "Personality", true, false, None::<&str>)?)
+        .item(&CheckMenuItem::with_id(app, "interface-tactile", "Glitch", true, false, None::<&str>)?)
         .item(&CheckMenuItem::with_id(app, "interface-classic", "Deadass", true, true, None::<&str>)?)
         .build()?;
     let view = SubmenuBuilder::with_id(app, "view", "View")
@@ -124,6 +124,10 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let window = SubmenuBuilder::new(app, "Window").minimize().maximize().build()?;
 
     let mut help = SubmenuBuilder::new(app, "Help")
+        .item(&item(app, "silvergrain-guide", "Silvergrain Guide", None)?)
+        .item(&item(app, "surprise-lesson", "Surprise Me", None)?)
+        .item(&item(app, "whats-new", "What’s New", None)?)
+        .separator()
         .item(&item(app, COMMAND_BAR, "Search Commands…", Some("CmdOrCtrl+K"))?)
         .item(&item(app, "show-shortcuts", "Keyboard Shortcuts", None)?)
         .separator()

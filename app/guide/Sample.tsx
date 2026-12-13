@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { IconArrowsHorizontal, IconMaximize, IconMinimize } from "@tabler/icons-react";
 import { TileRenderer } from "../components/landing/TileRenderer";
 import { EFFECT_BY_ID } from "../editor/effects/catalog";
 import { DITHER_METHODS, DITHER_PALETTES, type CreativeEffect } from "../editor/effects/settings";
@@ -23,7 +24,9 @@ function Example({ id, renderer }: { id: string; renderer: Engine }) {
   const [example] = useState(() => treatment(id));
   const [settings, setSettings] = useState(example?.[1]);
   const [image, setImage] = useState<string | null>();
-  const [position, setPosition] = useState(45);
+  const split = id === "first-edit" ? 62 : 45;
+  const [position, setPosition] = useState(split);
+  const [large, setLarge] = useState(false);
   const [layer, setLayer] = useState(0);
 
   useEffect(() => {
@@ -39,23 +42,31 @@ function Example({ id, renderer }: { id: string; renderer: Engine }) {
   }, [settings, renderer]);
 
   if (!example || !settings) return null;
-  if (image === null) return <p className="sg-note">Sample preview unavailable on this device. You can still read every step.</p>;
   const layers = settings.creativeEffects;
   const stack = layers && layers.length > 1;
-  return <figure className="sg-sample">
+  return <figure className="sg-lesson-sample" data-enlarged={large || undefined}>
+    <div className="sg-lesson-proof"><span>Firebird</span>
+      <button type="button" aria-expanded={large} aria-label={large ? "Restore sample size" : "Enlarge sample"} onClick={event => {
+        const article = event.currentTarget.closest("article");
+        setLarge(!large);
+        article?.scrollTo(0, 0);
+      }}>{large ? <IconMinimize size={15}/> : <IconMaximize size={15}/>}</button>
+    </div>
     <div className="sg-photo">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img alt="Original sample photograph" src="/demo.jpg" />
       {image && <>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img alt={example[0] + " on the sample photograph"} src={image} style={{ clipPath: "inset(0 0 0 " + position + "%)" }} />
-        <span aria-hidden style={{ left: position + "%" }}>↔</span>
+        {position > 31 && <b aria-hidden>Before</b>}
+        {position < 72 && <b aria-hidden className="sg-after">After</b>}
+        <span aria-hidden style={{ left: position + "%" }}><IconArrowsHorizontal size={18} /></span>
         <input type="range" aria-label="Compare original and edit" aria-valuetext={position + "% original"} min="0" max="100" value={position} onChange={event => setPosition(Number(event.target.value))} />
       </>}
     </div>
     <figcaption>
-      <strong>{example[0]}</strong>
-      {image ? "Drag to compare. Original on the left." : "Preparing the sample…"}
+      {image !== null && <strong>{example[0]}</strong>}
+      {image === null ? "Original only. Live comparison is unavailable on this device." : image ? "Drag to compare. Original on the left." : "Preparing the sample…"}
     </figcaption>
     {image && <fieldset className="sg-tune">
       <legend>Sample settings</legend>
@@ -78,7 +89,7 @@ function Example({ id, renderer }: { id: string; renderer: Engine }) {
       ))}
       {layers && layers[layer] && <LayerOptions layer={layers[layer]} key={layer}
         change={patch => setSettings({ ...settings, creativeEffects: layers.map((l, i) => i === layer ? { ...l, ...patch } : l) })} />}
-      <button type="button" onClick={() => { setPosition(45); setSettings(example[1]); setLayer(0); }}>Reset sample</button>
+      <button type="button" onClick={() => { setPosition(split); setSettings(example[1]); setLayer(0); }}>Reset sample</button>
     </fieldset>}
   </figure>;
 }

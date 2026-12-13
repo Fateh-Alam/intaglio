@@ -10,9 +10,9 @@ const personalize = async (page: Page) => {
   }, key);
   await page.goto(preview);
 };
-const change = async (page: Page, current: "Deadass" | "Personality") => {
+const change = async (page: Page, current: "Deadass" | "Glitch") => {
   await page.getByRole("button", {name: "Interface · " + current}).click();
-  await page.getByRole("menuitemradio", {name: current === "Deadass" ? /Personality/ : /Deadass/}).click();
+  await page.getByRole("menuitemradio", {name: current === "Deadass" ? /Glitch/ : /Deadass/}).click();
 };
 const exposure = (page: Page) => page.getByRole("slider", { name: "Exposure", exact: true });
 
@@ -66,7 +66,7 @@ test("tactile Develop preserves precision, undo, reset and the rocker", async ({
 
 test("sound is opt-in and stays local, regular editing keeps its original controls", async ({ page }) => {
   await personalize(page);
-  const feedback = page.getByRole("button", { name: "Interface · Personality" });
+  const feedback = page.getByRole("button", { name: "Interface · Glitch" });
   const sound = page.getByRole("menuitemcheckbox", { name: "Control sounds" });
   await feedback.click();
   await expect(sound).not.toBeChecked();
@@ -79,7 +79,7 @@ test("sound is opt-in and stays local, regular editing keeps its original contro
   await sound.click();
   await page.keyboard.press("Escape");
   await expect(sound).toHaveCount(0);
-  await change(page, "Personality");
+  await change(page, "Glitch");
   await expect(exposure(page)).toBeVisible();
   await expect(page.locator("[data-personality]")).toHaveCount(0);
   await expect(feedback).toHaveCount(0);
@@ -137,7 +137,7 @@ test("trial shares its real sample value, receives a thumbprint, and remembers o
     await page.getByRole("menuitem", {name:/Compare interfaces/}).click();
     const trial = page.getByRole("dialog", {name:"Choose an interface"});
     await expect(trial.locator("canvas")).toHaveAttribute("data-live","true");
-    await trial.getByRole("button",{name:"Personality"}).click();
+    await trial.getByRole("button",{name:"Glitch"}).click();
     const ev = exposure(page);
     const cap = (await ev.locator("[data-thumb]").boundingBox())!;
     await page.mouse.move(cap.x+cap.width/2, cap.y+cap.height/2);
@@ -164,7 +164,7 @@ test("interface changes keep one live document, one canvas, and one adjustment t
   await expect(canvas).toBeVisible();
   const original = await canvas.elementHandle();
   await ev.press("Shift+ArrowRight");
-  await change(page,"Personality");
+  await change(page,"Glitch");
   await expect(ev).toHaveAttribute("aria-valuenow","0.5");
   await change(page,"Deadass");
   await expect(ev).toHaveAttribute("aria-valuenow","0.5");
@@ -227,7 +227,7 @@ test("the same developed photo exports as an identical lossless PNG from either 
     return createHash("sha256").update(png).digest("hex");
   };
   const personality = await exportPhoto();
-  await change(page,"Personality");
+  await change(page,"Glitch");
   expect(await exportPhoto()).toEqual(personality);
 });
 

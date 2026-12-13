@@ -10,12 +10,23 @@ import { lessons, type Lesson } from "./lessons";
 import { byId, findEntries, reference, sections } from "./reference";
 import { paths, pageKey, questions, relatedPages } from "./learning";
 import { useProgress } from "./progress";
+import { SurpriseButton } from "./SurpriseButton";
 import "./guide.css";
+import "./workbench.css";
+
+// These exercises all have interactive controls and a clearly visible change on Firebird.
+const exercises = ["postcard", "presence", "wheels", "glow", "curves", "mixer", "dither", "texture",
+  "effect-ripple", "effect-edge-glow", "effect-pixelate", "effect-noir", "effects", "night", "studio-looks"];
+export function surpriseLesson(current: string) {
+  const pool = exercises.filter(id => id !== current && byId.has(id));
+  return byId.get(pool[Math.floor(Math.random() * pool.length)])!;
+}
 
 const Sample = dynamic(() => import("./Sample"), { ssr: false });
 
 interface ReaderProps {
   initialId?: string;
+  fresh?: boolean;
   close?: () => void;
   practice?: (id: string) => void;
 }
@@ -28,20 +39,22 @@ async function downloadGuide() {
   }
 }
 
-function Practice({ lesson, practice, page }: { lesson: Lesson; page: string; practice?: ReaderProps["practice"] }) {
+function Practice({ lesson, practice, page, fresh }: { fresh?: boolean; lesson: Lesson; page: string; practice?: ReaderProps["practice"] }) {
   const { sample } = useAppLinks();
   if (lesson.mac && process.env.NEXT_PUBLIC_ETCH_TARGET !== "desktop") {
     return <p className="sg-note">{lesson.id === "mac" ? "Use the File menu in Silvergrain for Mac." : "Open Studio in Silvergrain for Mac."} You can read all the steps here.</p>;
   }
-  return practice ? <button className="sg-do" onClick={() => practice(page)}>Follow on this photo <IconArrowRight size={17} /></button>
+  return practice ? <button className="sg-do" onClick={() => practice(page)}>{fresh ? "Practice on Firebird" : "Follow on this photo"} <IconArrowRight size={17} /></button>
     : <a className="sg-do" href={sample + encodeURIComponent(page)}>Try with sample <IconArrowRight size={17} /></a>;
 }
 
-export function Reader({ initialId, close, practice }: ReaderProps) {
+export function Reader({ initialId, close, practice, fresh }: ReaderProps) {
   const [key, setKey] = useState(initialId ?? lessons[0].id);
   const [query, setQuery] = useState("");
   const [group, setGroup] = useState("");
   const [menu, setMenu] = useState(false);
+  const embedded = Boolean(close);
+  const tray = useRef<HTMLDivElement>(null);
   const article = useRef<HTMLElement>(null);
   const search = useRef<HTMLInputElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -77,14 +90,15 @@ export function Reader({ initialId, close, practice }: ReaderProps) {
   }, [close]);
 
   useEffect(() => {
-    if (!menu && window.matchMedia("(max-width: 930px)").matches) return;
-    article.current?.parentElement?.querySelector("nav [aria-current]")?.scrollIntoView({ block: "nearest" });
-  }, [lesson, menu, category]);
+    if (!menu && window.matchMedia(embedded ? "(max-width: 1160px)" : "(max-width: 930px)").matches) return;
+    article.current?.parentElement?.querySelector("nav [aria-current]")?.scrollIntoView({ block: "center" });
+  }, [lesson, menu, category, embedded]);
 
   useEffect(() => {
     article.current?.scrollTo(0, 0);
-    if (!close) document.title = lesson.title + " · Silvergrain Guide";
-  }, [lesson, close]);
+    tray.current?.scrollTo(0, 0);
+    if (!embedded) document.title = lesson.title + " · Silvergrain Guide";
+  }, [lesson.title, lesson.id, embedded]);
 
   function choose(item: Lesson, pathId?: string) {
     const newKey = pathId ? pathId + "/" + item.id : item.id;
@@ -117,8 +131,11 @@ export function Reader({ initialId, close, practice }: ReaderProps) {
       <button type="button" ref={menuButton} aria-expanded={menu} onClick={toggleMenu}>
         {menu ? <IconArrowLeft size={16} /> : <IconBook2 size={16} />} {menu ? "Back to lesson" : "Browse & search"}
       </button>
-      <span>Silvergrain guide</span>
-      {close && <button type="button" aria-label="Close guide" onClick={close}><IconX size={19} /></button>}
+      <span className="sg-guide-name"><IconBook2 size={17} />Silvergrain guide</span>
+      <SurpriseButton roll={() => {
+        setQuery(""); setGroup(""); choose(surpriseLesson(id));
+      }} />
+      {close && <button type="button" className="sg-close-reader" aria-label="Close guide" onClick={close}><IconX size={19} /></button>}
     </div>
     <aside>
       <div className="sg-search">
@@ -143,7 +160,6 @@ export function Reader({ initialId, close, practice }: ReaderProps) {
         {resume && <button className="sg-resume" onClick={() => {
           setGroup(""); setQuery(""); choose(resume, pageKey(progress.last).path?.id);
         }}>Continue · {resume.title}</button>}
-        <button className="sg-download" onClick={() => void downloadGuide()}>Download offline handbook ↓</button>
       </div>
       <nav aria-label="Guide contents" key={category + query}>
         {selection && <p className="sg-code">{selection.name}</p>}
@@ -157,6 +173,7 @@ export function Reader({ initialId, close, practice }: ReaderProps) {
           </button>
         </div>)}
       </nav>
+      <button className="sg-download" onClick={() => void downloadGuide()}>Download offline handbook ↓</button>
     </aside>
     <article ref={article} tabIndex={-1} aria-labelledby="sg-lesson">
       <div className="sg-reading">
@@ -164,25 +181,29 @@ export function Reader({ initialId, close, practice }: ReaderProps) {
           <p className="sg-code">{path?.name ?? lesson.section}　/　{String(number + 1).padStart(2, "0")} of {book.length}</p>
           <h1 id="sg-lesson">{lesson.title}</h1>
           <p className="sg-intro">{lesson.intro}</p>
-          <div className="sg-tools">
-            <button aria-pressed={saved} onClick={() => progress.toggle("saved", id)}>
-              <IconBookmark size={15} fill={saved ? "currentColor" : "none"} /> {saved ? "Saved" : "Save page"}
-            </button>
-            <button aria-pressed={complete} onClick={() => progress.toggle("done", id)}>
-              <IconCheck size={16} /> {complete ? "Completed" : "Mark complete"}
-            </button>
+          <div className="sg-reading-tools">
+            <div className="sg-lesson-actions">
+              <button aria-pressed={saved} onClick={() => progress.toggle("saved", id)}>
+                <IconBookmark size={15} fill={saved ? "currentColor" : "none"} /> {saved ? "Saved" : "Save page"}
+              </button>
+              <button aria-pressed={complete} onClick={() => progress.toggle("done", id)}>
+                <IconCheck size={16} /> {complete ? "Completed" : "Mark complete"}
+                {complete && <span className="sg-noice-seal" aria-hidden>Noice!</span>}
+              </button>
+            </div>
+            {(id === "first-edit" || path) && <label className="sg-paths"><span>Learning path</span>
+              <select aria-label="Learning path" value={path?.id ?? ""} onChange={e => e.target.value ? browse(e.target.value) : choose(lesson)}>
+                <option value="">Read at your own pace</option>
+                {paths.map(p => <option value={p.id} key={p.id}>{p.name} · {p.ids.filter(k => progress.done.includes(k)).length}/{p.ids.length}</option>)}
+              </select>
+            </label>}
           </div>
           {(saved || complete) && !progress.temporaryOnly && <p className="sg-note">Your saved pages and progress stay on this device.</p>}
           {progress.temporaryOnly && <p role="status" className="sg-note">Storage unavailable. Progress will last for this visit.</p>}
-          {(id === "first-edit" || path) && <label className="sg-paths">Learning path
-            <select aria-label="Learning path" value={path?.id ?? ""} onChange={e => e.target.value ? browse(e.target.value) : choose(lesson)}>
-              <option value="">Read at your own pace</option>
-              {paths.map(p => <option value={p.id} key={p.id}>{p.name} · {p.ids.filter(k => progress.done.includes(k)).length}/{p.ids.length}</option>)}
-            </select>
-          </label>}
+
         </header>
-        <div className="sg-companion">
-          <Practice page={path ? key : id} lesson={lesson} practice={practice} />
+        <div ref={tray} className="sg-companion">
+          <Practice page={path ? key : id} lesson={lesson} practice={practice} fresh={fresh} />
           <Sample id={lesson.id} />
         </div>
         <div className="sg-copy">

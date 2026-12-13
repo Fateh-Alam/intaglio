@@ -24,6 +24,14 @@ function write(data: Progress) {
   catch { unavailable = true; return false; }
 }
 
+export function previousLesson() {
+  return read().last || "first-edit";
+}
+
+export function rememberLesson(last: string) {
+  write({ ...read(), last });
+}
+
 export function finishLesson(id: string) {
   const data = read();
   if (!data.done.includes(id)) write({ ...data, done: [...data.done, id] });

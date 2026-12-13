@@ -1,0 +1,15 @@
+.sg-roll { display:inline-flex; align-items:center; justify-content:center; gap:10px; padding:6px 10px; font-size:13px; font-weight:560; cursor:pointer }
+.sg-die { width:20px; aspect-ratio:1; flex:none; display:grid; grid-template:repeat(3,1fr)/repeat(3,1fr); place-items:center; border-radius:5px; padding:2px; background:#ddd; color:#111 }
+.sg-die i { width:3px; height:3px; border-radius:50%; background:currentColor }
+[data-personality] .sg-die { width:25px; padding:3px; color:#581526; border-radius:8px; transform:rotate(-13deg);
+  background:linear-gradient(155deg,#ff947c 2%,#ff405c 65%,#ec2746);
+  box-shadow:inset 1px 1px 1px #ffedcdaa,inset -1px -2px 2px #ba1446aa,1px 2px 0 #b41f42,0 4px 4px #22101642 }
+[data-personality] .sg-die i { width:4px; height:4px; box-shadow:inset 0 1px 2px #300213,0 1px 1px #ffbca7 }
+@media (prefers-reduced-motion:no-preference) {
+  [data-personality] .sg-roll:hover .sg-die { transform:rotate(9deg); transition:transform .25s }
+  [data-personality] .sg-roll .sg-die[data-rolling] { animation:sg-toss .48s cubic-bezier(.24,.72,.27,1) }
+}
+@keyframes sg-toss {
+  0% { transform:rotate(-13deg) } 38% { transform:translateY(-10px) rotate(173deg) scale(1.18) }
+  74% { transform:translateY(2px) rotate(362deg) scale(1.04,.93) } 100% { transform:rotate(347deg) }
+}

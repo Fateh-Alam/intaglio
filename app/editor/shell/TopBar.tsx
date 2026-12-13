@@ -7,6 +7,7 @@ import {
   IconLayoutSidebarLeftCollapse, IconLayoutSidebarLeftExpand,
 } from "@tabler/icons-react";
 import { useEditorState } from "../hooks/useEditorState";
+import { SamplePicker } from "../../components/SamplePhotos";
 import { FORMAT } from "../../lib/brand";
 import { Button, IconButton } from "../../ui/Controls";
 import { MenuItem, Popover } from "../../ui/Popover";
@@ -35,8 +36,23 @@ export function TopBar({ onOpenStudio, onGuide }: { onOpenStudio?: () => void; o
   } = useEditorState();
   const shell = useShell();
   const edited = historyIndex > 0;
+  const [samplesOpen, setSamplesOpen] = React.useState(false);
+  const fileTrigger = React.useRef<HTMLButtonElement>(null);
 
-  return (
+  function closeSamples(opened = false) {
+    setSamplesOpen(false);
+    if (opened) {
+      // The ordinary photo import has already committed a fresh document.
+      shell.setLeftOpen(false);
+      shell.setLeftTab("looks");
+      shell.setRightMode("develop");
+      shell.setViewToolsOpen(false);
+      shell.setFocusEffectsSearch(false);
+    }
+    requestAnimationFrame(() => fileTrigger.current?.focus({ preventScroll: true }));
+  }
+
+  return <>
     <header className="sg-top relative z-50 flex h-12 shrink-0 items-center gap-2 border-b border-[var(--ui-line)] bg-[var(--ui-chrome)] px-2.5">
       <div className="flex min-w-0 flex-1 items-center gap-1">
         <div className="sg-logo hidden items-center gap-2 px-1.5 text-[var(--ui-text)] min-[360px]:flex">
@@ -51,6 +67,7 @@ export function TopBar({ onOpenStudio, onGuide }: { onOpenStudio?: () => void; o
           trigger={({ open, toggle }) => (
             <button
               type="button"
+              ref={fileTrigger}
               data-key="file"
               onClick={toggle}
               aria-expanded={open}
@@ -72,14 +89,8 @@ export function TopBar({ onOpenStudio, onGuide }: { onOpenStudio?: () => void; o
                 <Separator />
               </div>
               <MenuAction label="Open photo…" shortcut="⌘O" onSelect={() => { openImagePicker(); close(); }} />
-              <MenuAction label="Browse sample photos…" disabled={draftStatus !== "Saved on this device"} onSelect={() => {
-                close();
-                // Start with a fresh document so an existing grade, RAW
-                // source or project media cannot carry into a sample.
-                const url = new URL(window.location.href);
-                url.searchParams.set("sample", "photos");
-                window.location.assign(url);
-              }} />
+              <MenuAction label="Browse sample photos…" disabled={draftStatus !== "Saved on this device"}
+                onSelect={() => { close(); setSamplesOpen(true); }} />
               <MenuAction label="Open project…" shortcut="⇧⌘O" onSelect={() => { openProjectPicker(); close(); }} />
               <MenuAction label="Save as Project…" shortcut="⌘S" onSelect={() => { void handleSaveProjectSession(); close(); }} />
               <Separator />
@@ -199,5 +210,6 @@ export function TopBar({ onOpenStudio, onGuide }: { onOpenStudio?: () => void; o
         </Button>
       </div>
     </header>
-  );
+    {samplesOpen && <SamplePicker close={closeSamples} />}
+  </>;
 }

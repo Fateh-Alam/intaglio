@@ -1,6 +1,10 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { IconBook2, IconVersions, IconPlayerPlay } from "@tabler/icons-react";
+import { SurpriseButton } from "../guide/SurpriseButton";
+import { FeedbackContext } from "../ui/Interface";
+import "./desk.css";
 import { SamplePhotos } from "./SamplePhotos";
 import { InterfaceMenu } from "../ui/Interface";
 import { useAppLinks } from "../lib/useAppLinks";
@@ -11,6 +15,7 @@ import { SilvergrainLockup } from "./brand/SilvergrainMark";
 import { BRAND, FORMAT, LEGACY_WEB_ORIGIN } from "../lib/brand";
 
 interface StartScreenProps {
+  desktop?: { showReader: () => void; showNews: () => void; surprise: () => void };
   onOpenImage: () => void;
   onOpenArchive: () => void;
   onTrySample: () => void;
@@ -29,10 +34,11 @@ const ASSURANCES = [
 const ease = [0.2, 0.8, 0.2, 1] as const;
 
 /** The first screen: one calm place to bring a photo in. */
-export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, onDropFile, recovery, onOpenStudio }: StartScreenProps) {
+export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, onDropFile, recovery, onOpenStudio, desktop }: StartScreenProps) {
   const [dragging, setDragging] = useState(false);
   const depth = useRef(0);
   const { origin, guide } = useAppLinks();
+  const feedback = React.useContext(FeedbackContext);
 
   // The whole window is a drop target, so a photo dropped anywhere opens.
   useEffect(() => {
@@ -68,6 +74,50 @@ export default function StartScreen({ onOpenImage, onOpenArchive, onTrySample, o
       window.removeEventListener("drop", onDrop);
     };
   }, [onDropFile]);
+
+  if (desktop) return (
+    <div className="ui-root sg-desk" data-drag={dragging || undefined}
+      onClickCapture={e => {
+        if ((e.target as Element).closest("button:enabled:not(.sg-roll)") && !(e.target as Element).closest(".sg-appearance")) feedback?.play("key");
+      }}>
+      <div className="sg-desk-tools">
+        <SilvergrainLockup />
+        <InterfaceMenu start />
+      </div>
+      <div className="sg-desk-space">
+        <section className="sg-desk-board" aria-labelledby="sg-welcome">
+          <div className="sg-desk-photo">
+            <button className="sg-prints ui-focus" type="button" onClick={onTrySample}>
+              <span aria-hidden className="sg-print sg-blue" />
+              <span aria-hidden className="sg-print sg-aurora" />
+              <span className="sg-print sg-firebird">
+                <span className="sg-negative" aria-hidden />
+                <span className="sg-print-label"><b>Firebird</b><span>Sample Photograph</span><IconArrowRight size={16} /></span>
+              </span>
+            </button>
+            <SamplePhotos onFirebird={onTrySample} />
+          </div>
+          <div className="sg-desk-actions">
+            <h1 id="sg-welcome">{dragging ? "Drop to open" : "Bring in a photo"}</h1>
+            <p>Drop a photo or project anywhere in this window.</p>
+            <button type="button" className="ui-focus" onClick={onOpenImage}>
+              <IconPhotoPlus size={19}/><span>Open Photograph</span><kbd>⌘O</kbd>
+            </button>
+            <button type="button" className="ui-focus" aria-label="Open Silvergrain .silvergrain project" onClick={onOpenArchive}>
+              <IconArchive size={19}/><span>Open a project</span><kbd>⇧⌘O</kbd>
+            </button>
+            {recovery}
+          </div>
+          <div className="sg-desk-help">
+            <button className="ui-focus" type="button" onClick={desktop.showReader}><IconBook2 size={18}/>Guide</button>
+            <SurpriseButton roll={desktop.surprise} />
+            <button className="ui-focus" type="button" onClick={onOpenStudio}><IconPlayerPlay size={17}/>Replay First Light</button>
+            <button className="ui-focus" type="button" onClick={desktop.showNews}><IconVersions size={17}/>What’s new</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
 
   return (
     <div className="ui-root edge-start relative flex min-h-[100dvh] w-full flex-col overflow-hidden">

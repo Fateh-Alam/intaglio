@@ -12,6 +12,17 @@ Dates follow development in Asia/Karachi. Only entries with a GitHub release lin
 
 ## December 2026
 
+### 2026-12-14 · Glitch, Deadass and a roll of the die
+
+**Mac · Changed**
+
+Choose Glitch or Deadass in Settings. Roll the die for a surprise lesson on Firebird.
+
+- Six Settings tabs cover appearance, workspace, controls, export defaults, learning and updates. Set a default for new photos without changing an open edit.
+- The local Guide, Studio tutorials, Shortcuts and What’s New stay in the editor. Compare treatments and pin practice steps beside your photo.
+- Browse samples without reloading. Take the handbook offline with larger text, dark paper and a print layout.
+- Choose automatic or manual update checks. Future updates show download progress and let you cancel before verification.
+
 ### 2026-12-14 · Silvergrain for Mac with twelve Dock icons
 
 **Mac · Release** · [v1.0.0-rc.11](https://github.com/Fateh-Alam/intaglio/releases/tag/v1.0.0-rc.11)

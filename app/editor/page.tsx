@@ -10,6 +10,7 @@ import type { GuideState } from "../guide/EditorGuide";
 import { IconChevronDown, IconChevronUp } from "@tabler/icons-react";
 import { AnimatePresence, motion } from "framer-motion";
 import { EditorProvider, useEditorState } from "./hooks/useEditorState";
+import UpdaterProgress from "../ui/UpdaterProgress";
 import StartScreen from "../components/StartScreen";
 import MobileLimitationModal from "../components/MobileLimitationModal";
 import { CommandBar, ShortcutHelp } from "../components/CommandBar";
@@ -44,6 +45,7 @@ import { TaskBar } from "./shell/TaskBar";
 import "./personality.css";
 import "./tools.css";
 
+const WhatsNew = dynamic(() => import("./components/WhatsNew"), { ssr: false });
 const AppSettings = dynamic(() => import("../ui/AppSettings"), { ssr: false });
 const EditorGuide = dynamic(() => import("../guide/EditorGuide"), { ssr: false });
 
@@ -112,19 +114,35 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
   React.useEffect(() => () => switchScore.dispose(), [switchScore]);
   const panels = React.useRef<HTMLDivElement>(null);
   const scroll = React.useRef(new Map<string, number>());
+  // During the closing half of the iris, take the most recent choice.
+  // The visible mode still represents the outgoing surface until the shutter closes.
+  const pendingInterface = React.useRef<InterfaceMode | null>(null);
   const switchInterface = (next: InterfaceMode) => {
     // A captured drag or an active system dialog finishes on its original surface.
-    if (document.querySelector('.sg-slider[data-held], [aria-modal=true]:not(.sg-command-modal)') && !isCommandBarOpen) {
+    if (document.querySelector('.sg-slider[data-held], [aria-modal=true]:not(.sg-command-modal, .sg-settings-modal)') && !isCommandBarOpen) {
       void syncInterfaceMenu(!!feedback);
+      return;
+    }
+    if (pendingInterface.current !== null) {
+      pendingInterface.current = next;
       return;
     }
     if (next === mode || intro) { void syncInterfaceMenu(mode === "tactile"); return; }
     if (loadFeedback().sound) switchScore.play(next === "tactile" ? "personality" : "deadass");
-    irisTransition(next, () => flushSync(() => {
-      shell.setViewToolsOpen(false);
-      setDrawer("normal");
-      choose(next);
-    }));
+    pendingInterface.current = next;
+    irisTransition(next, () => {
+      const requested = pendingInterface.current;
+      pendingInterface.current = null;
+      if (!requested || requested === mode) {
+        void syncInterfaceMenu(mode === "tactile");
+        return;
+      }
+      flushSync(() => {
+        shell.setViewToolsOpen(false);
+        setDrawer("normal");
+        choose(requested);
+      });
+    });
   };
   React.useLayoutEffect(() => {
     if (!mode || !panels.current) return;
@@ -177,7 +195,10 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
     shell.setLeftOpen(true);
   };
   const [reader, setReader] = React.useState<GuideState | null>(null);
-  const showReader = () => setReader({ id: reader?.id ?? "first-edit", pinned: false });
+  const [news, setNews] = React.useState(false);
+  const showReader = () => setReader({ id: reader?.id ?? "first-edit", pinned: false, resume: !reader });
+  const surprise = () => setReader({ id: reader?.id ?? "first-edit", pinned: false, roll: true });
+  const showNews = () => setNews(true);
   const changeMode = useSwitchRightMode();
   const openPhotoDestination = (destination: PhotoDestination) => {
     shell.setPanelsHidden(false);
@@ -199,7 +220,7 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
   };
   const commands = [...appCommands, ...(isDesktopApp() ? [{
     id: "app-settings", title: "Settings…", section: "Silvergrain", shortcut: "⌘,",
-    keywords: ["preferences", "app icon", "dock"], run: openSettings,
+    keywords: ["preferences", "app icon", "dock", "glitch", "personality", "deadass", "interface", "preferences", "sounds", "haptics", "defaults", "automatic updates"], run: openSettings,
   }] : []), {
     id: "double-exposure", title: "Double Exposure", section: "Looks", disabled: !imageSrc,
     keywords: ["blend", "second photo", "overlay"], run: () => openPhotoDestination("exposure"),
@@ -208,17 +229,23 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
     keywords: ["light", "optics"], run: () => openPhotoDestination("halation"),
   }, {
     id: "silvergrain-guide", title: "Silvergrain guide", section: "Help", keywords: ["tutorials", "docs", "learn", "practice"], run: showReader,
-  }, ...useShellCommands(switchInterface, STUDIO_ENABLED ? {
+  }, ...(STUDIO_ENABLED ? [
+    { id: "whats-new", title: "What’s new", section: "Help", run: showNews },
+    { id: "surprise-lesson", title: "Surprise me", section: "Help", keywords: ["dice", "random", "practice"], run: surprise },
+  ] : []), ...useShellCommands(switchInterface, STUDIO_ENABLED ? {
     open: () => openStudio(), intro: () => setIntro(true), guide: () => setGuide(studioTool),
   } : undefined)];
-  useShellShortcuts(Boolean(imageSrc) && !settingsOpen && !isCommandBarOpen && !isShortcutHelpOpen && !intro && !guide && !trial && (!reader || reader.pinned));
+  const availableCommands = imageSrc ? commands : commands.filter(command =>
+    ["Help", "Interface", "Silvergrain"].includes(command.section) || ["open-image", "load-project-session"].includes(command.id));
+  const blocked = Boolean(settingsOpen || news || isShortcutHelpOpen || intro || guide || trial || (reader && !reader.pinned));
+  useShellShortcuts(Boolean(imageSrc) && !blocked && !isCommandBarOpen);
   const browsingEffects = shell.leftOpen && shell.leftTab === "effects" && !shell.panelsHidden;
   useDesktopBridge({
-    commands: settingsOpen ? [] : commands,
+    commands: blocked ? [] : availableCommands,
     openFile: (file) => { setTrial(false); setIntro(false); void openDroppedFile(file); },
-    undo: () => { if (!settingsOpen) handleUndo(); },
-    redo: () => { if (!settingsOpen) handleRedo(); },
-    openCommandBar: () => { if (!settingsOpen) setIsCommandBarOpen(true); },
+    undo: () => { if (!blocked) handleUndo(); },
+    redo: () => { if (!blocked) handleRedo(); },
+    openCommandBar: () => { if (!blocked) setIsCommandBarOpen(true); },
   });
 
   const openSample = React.useCallback((name = "Demo Sample", changes: Partial<typeof DEFAULT_SETTINGS> = {}) => {
@@ -263,7 +290,14 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
   const showLibrary = shell.leftOpen && !shell.panelsHidden && !(feedback && shell.cropDraft);
   return (
     <InterfaceContext.Provider value={{...ui, mode, choose: switchInterface, compare: () => setTrial(true), openSettings}}>
-      {settingsOpen && isDesktopApp() && <AppSettings close={() => setSettingsOpen(false)} />}
+      {settingsOpen && isDesktopApp() && <AppSettings close={() => setSettingsOpen(false)}
+        open={target => {
+          setSettingsOpen(false);
+          if (target === "guide") showReader();
+          if (target === "shortcuts") setIsShortcutHelpOpen(true);
+          if (target === "news") showNews();
+          if (target === "film") setIntro(true);
+        }} />}
       {intro && FirstLight && <React.Suspense fallback={<div className="fixed inset-0 z-[1000] bg-[#151518]" />}>
         <FirstLight linkPhrase={introPhrase} hasPhoto={!!imageSrc} exit={(choice: IntroExit) => {
           if (choice.mode) choose(choice.mode);
@@ -276,10 +310,15 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
           }
         }} />
       </React.Suspense>}
+      {news && <WhatsNew close={() => setNews(false)} />}
       {guide && <StudioGuide tool={guide} setTool={setGuide} close={() => setGuide(null)} />}
       {!imageSrc ? (
       <main data-personality={feedback ? "" : undefined} className="flex min-h-[100dvh] w-screen">
+        {reader && <EditorGuide state={reader} change={setReader} commands={commands} startPractice={() => openSample("Firebird")} />}
+        <CommandBar isOpen={isCommandBarOpen} onClose={() => setIsCommandBarOpen(false)} commands={availableCommands} />
+        <ShortcutHelp isOpen={isShortcutHelpOpen} onClose={() => setIsShortcutHelpOpen(false)} commands={commands} />
         <StartScreen
+          desktop={STUDIO_ENABLED ? { showReader, showNews, surprise } : undefined}
           recovery={drafts.length > 0 && <section className="mt-3 max-h-40 overflow-auto" aria-label="Recoverable edits">
             {drafts.map(draft => <div key={draft.id} className="flex items-center gap-2 py-1">
               <button type="button" disabled={resuming} onClick={() => void resumeDraft(draft.id)}
@@ -307,7 +346,7 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
       } : undefined}
       className="ui-root flex h-[100dvh] w-screen flex-col overflow-hidden selection:bg-[var(--ui-accent)]/40">
       <MobileLimitationModal isOpen={showMobileWarning} onClose={() => setShowMobileWarning(false)} />
-      <CommandBar isOpen={isCommandBarOpen} onClose={() => setIsCommandBarOpen(false)} commands={commands} />
+      <CommandBar isOpen={isCommandBarOpen} onClose={() => setIsCommandBarOpen(false)} commands={availableCommands} />
       <ShortcutHelp isOpen={isShortcutHelpOpen} onClose={() => setIsShortcutHelpOpen(false)} commands={commands} />
       <ExportModal />
       <ProofSheetModal />
@@ -372,6 +411,7 @@ export default function EditorPage() {
       <ShellProvider>
         <FeedbackContext.Provider value={ui.feedback}>
           <EditorLayout ui={ui} />
+          {STUDIO_ENABLED && <UpdaterProgress />}
         </FeedbackContext.Provider>
       </ShellProvider>
     </EditorProvider>

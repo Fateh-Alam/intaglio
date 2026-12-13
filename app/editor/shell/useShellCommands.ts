@@ -1,5 +1,6 @@
 "use client";
 
+import { titles } from "../../ui/Interface";
 import type { AppCommand } from "../../types/editor";
 import { useShell, type LeftTab } from "./useShell";
 import { useSwitchRightMode } from "./useSwitchRightMode";
@@ -17,8 +18,8 @@ export function useShellCommands(choose: (mode: "tactile" | "classic") => void, 
     shell.setLeftOpen(true);
   };
   return [
-    { id: "interface-tactile", title: "Switch to Personality", section: "Interface", keywords: ["play", "tactile", "appearance"], run: () => choose("tactile") },
-    { id: "interface-classic", title: "Switch to Deadass", section: "Interface", keywords: ["focus", "classic", "appearance"], run: () => choose("classic") },
+    { id: "interface-tactile", title: "Switch to " + titles.tactile, section: "Interface", keywords: ["play", "tactile", "personality", "appearance"], run: () => choose("tactile") },
+    { id: "interface-classic", title: "Switch to " + titles.classic, section: "Interface", keywords: ["focus", "classic", "appearance"], run: () => choose("classic") },
     ...(studio ? [
       { id: "open-studio", title: "Open Creative Studio", section: "Looks", run: studio.open },
       { id: "studio-intro", title: "Replay First Light", section: "Help", run: studio.intro },

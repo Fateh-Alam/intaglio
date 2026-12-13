@@ -1,0 +1,18 @@
+.sg-face { flex:none; display:inline-block; vertical-align:middle; overflow:visible; pointer-events:none }
+.sg-option[role=menuitemradio] > span { margin-left:auto }
+.sg-option[role=menuitemradio] { justify-content:flex-start }
+.sg-mode .sg-face { width:22px; height:22px }
+.sg-settings-interface .sg-face { width:33px; height:33px }
+.trial-names .sg-face { width:.94em; height:.94em; margin-right:.24em; vertical-align:-.11em }
+@media(max-width:520px) {
+  .sg-settings-interface .sg-face,.sg-mode .sg-face { width:18px; height:18px }
+  .trial-names .sg-face { display:block; margin:auto auto 5px }
+}
+@media(prefers-reduced-motion:no-preference) {
+  button:is(:hover,:focus-visible) > .sg-face[data-face-icon=tactile] .sg-slip { animation:sg-slip .52s steps(1) }
+}
+@keyframes sg-slip {
+  0%,43%,100% { transform:translateX(0) }
+  13%,54% { transform:translateX(-5px) }
+  25%,65% { transform:translateX(6px) }
+}

@@ -2,6 +2,21 @@
   "drafts": [],
   "entries": [
     {
+      "id": "mac-desk-and-guide",
+      "date": "2026-12-14",
+      "kind": "Changed",
+      "area": "Mac",
+      "title": "Glitch, Deadass and a roll of the die",
+      "summary": "Choose Glitch or Deadass in Settings. Roll the die for a surprise lesson on Firebird.",
+      "details": [
+        "Six Settings tabs cover appearance, workspace, controls, export defaults, learning and updates. Set a default for new photos without changing an open edit.",
+        "The local Guide, Studio tutorials, Shortcuts and What’s New stay in the editor. Compare treatments and pin practice steps beside your photo.",
+        "Browse samples without reloading. Take the handbook offline with larger text, dark paper and a print layout.",
+        "Choose automatic or manual update checks. Future updates show download progress and let you cancel before verification."
+      ],
+      "commits": []
+    },
+    {
       "id": "mac-rc-11",
       "date": "2026-12-14",
       "kind": "Release",

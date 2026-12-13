@@ -13,7 +13,7 @@ const examples: Record<string, [string, Partial<EditorSettings>]> = {
   night: ["Light around the window", { brightness: -0.5, bloom: 0.52, bloomThreshold: 0.4, bloomRadius: 1.8 }],
   postcard: ["Press 400", { filmEmulation: "kodak_tri_x_400", filmEmulationStrength: 1 }],
   series: ["Portrait 400", { filmEmulation: "kodak_portra_400", filmEmulationStrength: 0.7 }],
-  "first-edit": ["Portrait 400", { brightness: 0.3, filmEmulation: "kodak_portra_400", filmEmulationStrength: 0.6 }],
+  "first-edit": ["Portrait 400", { brightness: 0.3, shadows: 0.6, filmEmulation: "kodak_portra_400", filmEmulationStrength: 0.6 }],
   exposure: ["Reveal the wheel rim", { brightness: 0.5 }],
   histogram: ["Watch the pale wall", { brightness: 1.5 }],
   balance: ["Find neutral light", { temperature: 0.36 }],
@@ -82,7 +82,7 @@ export function controls(id: string, settings: Settings, layerIndex: number): Kn
     }
   } else {
     if (settings.brightness !== undefined) scalar("brightness", "Exposure", -2, 2, exposure, 0.05);
-    if (id === "exposure" || id === "backlight") scalar("shadows", "Shadows", -1);
+    if (id === "first-edit" || id === "exposure" || id === "backlight") scalar("shadows", "Shadows", -1);
     if (["backlight", "histogram", "street"].includes(id)) scalar("highlights", "Highlights", -1);
     if (settings.filmEmulation) scalar("filmEmulationStrength", "Film Amount");
     if (settings.temperature !== undefined) scalar("temperature", "Temperature", -1);

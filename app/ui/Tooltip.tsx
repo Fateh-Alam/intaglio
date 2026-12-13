@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { tooltipTiming } from "./localPreferences";
 import { createPortal } from "react-dom";
 
 interface TooltipProps {
@@ -29,13 +30,15 @@ export function Tooltip({ content, shortcut, side = "bottom", delay = 450, class
   const show = (event: React.PointerEvent) => {
     if (event.pointerType === "touch" || (window.innerWidth < 768 && anchorRef.current?.closest("[data-personality]"))) return;
     if (timerRef.current) clearTimeout(timerRef.current);
+    const timing = tooltipTiming();
+    if (timing === "off") return;
     timerRef.current = setTimeout(() => {
       const rect = anchorRef.current?.getBoundingClientRect();
       if (!rect) return;
       const x = side === "left" ? rect.left - 8 : side === "right" ? rect.right + 8 : rect.left + rect.width / 2;
       const y = side === "top" ? rect.top - 8 : side === "bottom" ? rect.bottom + 8 : rect.top + rect.height / 2;
       setPosition({ x, y });
-    }, delay);
+    }, timing === "quick" ? 120 : timing === "slow" ? 900 : delay);
   };
 
   const hide = () => {

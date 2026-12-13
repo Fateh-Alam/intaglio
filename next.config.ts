@@ -1,3 +1,5 @@
+import { version } from "./package.json";
+import { entries } from "./docs/journal.json";
 import type { NextConfig } from "next";
 import { withSerwist } from "@serwist/turbopack";
 import { BRAND, LEGACY_WEB_ORIGIN } from "./app/lib/brand";
@@ -6,11 +8,20 @@ import { BRAND, LEGACY_WEB_ORIGIN } from "./app/lib/brand";
 // `src-tauri/`. The web build is unchanged and still deploys to Cloudflare.
 const isDesktop = process.env.ETCH_TARGET === "desktop";
 
+// Ship only Mac notes in the app. Never expose private Journal drafts through the reader.
+const macNotes = entries.filter(item => item.area === "Mac" && item.kind === "Release" && item.version);
+const current = entries.find(item => item.id === "mac-desk-and-guide");
+if (current && version === "1.0.0-rc.12" && !macNotes.some(item => item.version === version)) {
+  macNotes.unshift({ ...current, version });
+}
+
 const nextConfig: NextConfig = {
   turbopack: {
     root: process.cwd(),
   },
   env: {
+    NEXT_PUBLIC_MAC_NOTES: isDesktop ? JSON.stringify(macNotes.map(({ id, version, date, title, summary, details }) =>
+      ({ id, version, date, title, summary, details }))) : "[]",
     NEXT_PUBLIC_ETCH_TARGET: isDesktop ? "desktop" : "web",
   },
   ...(isDesktop
