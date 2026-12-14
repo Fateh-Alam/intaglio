@@ -12,6 +12,19 @@ Dates follow development in Asia/Karachi. Only entries with a GitHub release lin
 
 ## December 2026
 
+### 2026-12-14 · Silvergrain for Mac with Glitch and Deadass
+
+**Mac · Release** · [v1.0.0-rc.12](https://github.com/Fateh-Alam/intaglio/releases/tag/v1.0.0-rc.12)
+
+Choose Check for Updates to install the six-tab Settings window and the in-app Guide. Press ⌘, to switch interfaces, change the Dock icon or set export defaults.
+
+- Choose Help → Surprise Me for a short lesson on Firebird. Practice changes stay separate from the open photograph.
+- The download bar and Cancel button appear on subsequent updates. This update uses the interface already installed.
+- The public updater returned the signed archive byte for byte. The disk image and archive matched the published checksums. Disposable installations passed at both the Etch and Silvergrain paths.
+- The Apple silicon build requires macOS 13 or later and uses an ad hoc Mac signature without Apple notarization.
+
+Source · [2e3a3ab](https://github.com/Fateh-Alam/intaglio/commit/2e3a3ab2203d)
+
 ### 2026-12-14 · Glitch, Deadass and a roll of the die
 
 **Mac · Changed**

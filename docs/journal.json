@@ -2,6 +2,24 @@
   "drafts": [],
   "entries": [
     {
+      "id": "mac-rc-12",
+      "date": "2026-12-14",
+      "kind": "Release",
+      "area": "Mac",
+      "version": "1.0.0-rc.12",
+      "title": "Silvergrain for Mac with Glitch and Deadass",
+      "summary": "Choose Check for Updates to install the six-tab Settings window and the in-app Guide. Press ⌘, to switch interfaces, change the Dock icon or set export defaults.",
+      "details": [
+        "Choose Help → Surprise Me for a short lesson on Firebird. Practice changes stay separate from the open photograph.",
+        "The download bar and Cancel button appear on subsequent updates. This update uses the interface already installed.",
+        "The public updater returned the signed archive byte for byte. The disk image and archive matched the published checksums. Disposable installations passed at both the Etch and Silvergrain paths.",
+        "The Apple silicon build requires macOS 13 or later and uses an ad hoc Mac signature without Apple notarization."
+      ],
+      "commits": [
+        "2e3a3ab2203d"
+      ]
+    },
+    {
       "id": "mac-desk-and-guide",
       "date": "2026-12-14",
       "kind": "Changed",
