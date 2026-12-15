@@ -28,7 +28,7 @@ function MenuAction({ label, shortcut, onSelect, children, disabled }: { label: 
 
 const Separator = () => <div className="my-1 h-px bg-white/[0.07]" />;
 
-export function TopBar({ onOpenStudio, onGuide }: { onOpenStudio?: () => void; onGuide: () => void }) {
+export function TopBar({ onOpenStudio, onGuide, onSettings }: { onOpenStudio?: () => void; onGuide: () => void; onSettings: () => void }) {
   const {
     draftStatus, imageName, history, historyIndex, handleUndo, handleRedo, openImagePicker, openProjectPicker, openRecipePicker, handleSaveProjectSession,
     setIsPresetModalOpen, setIsBatchExportOpen, setIsProofSheetOpen, setIsExportModalOpen,
@@ -99,6 +99,7 @@ export function TopBar({ onOpenStudio, onGuide }: { onOpenStudio?: () => void; o
               <MenuAction label="Copy edit settings" onSelect={() => { handleCopySettings(); close(); }} />
               {clipboard && <MenuAction label="Paste edit settings" onSelect={() => { handlePasteSettings(); close(); }} />}
               <Separator />
+              <MenuAction label="Settings…" shortcut="⌘," onSelect={() => { close(); onSettings(); }} />
               <MenuAction label="Contact Sheet…" onSelect={() => { shell.setContactSheetOpen(true); close(); }} />
               <MenuAction label="Proof sheet…" onSelect={() => { setIsProofSheetOpen(true); close(); }} />
               <MenuAction label="Batch export…" onSelect={() => { setIsBatchExportOpen(true); close(); }} />

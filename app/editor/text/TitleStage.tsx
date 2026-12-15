@@ -216,6 +216,7 @@ export function TitleStage({
         <div
           ref={surface}
           className="type-stage"
+          data-dragging={drag ? true : undefined}
           data-export-ignore="true"
           onPointerMove={move}
           onPointerUp={end}
@@ -261,7 +262,11 @@ export function TitleStage({
                   aria-label={layerName(l) + ": " + l.text.split("\n")[0]}
                   aria-pressed={on}
                   data-testid={"title-handle-" + l.id}
-                  onPointerDown={(e) => begin(e, l, "move")}
+                  onFocus={() => editing.onSelect(l.id)}
+                  onPointerDown={(e) => {
+                    if (e.button === 0) e.currentTarget.focus({ preventScroll: true });
+                    begin(e, l, "move");
+                  }}
                   onDoubleClick={() => startTyping(l)}
                   onKeyDown={(e) => {
                     const delta: Record<string, number[]> = {

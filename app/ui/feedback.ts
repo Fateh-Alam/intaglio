@@ -50,13 +50,11 @@ function contact(context: AudioContext, kind: ControlSound) {
   return buffer;
 }
 
+const durations = { load: 0.16, develop: 0.24, save: 0.13, export: 0.29 };
+
 // Each note is a damped resonator with a short attack. The shutter also has
 // a little brushed noise and a pair of much quieter film advance clicks.
-function signature(context: AudioContext, kind: Signature) {
-  const duration = { load: 0.16, develop: 0.24, save: 0.13, export: 0.29 }[kind];
-  const rate = context.sampleRate;
-  const buffer = context.createBuffer(1, Math.ceil(rate * duration), rate);
-  const samples = buffer.getChannelData(0);
+function writeSignature(samples: Float32Array, rate: number, kind: Signature) {
   function note(start: number, hz: number, level: number, decay: number, attack = 0.002, grit = 0) {
     let seed = 73;
     const offset = Math.round(start * rate);
@@ -93,7 +91,27 @@ function signature(context: AudioContext, kind: Signature) {
   // Taper the tail to zero, including at uncommon hardware sample rates.
   const fade = Math.ceil(0.008 * rate);
   for (let i = 0; i < fade; i++) samples[samples.length - 1 - i] *= i / fade;
+}
+
+function signature(context: AudioContext, kind: Signature) {
+  const rate = context.sampleRate;
+  const buffer = context.createBuffer(1, Math.ceil(rate * durations[kind]), rate);
+  writeSignature(buffer.getChannelData(0), rate, kind);
   return buffer;
+}
+
+// Draw the same cue at a lower sample rate without opening an AudioContext.
+export function signaturePeaks(kind: Signature) {
+  const rate = 12000;
+  const samples = new Float32Array(Math.ceil(rate * durations[kind]));
+  writeSignature(samples, rate, kind);
+  const peaks = new Array<number>(24).fill(0);
+  for (let i = 0; i < samples.length; i++) {
+    const bar = Math.floor(i * peaks.length / samples.length);
+    peaks[bar] = Math.max(peaks[bar], Math.abs(samples[i]));
+  }
+  const max = Math.max(...peaks) || 1;
+  return peaks.map(value => Math.sqrt(value / max));
 }
 
 // The editor controller outlives interface switches. Resolve the current
@@ -148,12 +166,23 @@ export class ControlFeedback {
       this.lastTick = now;
       if (this.options.haptics && isDesktopApp()) void playAlignmentFeedback();
     }
+    this.playBuffer(kind);
+  }
+
+  // A deliberate press in Settings can audition Glitch from either interface.
+  // Automatic notifications still require the active Glitch editor above.
+  previewSignature(kind: Signature) {
+    if (typeof document !== "undefined" && document.visibilityState === "visible") this.playBuffer(kind);
+  }
+
+  private playBuffer(kind: ControlSound | Signature) {
     if (!this.options.sound) return;
     this.prepare();
     const context = this.audio;
     if (!context || context.state === "closed") return;
     try {
-      const buffer = this.buffers.get(kind) ?? (cue ? signature(context, kind) : contact(context, kind));
+      const buffer = this.buffers.get(kind) ?? (kind === "key" || kind === "rocker" || kind === "tick"
+        ? contact(context, kind) : signature(context, kind));
       this.buffers.set(kind, buffer);
       const source = context.createBufferSource();
       source.buffer = buffer;

@@ -1,5 +1,6 @@
 import { readPreference, writePreference } from "../../ui/storage";
 import { playEditorSound } from "../../ui/feedback";
+import { removeTitleLayer, resolveTitles } from "../text/titleModel";
 import { loadExportDefaults, standardExport, type ExportDefaults } from "../../ui/exportDefaults";
 import { makeExposureAsset, prepareExposure } from "../studio/exposureAsset";
 import { normalizeExposure } from "../studio/model";
@@ -161,16 +162,20 @@ function useEditorStateController() {
 
   // History: one state object so entries and index can never disagree. Snapshots
   // are immutable and structurally shared, so long histories stay cheap.
-  const [historyState, setHistoryState] = useState<HistoryTimeline>(() => ({
+  const [historyState, setRenderedHistory] = useState<HistoryTimeline>(() => ({
     entries: [{ id: "init", timestamp: Date.now(), action: "Initial State", settings: DEFAULT_SETTINGS }],
     index: 0,
   }));
   const history = historyState.entries;
   const historyIndex = historyState.index;
   const historyRef = useRef(historyState);
-  useLayoutEffect(() => {
-    historyRef.current = historyState;
-  }, [historyState]);
+  // An edit, a deletion and Undo can all arrive before the next render.
+  // Publish the timeline immediately, including any edit flushed just now.
+  const setHistoryState = useCallback((change: React.SetStateAction<HistoryTimeline>) => {
+    const next = typeof change === "function" ? change(historyRef.current) : change;
+    historyRef.current = next;
+    setRenderedHistory(next);
+  }, []);
   const historyTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   // Continuous edits (slider drags) are coalesced into one entry after a pause.
   const pendingHistoryRef = useRef<{ settings: EditorSettings; label: string; overlay?: OverlayEdit } | null>(null);
@@ -256,10 +261,10 @@ function useEditorStateController() {
     setExportScale(defaults.scale);
   }, []);
   const [performanceMode, updatePerformanceMode] = useState<PerformanceMode>(() =>
-    isDesktopApp() ? readPreference("silvergrain:preview:1", "balanced", isPerformanceMode) : "balanced");
+    readPreference("silvergrain:preview:1", "balanced", isPerformanceMode));
   const setPerformanceMode = useCallback((mode: PerformanceMode) => {
     updatePerformanceMode(mode);
-    if (isDesktopApp()) writePreference("silvergrain:preview:1", mode);
+    writePreference("silvergrain:preview:1", mode);
   }, []);
   const [compositionGuide, setCompositionGuide] =
     useState<CompositionGuide>("off");
@@ -414,14 +419,14 @@ function useEditorStateController() {
     pendingHistoryRef.current = null;
     setHistoryState((state) => appendHistoryEntry(pending?.overlay ?
       appendHistoryEntry(state,pending.settings,pending.label,pending.overlay) : state,newSettings,actionName));
-  }, []);
+  }, [setHistoryState]);
 
   const flushPendingHistory = useCallback(() => {
     if (historyTimeoutRef.current) clearTimeout(historyTimeoutRef.current);
     const pending = pendingHistoryRef.current;
     pendingHistoryRef.current = null;
     if (pending) setHistoryState((state) => appendHistoryEntry(state, pending.settings, pending.label, pending.overlay));
-  }, []);
+  }, [setHistoryState]);
 
   // A drag (slider, wheel, curve point) is one undo step: while a pointer is
   // down, edits coalesce; releasing commits immediately. Keyboard edits settle
@@ -465,7 +470,7 @@ function useEditorStateController() {
     liveOverlays.current = after;
     setTextOverlay(after.text);
     setWatermark(after.watermark);
-    pendingHistoryRef.current = {settings,label,overlay:{before,after}};
+    pendingHistoryRef.current = {settings:liveSettings.current,label,overlay:{before,after}};
     if (historyTimeoutRef.current) clearTimeout(historyTimeoutRef.current);
     if (!pointerDownRef.current) historyTimeoutRef.current = setTimeout(flushPendingHistory,500);
   };
@@ -474,6 +479,21 @@ function useEditorStateController() {
     const text = typeof change === "function" ? change(current.text) : change;
     if (text !== current.text) editOverlays({...current,text},"Edit text");
   };
+  const deleteTitleLayer = useCallback((id: string): boolean => {
+    const before = liveOverlays.current;
+    const doc = resolveTitles(before.text);
+    const titles = removeTitleLayer(doc, id);
+    if (titles === doc) return false;
+
+    // A just-added sticker or the final keystroke must survive the first Undo.
+    flushPendingHistory();
+    const after = { ...before, text: { ...before.text, titles } };
+    liveOverlays.current = after;
+    setTextOverlay(after.text);
+    setHistoryState(appendHistoryEntry(historyRef.current, liveSettings.current, "Delete text layer", { before, after }));
+    return true;
+  }, [flushPendingHistory, setHistoryState]);
+
   const editWatermark:React.Dispatch<React.SetStateAction<WatermarkSettings>> = change => {
     const current = liveOverlays.current;
     const next = typeof change === "function" ? change(current.watermark) : change;
@@ -489,7 +509,6 @@ function useEditorStateController() {
     if (pending) state = appendHistoryEntry(state, pending.settings, pending.label, pending.overlay);
     const index = Math.max(0, Math.min(state.entries.length - 1, target(state)));
     const next = { entries: state.entries, index };
-    historyRef.current = next;
     setHistoryState(next);
     if (index !== state.index || pending) {
       const entry = state.entries[index];
@@ -500,7 +519,7 @@ function useEditorStateController() {
         setWatermark(entry.overlays.watermark);
       }
     }
-  }, [setSettings]);
+  }, [setSettings, setHistoryState]);
 
   const handleUndo = useCallback(() => navigateHistory((state) => state.index - 1), [navigateHistory]);
   const handleRedo = useCallback(() => navigateHistory((state) => state.index + 1), [navigateHistory]);
@@ -732,7 +751,7 @@ function useEditorStateController() {
         setRawProgress(null);
       }
     }
-  }, [imageSrc, endDocumentInteraction, applyExportDefaults, setSettings]);
+  }, [imageSrc, endDocumentInteraction, applyExportDefaults, setSettings, setHistoryState]);
 
   const handleUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -1221,7 +1240,6 @@ function useEditorStateController() {
     const profile = restoredExport?.colorProfile;
     setExportProfile(isDesktopApp() && navigator.platform.startsWith("Mac") && (profile === "pq" || profile === "p3") ? profile : "srgb");
     setActiveExportRecipeId(isExportRecipeId(restoredExport?.id) ? restoredExport.id : null);
-    if (!isDesktopApp()) updatePerformanceMode("balanced");
     setCompositionGuide("off");
     const hydrateSavedSettings = (saved: SerializableEditorSettings): EditorSettings => ({
       ...hydrateEditorSettings(saved),
@@ -1245,7 +1263,7 @@ function useEditorStateController() {
       ? { entries: restoredHistory, index: Math.min(document.historyIndex, restoredHistory.length - 1) }
       : { entries: [createHistoryState(restoredSettings, "Restore Silvergrain Project")], index: 0 });
     setRawProgress(null);
-  }, [hydratePortableAssets, endDocumentInteraction, setSettings]);
+  }, [hydratePortableAssets, endDocumentInteraction, setSettings, setHistoryState]);
 
   const [drafts, setDrafts] = useState<DraftSummary[]>([]);
   const [draftStatus, setDraftStatus] = useState("");
@@ -1818,7 +1836,7 @@ function useEditorStateController() {
   const editorState = {
     settings, setSettings,
     drafts, draftStatus, resumeDraft, forgetDraft, resuming,
-    textOverlay, setTextOverlay:editText,
+    textOverlay, setTextOverlay:editText, deleteTitleLayer,
     assetMetadata, setAssetMetadata,
     watermark, setWatermark:editWatermark,
     clipboard, setClipboard,

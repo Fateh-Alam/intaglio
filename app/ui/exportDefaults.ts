@@ -31,14 +31,13 @@ function valid(value: unknown): value is ExportDefaults {
 
 // Null preserves the editor's existing carry-over behaviour until a default is chosen.
 export function loadExportDefaults(): ExportDefaults | null {
-  if (!isDesktopApp()) return null;
   const saved = readPreference<ExportDefaults | null>(key, null, valid);
   if (saved && !supportsPngProfiles()) return { ...saved, profile: "srgb" };
   return saved;
 }
 
 export function saveExportDefaults(next: ExportDefaults): boolean {
-  if (!isDesktopApp() || !valid(next) || (next.profile !== "srgb" && !supportsPngProfiles())) return false;
+  if (!valid(next) || (next.profile !== "srgb" && !supportsPngProfiles())) return false;
   writePreference(key, next);
   const saved = loadExportDefaults();
   return saved?.format === next.format && saved.scale === next.scale
@@ -46,7 +45,6 @@ export function saveExportDefaults(next: ExportDefaults): boolean {
 }
 
 export function clearExportDefaults(): boolean {
-  if (!isDesktopApp()) return false;
   try {
     window.localStorage.removeItem(key);
     return true;

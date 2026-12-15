@@ -18,16 +18,30 @@ function mockDesktop() {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("still photo export preferences", () => {
-  it("leaves the web and unconfigured Mac carry-over behaviour alone", () => {
+  it("preserves carry-over until the browser or desktop user saves defaults", () => {
     expect(loadExportDefaults()).toBeNull();
-    const { localStorage, values } = mockDesktop();
+    const { localStorage } = mockDesktop();
     expect(loadExportDefaults()).toBeNull();
     expect(standardExport).toEqual({ format: "image/jpeg", scale: 1, quality: 90, profile: "srgb" });
-    values.set(key, JSON.stringify(standardExport));
     vi.stubGlobal("window", { localStorage });
     expect(loadExportDefaults()).toBeNull();
-    expect(saveExportDefaults({ ...standardExport, quality: 75 })).toBe(false);
-    expect(JSON.parse(values.get(key)!)).toEqual(standardExport);
+    const chosen = { ...standardExport, format: "image/webp" as const, quality: 75, scale: 2 };
+    expect(saveExportDefaults(chosen)).toBe(true);
+    expect(loadExportDefaults()).toEqual(chosen);
+    expect(clearExportDefaults()).toBe(true);
+    expect(loadExportDefaults()).toBeNull();
+  });
+
+  it("keeps web PNG in sRGB even when the browser runs on a Mac", () => {
+    const { localStorage, values } = mockDesktop();
+    vi.stubGlobal("window", { localStorage });
+    for (const profile of ["p3", "pq"] as const) {
+      const wide: ExportDefaults = { ...standardExport, format: "image/png", profile };
+      values.set(key, JSON.stringify(wide));
+      expect(loadExportDefaults()).toEqual({ ...wide, profile: "srgb" });
+      expect(saveExportDefaults(wide)).toBe(false);
+      expect(JSON.parse(values.get(key)!)).toEqual(wide);
+    }
   });
 
   it("round-trips the same formats and scales as Export Image", () => {

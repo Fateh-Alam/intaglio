@@ -1,4 +1,4 @@
-import { DEFAULT_LAYERS, type TitleDocument, type TitleLayer, type LayerOverrides } from "./titleModel";
+import { DEFAULT_LAYERS, isEmptyTitleSlot, type TitleDocument, type TitleLayer, type LayerOverrides } from "./titleModel";
 
 type Position = "mast" | "lower" | "middle" | "side" | "tilt" | "foot";
 interface Poster {
@@ -226,6 +226,7 @@ export function direct(doc: TitleDocument, p: Poster, aspect: number): TitleDocu
     const base = DEFAULT_LAYERS.find((l) => l.id === id);
     const useExample =
       !source ||
+      isEmptyTitleSlot(source) ||
       (source.text === base?.text && !source.label) ||
       (id === "title" && source.text === source.exampleTitle);
     const text = useExample ? initial || p.title : source.text;

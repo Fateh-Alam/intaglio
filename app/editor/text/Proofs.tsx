@@ -47,22 +47,28 @@ export function Specimen({
   aspect = 1,
   ratio = 1,
   padding = 0.8,
+  miniature = false,
 }: {
   layer: TitleLayer;
   aspect?: number;
   ratio?: number;
   padding?: number;
+  miniature?: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
     if (!c) return;
-    const proof = { ...layer, x: 0.5, y: 0.5, enabled: true };
+    // A full line compressed into a 45px row reads as a hairline. Show the
+    // first two glyphs at type-sample size, retaining intact sticker designs.
+    const compact = miniature && !layer.fit && (!layer.cut || layer.cut === "none");
+    const text = compact ? Array.from(layer.text.trim()).slice(0, 2).join("") || "Aa" : layer.text;
+    const proof = { ...layer, text, x: 0.5, y: 0.5, enabled: true };
     let cancelled = false;
     void loadTitleFonts({ ...DEFAULT_TITLES, layers: [proof] }).then(() => {
       const g = c.getContext("2d");
       if (!g || cancelled) return;
-      c.width = ratio > 2 ? 720 : 384;
+      c.width = miniature ? 120 : ratio > 2 ? 720 : 384;
       c.height = Math.round(c.width / ratio);
       const w = 1000,
         h = w / aspect;
@@ -81,7 +87,7 @@ export function Specimen({
     return () => {
       cancelled = true;
     };
-  }, [layer, ratio, aspect, padding]);
+  }, [layer, ratio, aspect, padding, miniature]);
   return <canvas ref={ref} aria-hidden />;
 }
 

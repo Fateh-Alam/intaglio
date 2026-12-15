@@ -21,11 +21,12 @@
 .roll:enabled:hover { background: var(--ui-accent-soft); }
 .name { flex: 1; font-size: 13px; font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
 .prompt { flex: none; font-size: 11px; color: var(--ui-text-2); }
-.die {
-  flex: none;
+.die { flex: none; width: 20px; height: 20px; }
+.cube { display: block; position: relative; width: 100%; height: 100%; }
+.face {
   display: grid;
-  width: 20px;
-  height: 20px;
+  position: absolute;
+  inset: 0;
   padding: 3px;
   grid-template: repeat(3, 1fr) / repeat(3, 1fr);
   place-items: center;
@@ -33,7 +34,8 @@
   background: var(--ui-text-2);
   color: var(--ui-control);
 }
-.die > span { width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
+.face:not(:first-child) { display: none; }
+.face > span { width: 3px; height: 3px; border-radius: 50%; background: currentColor; }
 .actions { display: grid; grid-template-columns: 2fr 3fr; gap: 5px; padding: 0 6px 6px; }
 .actions button { min-height: 34px; border-radius: 6px; font-size: 12px; font-weight: 600; }
 .actions button:enabled:hover { background: var(--ui-hover); }
@@ -48,21 +50,38 @@
 [data-personality] .name { font-size: 14px; font-weight: 720; letter-spacing: -.025em; }
 [data-personality] .prompt { color: var(--ui-accent); font-size: 12px; font-weight: 650; }
 [data-personality] .die {
-  width: 27px;
-  height: 27px;
-  border-radius: 8px;
-  padding: 4px;
+  width: 24px;
+  height: 24px;
+  margin: 2px 3px;
   transform: rotate(-12deg);
-  background: radial-gradient(ellipse at 15% 0%, #ffc490, transparent 51%),
-    linear-gradient(145deg, #ff6a69, var(--pop) 57%, #d2204a);
-  color: var(--ink);
-  box-shadow: inset 1px 1px 1px #fff9, inset -1px -1px 2px #8f12305c,
-    0 2px 0 #aa1b40, 0 4px 5px #4e213344;
+  filter: drop-shadow(0 3px 2px #54202a61);
 }
-[data-personality] .die > span {
-  width: 4px;
-  height: 4px;
-  box-shadow: inset 0 1px 1px #0008, 0 1px 0 #fff7;
+[data-personality] .cube {
+  transform-style: preserve-3d;
+  transform: perspective(130px) rotateX(-17deg) rotateY(-22deg);
+}
+[data-personality] .face {
+  display: grid;
+  border-radius: 5px;
+  padding: 3px;
+  transform: translateZ(11px);
+  background: radial-gradient(ellipse at 8% 0%, #ffceb3, transparent 48%),
+    linear-gradient(140deg, #ff716b, var(--pop) 66%, #db2849);
+  color: var(--ink);
+  box-shadow: inset 1px 1px 1px #fffc, inset -1px -1px 1px #8f12305c;
+}
+[data-personality] .face:nth-child(2) {
+  transform: rotateX(90deg) translateZ(11px);
+  background: linear-gradient(50deg, #ffa492, #ff5c66);
+}
+[data-personality] .face:nth-child(3) {
+  transform: rotateY(90deg) translateZ(11px);
+  background: linear-gradient(165deg, #d73557, #8d1838);
+}
+[data-personality] .face > span {
+  width: 3.8px;
+  height: 3.8px;
+  box-shadow: inset 0 1px 1px #000c, 0 1px 0 #fff8;
 }
 [data-neutral] .die { filter: grayscale(1); }
 [data-personality] .actions button { border-radius: 10px; }
@@ -72,7 +91,8 @@
   box-shadow: var(--lift), inset 0 1px 1px #fff3;
 }
 @media (prefers-reduced-motion: no-preference) {
-  [data-personality] .die[data-rolled] { animation: toss 390ms cubic-bezier(.22,.71,.32,1); }
+  [data-personality] .die[data-rolled] { animation: toss 440ms cubic-bezier(.22,.71,.32,1); }
+  [data-personality] .die[data-rolled] .cube { animation: rock 440ms ease-out; }
   [data-personality] .roll:enabled:active .die { transform: translateY(2px) rotate(-6deg); }
   [data-personality] .actions button:enabled:active { transform: translateY(1px); }
 }
@@ -81,4 +101,14 @@
   44% { transform: translateY(-6px) rotate(132deg) scale(1.09); }
   76% { transform: translateY(1px) rotate(359deg) scale(.94); }
   100% { transform: rotate(348deg); }
+}
+
+@keyframes rock {
+  40% { transform: perspective(130px) rotateX(-39deg) rotateY(-59deg); }
+  75% { transform: perspective(130px) rotateX(-7deg) rotateY(-14deg); }
+}
+.actions:has(button:nth-child(3)) { grid-template-columns: 34px 2fr 3fr; }
+.actions svg { margin: auto; }
+[data-personality] .roll[data-negative] .cube {
+  filter: invert(1) hue-rotate(12deg);
 }

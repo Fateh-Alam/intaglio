@@ -73,3 +73,16 @@ The external iPhone 13 Pro test original was 4032 × 3024. Silvergrain extracted
 On Mac, open an uncropped colour copy, choose **Masks → Depth mask → Choose camera original…** and select the matching HEIC or JPEG. Confirm the overlay lines up, click a distance, then apply. For a supported file that already has embedded depth, use **Read depth from photo**. The picker reads depth only. Matching proportions cannot prove two photographs depict the same scene.
 
 The local Chromium UI check supplied the actual decoded packet through a test bridge. It verified refusal of swapped dimensions, reselecting the same HEIC, delivery of the original bytes, then applying the correct mask. The native decoder was exercised independently. A complete signed Mac picker-to-project run, rotated originals, true distance maps and additional phones remain unverified.
+## Check a Mac display with a Silvergrain export
+
+On an awake Mac with Metal, run these commands from the repository root. The test saves a new two-pixel Rec. 2020 PQ PNG in a temporary directory. The left pixel is diffuse white. The right pixel is one stop brighter.
+
+```sh
+proof_dir="$(mktemp -d)"
+SG_PQ_PROBE_FILE="$proof_dir/proof.png" cargo test --locked --manifest-path src-tauri/Cargo.toml --lib encoded_profiles_and_highlight_headroom
+swift scripts/check-hdr-display.swift "$proof_dir/proof.png"
+```
+
+Core Image decodes the exported file into extended linear sRGB. The probe presents both patches on a small floating Metal surface for about three seconds. It leaves brightness settings and the active application alone. Exit 1 indicates the input or decoded levels failed the check. Exit 2 means the presentation did not complete or macOS reported less than 2× headroom while the window was visible. Check the active screen, brightness, power conditions and window visibility before repeating.
+
+On 16 December 2026 the built-in Retina display reported 5.25× peak headroom during visible frames. The decoded ratio was 2.000016. This measures the exported file and the operating system’s available display range. The editor canvas, an external monitor and absolute luminance need separate checks.

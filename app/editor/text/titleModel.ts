@@ -92,6 +92,8 @@ export interface TitleLayer {
   rotation?: number;
   fit?: boolean;
   locked?: boolean;
+  /** Keep explicitly hidden items in the list, even when they still have example wording. */
+  hiddenByUser?: boolean;
   cut?: Cut;
   rim?: string;
   label?: string;
@@ -234,6 +236,25 @@ export const DEFAULT_TITLES: TitleDocument = {
   scrim: 0,
 };
 
+/** A deleted built-in role stays addressable by cards and the subtitle editor. */
+export function isEmptyTitleSlot(layer: TitleLayer): boolean {
+  return !layer.enabled && !layer.hiddenByUser && !layer.locked && !layer.text && !layer.cues?.length &&
+    (!layer.cut || layer.cut === "none") && DEFAULT_LAYERS.some(base => base.id === layer.id);
+}
+
+export function removeTitleLayer(doc: TitleDocument, id: string): TitleDocument {
+  const index = doc.layers.findIndex(layer => layer.id === id);
+  const layer = doc.layers[index];
+  if (!layer || layer.locked || isEmptyTitleSlot(layer)) return doc;
+
+  const layers = doc.layers.slice();
+  const base = DEFAULT_LAYERS.find(item => item.id === id);
+  // Rebuild the slot from its role, dropping style, sticker and timing data.
+  if (base) layers[index] = { ...base, text: "", overrides: {} };
+  else layers.splice(index, 1);
+  return { ...doc, layers };
+}
+
 export function hasVisibleTitles(document: TitleDocument): boolean {
   return document.matte.ratio > 0 || document.layers.some(hasInk);
 }
@@ -360,10 +381,13 @@ function plan(document: TitleDocument, layers: Record<string, LayerPlan>, frame:
       if (layer.locked) return layer;
       if (layer.id.startsWith("director-")) return {...layer,enabled:false};
       const change = layers[layer.id];
-      if (!DEFAULT_LAYERS.some(item => item.id === layer.id)) return layer;
+      const base = DEFAULT_LAYERS.find(item => item.id === layer.id);
+      if (!base) return layer;
       if (!change) return { ...layer, label:undefined, enabled: false };
-      const look = layer.kind === "caption" ? (change.look ?? layer.look) : (change.look ?? lead);
-      return { ...layer, label:undefined, cut: "none", rotation: 0, fit: false, ...change, look, enabled: true, overrides: change.overrides ?? {} };
+      // Only a newly chosen card can supply example copy to an erased slot.
+      const source = isEmptyTitleSlot(layer) ? base : layer;
+      const look = source.kind === "caption" ? (change.look ?? source.look) : (change.look ?? lead);
+      return { ...source, hiddenByUser:undefined, label:undefined, cut: "none", rotation: 0, fit: false, ...change, look, enabled: true, overrides: change.overrides ?? {} };
     }),
   };
 }

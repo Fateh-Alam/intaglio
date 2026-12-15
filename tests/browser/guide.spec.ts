@@ -42,13 +42,12 @@ test("browse the guide, compare a treatment and follow it without leaving the ed
   await expect(page.getByRole("button", { name: "Search commands" })).toBeVisible();
 });
 
-test("phone reader, empty results, Mac-only lesson and browser history", async ({ page }) => {
+test("phone reader, empty results, Studio practice and browser history", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 790 });
   await page.goto("/guide#studio-motion");
   await expect(page.getByRole("heading", { name: "Motion Prints" })).toBeVisible();
   const practice = page.getByRole("link", { name: "Try with sample" });
-  if (process.env.SG_STATIC === "1") await expect(practice).toHaveAttribute("href", /lesson=studio-motion/);
-  else await expect(practice).toHaveCount(0);
+  await expect(practice).toHaveAttribute("href", /lesson=studio-motion/);
   await page.getByRole("button", { name: "Browse & search" }).click();
   const box = page.getByLabel("Search guide");
   await box.fill("zzzzzzzz");

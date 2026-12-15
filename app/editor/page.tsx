@@ -50,11 +50,11 @@ const WhatsNew = dynamic(() => import("./components/WhatsNew"), { ssr: false });
 const AppSettings = dynamic(() => import("../ui/AppSettings"), { ssr: false });
 const EditorGuide = dynamic(() => import("../guide/EditorGuide"), { ssr: false });
 
-const STUDIO_ENABLED = process.env.NEXT_PUBLIC_ETCH_TARGET === "desktop";
+const DESKTOP_BUILD = process.env.NEXT_PUBLIC_ETCH_TARGET === "desktop";
 const INTRO_KEY = "silvergrain:first-light:1";
-const FirstLight = STUDIO_ENABLED ? React.lazy(() => import("./onboarding/FirstLight")) : null;
+const FirstLight = DESKTOP_BUILD ? React.lazy(() => import("./onboarding/FirstLight")) : null;
 function firstVisit() {
-  if (!STUDIO_ENABLED || typeof window === "undefined") return false;
+  if (!DESKTOP_BUILD || typeof window === "undefined") return false;
   const query = new URLSearchParams(window.location.search);
   if (query.has("sample") || query.has("etchViewportBench")) return false;
   if (query.has("choose")) return true;
@@ -166,7 +166,7 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
   const [developFocus, setDevelopFocus] = React.useState<DevelopSectionFocus>();
   const clearDevelopFocus = React.useCallback(() => setDevelopFocus(undefined), []);
   React.useEffect(() => {
-    if (!STUDIO_ENABLED) return;
+    if (!DESKTOP_BUILD) return;
     const openLinkedIntro = () => {
       const linked = phraseFromLocation();
       if (linked !== null) { rememberPhrase(linked); clearPhraseFromLocation(); }
@@ -188,7 +188,7 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
     try { localStorage.setItem(INTRO_KEY, "1"); } catch { /* Storage can be disabled. */ }
   };
   const openStudio = (tool = studioTool) => {
-    if (!imageSrc) { setIntro(true); return; }
+    if (!imageSrc) return;
     setStudioTool(tool);
     shell.setPreview(null);
     shell.setPanelsHidden(false);
@@ -219,10 +219,25 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
     setIsCommandBarOpen(false);
     setSettingsOpen(true);
   };
-  const commands = [...appCommands, ...(isDesktopApp() ? [{
+  React.useEffect(() => {
+    if (isDesktopApp()) return;
+    const shortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key === "," && !event.defaultPrevented) {
+        event.preventDefault();
+        if (!event.repeat) openSettings();
+      }
+    };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  });
+  const commands = [...appCommands, {
     id: "app-settings", title: "Settings…", section: "Silvergrain", shortcut: "⌘,",
-    keywords: ["preferences", "app icon", "dock", "glitch", "personality", "deadass", "interface", "preferences", "sounds", "haptics", "defaults", "automatic updates"], run: openSettings,
-  }] : []), {
+    keywords: ["preferences", "glitch", "personality", "deadass", "interface", "sounds", "defaults", ...(isDesktopApp() ? ["app icon", "dock", "haptics", "automatic updates"] : [])], run: openSettings,
+  }, {
+    id: "panel-motion", title: "Motion Prints", section: "Looks", keywords: ["studio", "animate", "loop"], run: () => openStudio("motion"),
+  }, {
+    id: "panel-film", title: "Film Stock Builder", section: "Looks", keywords: ["studio", "stock", "response"], run: () => openStudio("stock"),
+  }, {
     id: "double-exposure", title: "Double Exposure", section: "Looks", disabled: !imageSrc,
     keywords: ["blend", "second photo", "overlay"], run: () => openPhotoDestination("exposure"),
   }, {
@@ -230,12 +245,12 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
     keywords: ["light", "optics"], run: () => openPhotoDestination("halation"),
   }, {
     id: "silvergrain-guide", title: "Silvergrain guide", section: "Help", keywords: ["tutorials", "docs", "learn", "practice"], run: showReader,
-  }, ...(STUDIO_ENABLED ? [
+  }, ...(DESKTOP_BUILD ? [
     { id: "whats-new", title: "What’s new", section: "Help", run: showNews },
-    { id: "surprise-lesson", title: "Surprise me", section: "Help", keywords: ["dice", "random", "practice"], run: surprise },
-  ] : []), ...useShellCommands(switchInterface, STUDIO_ENABLED ? {
-    open: () => openStudio(), intro: () => setIntro(true), guide: () => setGuide(studioTool),
-  } : undefined)];
+  ] : []), { id: "surprise-lesson", title: "Surprise me", section: "Help", keywords: ["dice", "random", "practice"], run: surprise },
+    ...useShellCommands(switchInterface, {
+      open: () => openStudio(), intro: DESKTOP_BUILD ? () => setIntro(true) : undefined, guide: () => setGuide(studioTool),
+    })];
   const availableCommands = imageSrc ? commands : commands.filter(command =>
     ["Help", "Interface", "Silvergrain"].includes(command.section) || ["open-image", "load-project-session"].includes(command.id));
   const blocked = Boolean(shell.contactSheetOpen || settingsOpen || news || isShortcutHelpOpen || intro || guide || trial || (reader && !reader.pinned));
@@ -291,13 +306,13 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
   const showLibrary = shell.leftOpen && !shell.panelsHidden && !(feedback && shell.cropDraft);
   return (
     <InterfaceContext.Provider value={{...ui, mode, choose: switchInterface, compare: () => setTrial(true), openSettings}}>
-      {settingsOpen && isDesktopApp() && <AppSettings close={() => setSettingsOpen(false)}
+      {settingsOpen && <AppSettings close={() => setSettingsOpen(false)}
         open={target => {
           setSettingsOpen(false);
           if (target === "guide") showReader();
           if (target === "shortcuts") setIsShortcutHelpOpen(true);
           if (target === "news") showNews();
-          if (target === "film") setIntro(true);
+          if (target === "film" && DESKTOP_BUILD) setIntro(true);
         }} />}
       {intro && FirstLight && <React.Suspense fallback={<div className="fixed inset-0 z-[1000] bg-[#151518]" />}>
         <FirstLight linkPhrase={introPhrase} hasPhoto={!!imageSrc} exit={(choice: IntroExit) => {
@@ -319,7 +334,7 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
         <CommandBar isOpen={isCommandBarOpen} onClose={() => setIsCommandBarOpen(false)} commands={availableCommands} />
         <ShortcutHelp isOpen={isShortcutHelpOpen} onClose={() => setIsShortcutHelpOpen(false)} commands={commands} />
         <StartScreen
-          desktop={STUDIO_ENABLED ? { showReader, showNews, surprise } : undefined}
+          desktop={DESKTOP_BUILD ? { showReader, showNews, surprise } : undefined}
           recovery={drafts.length > 0 && <section className="mt-3 max-h-40 overflow-auto" aria-label="Recoverable edits">
             {drafts.map(draft => <div key={draft.id} className="flex items-center gap-2 py-1">
               <button type="button" disabled={resuming} onClick={() => void resumeDraft(draft.id)}
@@ -334,7 +349,7 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
           onOpenArchive={openProjectPicker}
           onDropFile={openDroppedFile}
           onTrySample={() => openSample("Firebird")}
-          onOpenStudio={STUDIO_ENABLED ? () => setIntro(true) : undefined}
+          onOpenStudio={DESKTOP_BUILD ? () => setIntro(true) : undefined}
         />
       </main>
       ) : (
@@ -357,7 +372,7 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
       <FloatingHistogram />
       <VideoExportModal />
 
-      {!shell.panelsHidden && <TopBar onGuide={showReader} onOpenStudio={STUDIO_ENABLED ? () => openStudio() : undefined} />}
+      {!shell.panelsHidden && <TopBar onGuide={showReader} onOpenStudio={() => openStudio()} onSettings={openSettings} />}
 
       {reader && <EditorGuide state={reader} change={setReader} commands={commands} />}
       <div ref={panels} className="sg-workspace relative flex min-h-0 flex-1 flex-col md:flex-row"
@@ -381,15 +396,14 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
               aria-label="Editor library"
             >
               <LeftPanel onPhotoDestination={openPhotoDestination} studio={
-                <StudioPanel exposureOnly={!STUDIO_ENABLED} tool={STUDIO_ENABLED ? studioTool : "exposure"} setTool={setStudioTool}
-                  openGuide={STUDIO_ENABLED ? setGuide : () => setReader({ id: "studio-exposure", pinned: false })} />
+                <StudioPanel tool={studioTool} setTool={setStudioTool} openGuide={setGuide} />
               } />
             </motion.aside>
           )}
         </AnimatePresence>
 
         <PhotoCanvas key="photograph" />
-        {feedback && !shell.panelsHidden && <TaskBar onStudio={STUDIO_ENABLED ? () => openStudio() : undefined} />}
+        {feedback && !shell.panelsHidden && <TaskBar onStudio={() => openStudio()} />}
 
         {!shell.panelsHidden && (
           <aside key="adjustments" hidden={!!feedback && showLibrary}
@@ -413,7 +427,7 @@ export default function EditorPage() {
       <ShellProvider>
         <FeedbackContext.Provider value={ui.feedback}>
           <EditorLayout ui={ui} />
-          {STUDIO_ENABLED && <UpdaterProgress />}
+          {DESKTOP_BUILD && <UpdaterProgress />}
         </FeedbackContext.Provider>
       </ShellProvider>
     </EditorProvider>

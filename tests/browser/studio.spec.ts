@@ -11,7 +11,7 @@ async function openTool(page: Page, tool: "Motion" | "Exposure" | "Film") {
     await page.getByRole("button", { name: "Double Exposure", exact: true }).click();
     return;
   }
-  test.skip(!(await studio.isVisible()), "Motion Prints and the Film Stock builder are Mac tools.");
+  await expect(studio).toBeVisible();
   await studio.click();
   await page.getByRole("radio", { name: tool, exact: true }).click();
 }

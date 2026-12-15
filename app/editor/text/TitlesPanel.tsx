@@ -17,7 +17,6 @@ import {
   IconTrash,
   IconDice5,
   IconCheck,
-  IconStack2,
 } from "@tabler/icons-react";
 import { Segmented, Switch } from "../../ui/Controls";
 import { DevSlider } from "../../ui/DevSlider";
@@ -31,6 +30,7 @@ import {
   resolveTitles,
   TITLE_CARDS,
   DEFAULT_LAYERS,
+  isEmptyTitleSlot,
   type MatteRatio,
   type TitleLayer,
   type TitleDocument,
@@ -175,10 +175,19 @@ function Action({
   );
 }
 
+// Four dormant card roles are stored for future layouts. Only real objects
+// belong in the list, including hidden edits from older projects.
+function inLayerList(layer: TitleLayer) {
+  if (layer.enabled || layer.locked || layer.hiddenByUser || layer.cues?.length) return true;
+  const role = DEFAULT_LAYERS.find((base) => base.id === layer.id);
+  return !role || (!isEmptyTitleSlot(layer) && (layer.text !== role.text || !!layer.cut && layer.cut !== "none"));
+}
+
 export function TitlesPanel() {
   const {
     textOverlay,
     setTextOverlay,
+    deleteTitleLayer,
     handleFontUpload,
     documentAssets,
     imageInfo,
@@ -186,11 +195,10 @@ export function TitlesPanel() {
     histogram,
     settings,
   } = useEditorState();
-  const { selectedTitleId, setSelectedTitleId } = useShell();
+  const { selectedTitleId, setSelectedTitleId, compare, panelsHidden, rightMode } = useShell();
   const doc = useMemo(() => resolveTitles(textOverlay), [textOverlay]);
-  const [section, setSection] = useState<Section>(() => (doc.layers.some(hasInk) ? "Layers" : "Designs"));
+  const [section, setSection] = useState<Section>(() => (doc.layers.some(inLayerList) ? "Layers" : "Designs"));
   const [error, setError] = useState("");
-  const [expanded, setExpanded] = useState(false);
   const [filter, setFilter] = useState("All");
   const [saved, setSaved] = useState(() =>
     readPreference<TitleLayer[]>(
@@ -249,23 +257,64 @@ export function TitlesPanel() {
     () => (sample ? frameTone(sample.pixels, sample.width, sample.height) : undefined),
     [sample],
   );
-  // An explicitly chosen hidden layer stays editable. With no selection
-  // (including after reopening), show the actual title or the topmost print.
+  const objects = useMemo(() => doc.layers.filter(inLayerList).reverse(), [doc]);
   const selected =
-    doc.layers.find((l) => l.id === selectedTitleId) ??
-    doc.layers.find((l) => l.id === "title" && hasInk(l)) ??
-    doc.layers.findLast(hasInk) ??
-    doc.layers[0];
-  const index = doc.layers.indexOf(selected);
+    objects.find((l) => l.id === selectedTitleId) ??
+    objects.find((l) => l.id === "title" && hasInk(l)) ??
+    objects[0] ?? DEFAULT_LAYERS[0];
+  const position = objects.indexOf(selected);
+  const list = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = list.current?.querySelector<HTMLElement>("[data-selected]");
+    const root = list.current;
+    if (!row || !root) return;
+    if (row.offsetTop < root.scrollTop) root.scrollTop = row.offsetTop;
+    else if (row.offsetTop + row.offsetHeight > root.scrollTop + root.clientHeight)
+      root.scrollTop = row.offsetTop + row.offsetHeight - root.clientHeight;
+  }, [position, section]);
+
+  // A fallback shown in the inspector after deselecting is never a keyboard target.
+  useEffect(() => {
+    if (rightMode !== "text") return;
+    const remove = (event: KeyboardEvent) => {
+      if (event.key !== "Delete" && event.key !== "Backspace") return;
+      if (event.defaultPrevented || event.isComposing || event.metaKey || event.altKey || event.ctrlKey) return;
+      const el = event.target;
+      if (!(el instanceof HTMLElement) || el.isContentEditable ||
+        el.closest("input, textarea, select, [role=textbox], [role=slider], [role=menu]")) return;
+      // WebKit can navigate Back on Backspace even when no object can be
+      // removed (locked, deselected, in Before, or already deleted).
+      if (event.key === "Backspace") event.preventDefault();
+      if (panelsHidden || compare === "before" || section !== "Layers") return;
+      if (position < 0 || selected.id !== selectedTitleId || selected.locked) return;
+      if (el !== document.body && !el.closest(".sg-type, .type-stage")) return;
+      if (!document.querySelector(".type-stage") ||
+        document.querySelector("dialog[open], [aria-modal=true], .type-stage[data-dragging]")) return;
+      event.preventDefault();
+      if (!event.repeat) deleteTitleLayer(selected.id);
+    };
+    window.addEventListener("keydown", remove);
+    return () => window.removeEventListener("keydown", remove);
+  }, [deleteTitleLayer, selected.id, selected.locked, position, section, selectedTitleId, compare, panelsHidden, rightMode]);
+
   const change = (mutate: (prev: TitleDocument) => TitleDocument) =>
     setTextOverlay((prev) => ({ ...prev, titles: mutate(resolveTitles(prev)) }));
   const update = (id: string, delta: Partial<TitleLayer>) =>
     change((d) => ({ ...d, layers: d.layers.map((l) => (l.id === id ? { ...l, ...delta } : l)) }));
   const patch = (delta: Partial<TitleLayer>) => update(selected.id, delta);
+  const move = (offset: -1 | 1) => {
+    const neighbor = objects[position + offset];
+    if (!neighbor) return;
+    change((d) => {
+      const target = d.layers.findIndex((layer) => layer.id === neighbor.id);
+      const from = d.layers.findIndex((layer) => layer.id === selected.id);
+      if (target < 0 || from < 0) return d;
+      return { ...d, layers: moveLayer(d.layers, selected.id, target - from) };
+    });
+  };
   const show = (s: Section) => {
     setSection(s);
     setRemix(false);
-    setExpanded(false);
     setError("");
     if (pane.current) pane.current.scrollTop = 0;
   };
@@ -561,89 +610,62 @@ export function TitlesPanel() {
           <Subtitles doc={doc} replace={(newDoc) => change(() => newDoc)} choose={choose} />
         )}
         {section === "Frame" && <Frame doc={doc} change={(delta) => change((d) => ({ ...d, ...delta }))} />}
-        {section === "Layers" && selected && (
+        {section === "Layers" && !objects.length && (
+          <div className="type-empty">
+            <h3>Your photo is clear.</h3>
+            <p className="type-hint">Use Add text above or choose a sticker or title card.</p>
+            <button className="type-link" onClick={() => show("Designs")}>Browse designs <IconChevronRight size={14} /></button>
+          </div>
+        )}
+        {section === "Layers" && objects.length > 0 && (
           <>
-            <div className="type-line">
-              <button className="type-stack" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-                <IconStack2 size={18} />
-                {layerName(selected)}
-                <IconChevronRight size={14} style={{ transform: expanded ? "rotate(90deg)" : undefined }} />
-              </button>
-              <div className="type-actions">
-                <Action
-                  name={(selected.enabled ? "Hide " : "Show ") + layerName(selected)}
-                  onClick={() => patch({ enabled: !selected.enabled })}
-                >
-                  {selected.enabled ? <IconEye size={16} /> : <IconEyeOff size={16} />}
-                </Action>
-                <Action
-                  name={selected.locked ? "Unlock layer" : "Lock layer"}
-                  onClick={() => patch({ locked: !selected.locked })}
-                >
-                  {selected.locked ? <IconLock size={16} /> : <IconLockOpen size={16} />}
-                </Action>
-                <Action name="Duplicate layer" onClick={() => add(duplicate(selected, key()))}>
-                  <IconCopy size={16} />
-                </Action>
-                {!DEFAULT_LAYERS.some((l) => l.id === selected.id) && (
-                  <Action
-                    name="Delete text layer"
-                    disabled={selected.locked}
-                    onClick={() => {
-                      const layers = doc.layers.filter((l) => l.id !== selected.id);
-                      change((d) => ({ ...d, layers }));
-                      choose(layers.filter(hasInk).at(-1)?.id ?? layers[0].id);
-                    }}
-                  >
-                    <IconTrash size={16} />
+            <div className="type-objects ui-scroll" ref={list} role="group" aria-label="Text layers">
+              {objects.map((layer) => {
+                const name = layerName(layer);
+                const active = layer.id === selected.id;
+                const words = layer.text.trim().replaceAll("\n", " ") || name;
+                return (
+                  <div key={layer.id} data-layer-id={layer.id} data-selected={active || undefined}
+                    data-hidden={!layer.enabled || undefined}>
+                    <button className="type-select" aria-pressed={active} onClick={() => choose(layer.id)}
+                      title={name + " · " + words}>
+                      <span aria-hidden="true"><Specimen layer={layer} aspect={aspect} ratio={1.25} miniature /></span>
+                      <span><strong>{words}</strong><small>{layer.fit && name === "Text" ? "Sticker" : name}{!layer.enabled && " · Hidden"}</small></span>
+                      {layer.locked && <IconLock size={14} aria-label="Locked" />}
+                    </button>
+                    <button aria-label={(layer.enabled ? "Hide " : "Show ") + name}
+                      title={(layer.enabled ? "Hide " : "Show ") + name}
+                      onClick={() => update(layer.id, { enabled: !layer.enabled, hiddenByUser: layer.enabled })}>
+                      {layer.enabled ? <IconEye size={17} /> : <IconEyeOff size={17} />}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="type-actions">
+              {objects.length > 1 && (
+                <>
+                  <Action name="Bring forward" disabled={selected.locked || !position} onClick={() => move(-1)}>
+                    <IconArrowUp size={16} />
                   </Action>
-                )}
-              </div>
+                  <Action name="Send backward" disabled={selected.locked || position === objects.length - 1} onClick={() => move(1)}>
+                    <IconArrowDown size={16} />
+                  </Action>
+                </>
+              )}
+              <Action name="Duplicate layer" onClick={() => add(duplicate(selected, key()))}>
+                <IconCopy size={16} />
+              </Action>
+              <Action name={selected.locked ? "Unlock layer" : "Lock layer"}
+                onClick={() => patch({ locked: !selected.locked })}>
+                {selected.locked ? <IconLock size={16} /> : <IconLockOpen size={16} />}
+              </Action>
+              <button className="type-key type-delete" aria-label="Delete text layer"
+                title="Delete selected layer (Delete or Backspace)" aria-keyshortcuts="Delete Backspace"
+                disabled={selected.locked} onClick={() => deleteTitleLayer(selected.id)}>
+                <IconTrash size={16} /> Delete
+              </button>
             </div>
-            <div className={"type-layers" + (expanded ? " expanded" : "")} aria-label="Text layers">
-              {[...doc.layers].reverse().map((l) => (
-                <button
-                  key={l.id}
-                  aria-pressed={l.id === selected.id}
-                  data-hidden={!l.enabled || undefined}
-                  title={layerName(l) + " · " + l.text}
-                  onClick={() => choose(l.id)}
-                  ref={(node) => {
-                    if (node && !expanded && l.id === selected.id && node.parentElement) {
-                      const parent = node.parentElement;
-                      if (
-                        node.offsetLeft < parent.scrollLeft ||
-                        node.offsetLeft + node.offsetWidth > parent.scrollLeft + parent.clientWidth
-                      )
-                        parent.scrollLeft = node.offsetLeft - 8;
-                    }
-                  }}
-                >
-                  {l.locked ? <IconLock size={12} /> : !l.enabled ? <IconEyeOff size={12} /> : null}
-                  <span>{l.enabled ? l.text.replaceAll("\n", " ") || layerName(l) : layerName(l)}</span>
-                </button>
-              ))}
-            </div>
-            {expanded && (
-              <div className="type-line">
-                <button
-                  className="type-link"
-                  disabled={selected.locked || index === doc.layers.length - 1}
-                  onClick={() => change((d) => ({ ...d, layers: moveLayer(d.layers, selected.id, 1) }))}
-                >
-                  <IconArrowUp size={15} />
-                  Bring forward
-                </button>
-                <button
-                  className="type-link"
-                  disabled={selected.locked || index === 0}
-                  onClick={() => change((d) => ({ ...d, layers: moveLayer(d.layers, selected.id, -1) }))}
-                >
-                  <IconArrowDown size={15} />
-                  Send backward
-                </button>
-              </div>
-            )}
             {selected.locked ? (
               <p className="type-hint">Locked in place. Unlock to edit or duplicate to make another version.</p>
             ) : (

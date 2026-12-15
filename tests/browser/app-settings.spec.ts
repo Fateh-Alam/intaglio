@@ -110,17 +110,152 @@ test("Mac editor keeps focus in Settings, handles failed writes and accepts comm
   await expect(dialog.getByRole("radio", { name: "Noice" })).toBeChecked();
 });
 
-test("web hides Mac Settings from menus and commands", async ({ page }) => {
-  await page.goto("/editor?sample=1");
-  await expect(page.getByRole("slider", { name: "Exposure", exact: true })).toBeVisible();
-  await appearance(page).click();
-  await expect(page.getByRole("menuitemradio", { name: /Glitch/ })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: /Settings/ })).toHaveCount(0);
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("Control+k");
-  await page.getByPlaceholder("Search commands…").fill("app icon");
-  await expect(page.getByText("No matching commands.")).toBeVisible();
+for (const host of ["web", "Mac"] as const) {
+  test(host + " previews each Glitch cue only on request with sound enabled", async ({ page }) => {
+    if (host === "Mac") await mockMac(page, "tactile");
+    await page.addInitScript(() => {
+      // Observe real source starts. Ordinary control clicks are shorter than 100 ms.
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...args: Parameters<typeof start>) {
+        const ms = Math.round((this.buffer?.duration ?? 0) * 1000);
+        if (ms >= 100) {
+          const data = document.documentElement.dataset;
+          data.signatureStarts = (data.signatureStarts ?? "") + ms + ",";
+        }
+        return start.apply(this, args);
+      };
+    });
+    await page.goto("/editor");
+    await openSettings(page);
+    const dialog = settings(page);
+    const controls = dialog.getByRole("tab", { name: "Controls" });
+    const enabled = dialog.getByRole("switch", { name: "Control sounds" });
+    const group = dialog.getByRole("group", { name: "Glitch sound previews" });
+    const played = () => page.evaluate(() => document.documentElement.dataset.signatureStarts ?? "");
+    await controls.click();
+    await expect(group).toHaveCount(0);
+    await enabled.check();
+    await expect(group.getByRole("button")).toHaveCount(4);
+    expect(await played()).toBe("");
+    for (const name of ["Import", "Develop", "Save", "Export"]) {
+      const preview = group.getByRole("button", { name: "Preview " + name + " sound", exact: true });
+      if (name === "Import") await preview.press("Enter");
+      else await preview.click();
+    }
+    expect(await played()).toBe("160,240,130,290,");
+    await dialog.getByRole("tab", { name: "Appearance" }).click();
+    await controls.click();
+    await expect(group).toBeVisible();
+    await expect(enabled).toBeChecked();
+    await enabled.uncheck();
+    await expect(group).toHaveCount(0);
+    await expect(enabled).not.toBeChecked();
+    expect(await played()).toBe("160,240,130,290,");
+  });
+}
+
+test("web Settings restores the interface, workspace and guide without Mac-only controls", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 680 });
+  const iconRequests: string[] = [];
+  page.on("request", request => {
+    if (request.resourceType() === "image" && new URL(request.url()).pathname.startsWith("/app-icons/")) iconRequests.push(request.url());
+  });
+  await page.goto("/editor");
+  await openSettings(page);
+  const dialog = settings(page);
+  const tab = (name: string) => dialog.getByRole("tab", { name, exact: true });
+  const toggle = (name: string) => dialog.getByRole("switch", { name, exact: true });
+  await expect(dialog.getByRole("tab")).toHaveText(["Appearance", "Workspace", "Controls", "Export", "Guide"]);
+  await expect(dialog.getByRole("radio", { name: "Deadass" })).toBeFocused();
+  await expect(dialog.getByRole("radiogroup", { name: "App icon" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Reset icon" })).toHaveCount(0);
+  await tab("Appearance").press("End");
+  await expect(tab("Guide")).toBeFocused();
+  await expect(dialog.getByText(/First Light|What’s new|soundtrack/)).toHaveCount(0);
+  await toggle("Larger text").check();
+  await toggle("Resume the last lesson").check();
+  await tab("Guide").press("ArrowRight");
+  await expect(tab("Appearance")).toBeFocused();
+  await tab("Controls").click();
+  await expect(toggle("Trackpad haptics")).toHaveCount(0);
+  await toggle("Control sounds").check();
+  await toggle("Reduce motion").check();
+  await toggle("Neutral workspace").check();
+  await dialog.getByLabel("Tooltips").selectOption("slow");
+  await tab("Workspace").click();
+  await dialog.getByLabel("Preview quality").selectOption("draft");
+  await dialog.getByRole("button", { name: "Medium grey" }).click();
+  await tab("Appearance").click();
+  await dialog.getByRole("radio", { name: "Glitch" }).click();
+  await expect(dialog.getByRole("radio", { name: "Glitch" })).toBeChecked();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(appearance(page)).toHaveAccessibleName("Interface · Glitch");
+  await page.reload();
+  await openSettings(page);
+  await expect(dialog.getByRole("radio", { name: "Glitch" })).toBeChecked();
+  await tab("Workspace").click();
+  await expect(dialog.getByLabel("Preview quality")).toHaveValue("draft");
+  await expect(dialog.getByRole("button", { name: "Medium grey" })).toHaveAttribute("aria-pressed", "true");
+  await tab("Controls").click();
+  for (const name of ["Control sounds", "Reduce motion", "Neutral workspace"]) await expect(toggle(name)).toBeChecked();
+  await expect(dialog.getByLabel("Tooltips")).toHaveValue("slow");
+  await tab("Guide").click();
+  await expect(toggle("Resume the last lesson")).toBeChecked();
+  await dialog.getByRole("button", { name: "Open Guide" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.locator(".sg-guide-dialog")).toHaveAttribute("data-large-text", "true");
+  expect(iconRequests).toEqual([]);
 });
+
+test("web Settings opens from File, command search and the shortcut while export defaults respect open edits", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("silvergrain:interface:1", JSON.stringify("tactile")));
+  await page.goto("/editor?sample=1");
+  const exposure = page.getByRole("slider", { name: "Exposure", exact: true });
+  await expect(exposure).toBeVisible();
+  await exposure.press("ArrowRight");
+  const edited = await exposure.getAttribute("aria-valuenow");
+  const dialog = settings(page);
+  const tab = dialog.getByRole("tab", { name: "Export", exact: true });
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("menuitem", { name: /^Settings/ }).click();
+  await tab.click();
+  await dialog.getByLabel("Default file format").selectOption("image/png");
+  await dialog.getByLabel("Default export scale").selectOption("0.5");
+  await expect(dialog.getByLabel("Default PNG colour and range")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(exposure).toHaveAttribute("aria-valuenow", edited!);
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  const delivery = page.getByRole("dialog", { name: "Export Image", exact: true });
+  const active = (name: string) => expect(delivery.getByRole("button", { name, exact: true })).toHaveAttribute("aria-pressed", "true");
+  await active("JPG");
+  await active("1×");
+  await page.keyboard.press("Escape");
+  await page.goto("/editor?sample=1");
+  await expect(exposure).toBeVisible();
+  await page.getByRole("button", { name: "Export", exact: true }).click();
+  await active("PNG");
+  await active("0.5×");
+  await expect(delivery.locator("#delivery-profile")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(delivery).toHaveCount(0);
+  await page.keyboard.press("Control+k");
+  const search = page.getByPlaceholder("Search commands…");
+  await search.fill("app icon");
+  await expect(page.getByText("No matching commands.")).toBeVisible();
+  await search.fill("preferences");
+  await search.press("Enter");
+  await tab.click();
+  await expect(dialog.getByLabel("Default file format")).toHaveValue("image/png");
+  await dialog.getByRole("button", { name: "Use last settings" }).click();
+  await dialog.getByRole("button", { name: "Done" }).click();
+  await expect(dialog).toHaveCount(0);
+  await page.keyboard.press("Control+Comma");
+  await expect(dialog).toBeVisible();
+  await tab.click();
+  await expect(dialog.getByRole("button", { name: "Use these defaults" })).toBeVisible();
+});
+
 test.describe("Mac workspace", () => {
   test.skip(process.env.ETCH_TARGET !== "desktop", "Packaged Mac editor");
 

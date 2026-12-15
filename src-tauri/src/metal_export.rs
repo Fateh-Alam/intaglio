@@ -516,6 +516,11 @@ mod tests {
             .collect();
         let pq = render(&mut engine, 17, job("image/png", "pq", 0), rgb.clone()).unwrap();
         assert!(pq.windows(8).any(|w| w == b"cICP\x09\x10\x00\x01"));
+        // Optional, non-overwriting handoff to scripts/check-hdr-display.swift.
+        if let Some(path) = std::env::var_os("SG_PQ_PROBE_FILE") {
+            use std::io::Write;
+            std::fs::File::create_new(path).unwrap().write_all(&pq).unwrap();
+        }
         let wide = crate::wide::decode(&pq).unwrap();
         let crate::wide::Frame::Extended(2, 1, ref hdr) = wide else {
             panic!("PQ should remain extended")

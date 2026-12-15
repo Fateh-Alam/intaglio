@@ -12,6 +12,17 @@ Dates follow development in Asia/Karachi. Only entries with a GitHub release lin
 
 ## December 2026
 
+### 2026-12-16 · Select a sticker, press Delete and get it back with Undo
+
+**Editing · Changed**
+
+Layers shows your actual words and stickers, with the frontmost item first. Select one on the photograph or in the list. Use the arrows to change its order.
+
+- Delete and Backspace now remove selected lettering, captions and stickers. The Delete button works for title cards too. Locked items stay put and typing still edits individual letters.
+- Open Studio on the web for Motion Prints and custom film stocks. Settings remembers your choices in this browser.
+- In Glitch, Film Vault mounts saved recipes in numbered slides with colours from the photo. Revisit a previous roll in Playground or Shift-click the die for a Darkroom print.
+- Hold the compare button in Contact Sheet to check a look against the current edit. Listen to the import, develop, save and export cues in Settings.
+
 ### 2026-12-16 · Silvergrain for Mac with editable lettering and Contact Sheet
 
 **Mac · Release** · [v1.0.0-rc.13](https://github.com/Fateh-Alam/intaglio/releases/tag/v1.0.0-rc.13)

@@ -13,13 +13,16 @@ import { TaskThumbnail, TaskThumbnails } from "./TaskThumbnail";
 import { Segmented } from "../../ui/Controls";
 import { useEditorState } from "../hooks/useEditorState";
 import { useShell } from "./useShell";
-import { FilmCartridge, useFilmVault, VaultStar } from "./FilmVault";
+import { FilmCartridge, RecipeMount, useFilmVault, VaultStar } from "./FilmVault";
 
 type Collection = "films" | "recipes" | "vault";
 
-function LookRow({ name, detail, swatch, selected, candidate, previewing, onEnd, onPreview, onApply, film, saved, onToggle }: {
-  film?: FilmEmulation; saved: boolean; onToggle: (keyboard: boolean) => void;
+function LookRow({ name, detail, swatch, selected, candidate, previewing, onEnd, onPreview, onApply, film, recipeId, saved, onToggle }: {
+  film?: FilmEmulation; recipeId?: string; saved: boolean; onToggle: (keyboard: boolean) => void;
   candidate?: EditorSettings; previewing: boolean; onEnd: () => void; name: string; detail: string; swatch: string; selected: boolean; onPreview: () => void; onApply: () => void }) {
+  const thumbnail = candidate
+    ? <TaskThumbnail settings={candidate} fallback={<span className="sg-swatch" style={{ background: swatch }} />} />
+    : <span className="h-10 w-10 shrink-0 rounded-[8px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)]" style={{ background: swatch }} />;
   return (
     <div className="sg-vault-entry">
       <button
@@ -33,8 +36,7 @@ function LookRow({ name, detail, swatch, selected, candidate, previewing, onEnd,
         aria-pressed={selected}
         className={`sg-look-tile ui-focus group/look flex w-full items-center gap-3 rounded-[10px] p-1.5 pr-2.5 text-left transition-colors ${selected ? "bg-white/[0.08]" : "hover:bg-white/[0.05]"}`}
       >
-        {candidate ? <TaskThumbnail settings={candidate} fallback={<span className="sg-swatch" style={{ background: swatch }} />} />
-          : <span className="h-10 w-10 shrink-0 rounded-[8px] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)]" style={{ background: swatch }} />}
+        {recipeId ? <RecipeMount recipeId={recipeId}>{thumbnail}</RecipeMount> : thumbnail}
         {film && film.id !== "none" && <FilmCartridge film={film} />}
         <span className="sg-look-caption min-w-0 flex-1">
           <span className="block truncate text-[12.5px] font-medium text-[var(--ui-text)]">{name}</span>
@@ -184,6 +186,7 @@ export function LooksTab() {
               {recipes.map((recipe) => (
                 <LookRow
                   key={recipe.id}
+                  recipeId={personality ? recipe.id : undefined}
                   {...favorite("recipe:" + recipe.id)}
                   {...audition(recipe.id)}
                   name={recipe.name}

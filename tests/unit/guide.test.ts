@@ -24,7 +24,7 @@ describe("Silvergrain guide", () => {
       expect(JSON.stringify(item)).not.toContain("undefined");
     }
     expect(lessons.filter(entry => entry.mac).map(entry => entry.id).sort()).toEqual([
-      "mac", "studio-motion", "studio-stock", "tour",
+      "mac", "tour",
     ]);
     expect(byId.get("studio-exposure")).toMatchObject({ mac: false, where: "Effects → Double Exposure" });
   });

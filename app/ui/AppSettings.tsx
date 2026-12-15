@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useContext, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { IconBook2, IconCheck, IconDownload, IconLayoutSidebar, IconPalette, IconRefresh, IconSettings, IconAdjustmentsHorizontal, IconX } from "@tabler/icons-react";
 import icons from "../../src-tauri/app-icons.json";
-import { requestAppIcon } from "../lib/platform";
+import { isDesktopApp, requestAppIcon } from "../lib/platform";
 import { FeedbackContext, InterfaceContext, titles, type InterfaceMode } from "./Interface";
 import { ModeMark } from "./ModeMark";
 import { ControlPreferences, LearningPreferences, type HelpTarget } from "./InteractionPreferences";
@@ -13,11 +13,12 @@ import ExportPreferences from "./ExportPreferences";
 import UpdatePreferences from "./UpdatePreferences";
 import "./app-settings.css";
 
-const tabs = [
+const allTabs = [
   ["Appearance", IconPalette], ["Workspace", IconLayoutSidebar], ["Controls", IconAdjustmentsHorizontal],
   ["Export", IconDownload], ["Guide", IconBook2], ["Updates", IconRefresh],
 ] as const;
-type Tab = (typeof tabs)[number][0];
+const webTabs = allTabs.filter(([name]) => name !== "Updates");
+type Tab = (typeof allTabs)[number][0];
 
 const modes = ["tactile", "classic"] as const;
 
@@ -54,6 +55,8 @@ const steps: Record<string, number> = { ArrowRight: 1, ArrowLeft: -1, ArrowDown:
 const defaultIcon = icons[0].id;
 
 export default function AppSettings({ close, open }: { close: () => void; open: (target: HelpTarget) => void }) {
+  const native = isDesktopApp();
+  const tabs = native ? allTabs : webTabs;
   const [tab, setTab] = useState<Tab>("Appearance");
   const tabButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const panelBody = useRef<HTMLDivElement>(null);
@@ -82,6 +85,10 @@ export default function AppSettings({ close, open }: { close: () => void; open: 
   useLayoutEffect(() => {
     const panel = dialog.current!;
     panel.showModal();
+    if (!native) {
+      panel.querySelector<HTMLButtonElement>('.sg-settings-interface [aria-checked="true"]')?.focus();
+      return () => panel.close();
+    }
     const initialFocus = document.activeElement;
     const request = ++revision.current;
     void requestAppIcon().then(id => {
@@ -94,7 +101,7 @@ export default function AppSettings({ close, open }: { close: () => void; open: 
       if (panel.open && request === revision.current) setError("Couldn’t read the Dock icon. Choose one to try again.");
     });
     return () => panel.close();
-  }, []);
+  }, [native]);
 
   async function choose(id: string) {
     if (id === selected && !error) return;
@@ -149,6 +156,7 @@ export default function AppSettings({ close, open }: { close: () => void; open: 
     <div data-personality={feedback ? "" : undefined}>
       <dialog
         ref={dialog}
+        data-web={!native || undefined}
         role="dialog"
         aria-modal="true"
         aria-labelledby="app-settings-title"
@@ -192,36 +200,41 @@ export default function AppSettings({ close, open }: { close: () => void; open: 
           <div className="sg-settings-scroll ui-scroll" ref={panelBody}>
             <div role="tabpanel" hidden={tab !== "Appearance"} id="sg-panel-Appearance" aria-labelledby="sg-tab-Appearance"
               className="sg-pref-appearance space-y-2.5">
-          <InterfacePicker />
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <span id="app-icon-label" className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ui-text-3)]">App icon</span>
-            <span id="app-icon-note" className="text-[11.5px] text-[var(--ui-text-2)]">
-              Updates the Dock immediately. Finder keeps the standard icon.
-            </span>
-          </div>
-          <div role="radiogroup" aria-labelledby="app-icon-label" aria-describedby="app-icon-note" className="grid grid-cols-4 gap-2">
-            {icons.map(({ id, name }, index) => (
-              <button
-                type="button"
-                role="radio"
-                key={id}
-                ref={node => { if (node) buttons.current.set(id, node); else buttons.current.delete(id); }}
-                aria-checked={selected === id}
-                tabIndex={(selected ?? defaultIcon) === id ? 0 : -1}
-                onKeyDown={event => navigate(event, index)}
-                onClick={event => { event.currentTarget.focus(); void choose(id); }}
-                className="ui-focus relative flex min-w-0 flex-col items-center rounded-[12px] pt-1.5 pb-2 text-[12.5px] leading-4 font-semibold text-[var(--ui-text)] ring-1 ring-inset transition-colors aria-checked:bg-[var(--ui-accent-soft)] aria-checked:ring-[var(--ui-accent)]/50 aria-[checked=false]:bg-white/[0.025] aria-[checked=false]:ring-[var(--ui-line)] aria-[checked=false]:hover:bg-white/[0.05]"
-              >
-                <Image src={"/app-icons/" + id + ".png"} alt="" width={192} height={192} loading="eager" unoptimized draggable={false}
-                  className="sg-preference-icon h-auto max-w-full" />
-                {name}
-                {selected === id && <span aria-hidden className="absolute top-2 right-2 grid size-4 place-items-center rounded-full bg-[var(--ui-accent)] text-[var(--ui-accent-ink)]">
-                  <IconCheck size={12} stroke={3} />
-                </span>}
-              </button>
-            ))}
-          </div>
-          {error && <p role="alert" className="text-[12px] text-[var(--ui-accent-strong)]">{error}</p>}
+              <InterfacePicker />
+              {native ? <>
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span id="app-icon-label" className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--ui-text-3)]">App icon</span>
+                  <span id="app-icon-note" className="text-[11.5px] text-[var(--ui-text-2)]">
+                    Updates the Dock immediately. Finder keeps the standard icon.
+                  </span>
+                </div>
+                <div role="radiogroup" aria-labelledby="app-icon-label" aria-describedby="app-icon-note" className="grid grid-cols-4 gap-2">
+                  {icons.map(({ id, name }, index) => (
+                    <button
+                      type="button"
+                      role="radio"
+                      key={id}
+                      ref={node => { if (node) buttons.current.set(id, node); else buttons.current.delete(id); }}
+                      aria-checked={selected === id}
+                      tabIndex={(selected ?? defaultIcon) === id ? 0 : -1}
+                      onKeyDown={event => navigate(event, index)}
+                      onClick={event => { event.currentTarget.focus(); void choose(id); }}
+                      className="ui-focus relative flex min-w-0 flex-col items-center rounded-[12px] pt-1.5 pb-2 text-[12.5px] leading-4 font-semibold text-[var(--ui-text)] ring-1 ring-inset transition-colors aria-checked:bg-[var(--ui-accent-soft)] aria-checked:ring-[var(--ui-accent)]/50 aria-[checked=false]:bg-white/[0.025] aria-[checked=false]:ring-[var(--ui-line)] aria-[checked=false]:hover:bg-white/[0.05]"
+                    >
+                      <Image src={"/app-icons/" + id + ".png"} alt="" width={192} height={192} loading="eager" unoptimized draggable={false}
+                        className="sg-preference-icon h-auto max-w-full" />
+                      {name}
+                      {selected === id && <span aria-hidden className="absolute top-2 right-2 grid size-4 place-items-center rounded-full bg-[var(--ui-accent)] text-[var(--ui-accent-ink)]">
+                        <IconCheck size={12} stroke={3} />
+                      </span>}
+                    </button>
+                  ))}
+                </div>
+                {error && <p role="alert" className="text-[12px] text-[var(--ui-accent-strong)]">{error}</p>}
+              </> : <p className="sg-settings-browser-note">
+                Both interfaces include Studio. Switch whenever you like without changing your edits.
+                Your preferences stay in this browser.
+              </p>}
             </div>
             {tabs.slice(1).map(([name]) => <div key={name} role="tabpanel" hidden={tab !== name}
               id={"sg-panel-" + name} aria-labelledby={"sg-tab-" + name}>
@@ -231,7 +244,7 @@ export default function AppSettings({ close, open }: { close: () => void; open: 
                 {name === "Export" && <ExportPreferences />}
                 {name === "Guide" && <LearningPreferences open={open} />}
               </>}
-              {name === "Updates" && tab === name && <>
+              {native && name === "Updates" && tab === name && <>
                 <UpdatePreferences />
                 <button type="button" className="sg-pref-action sg-pref-news" onClick={() => open("news")}>What’s new</button>
               </>}
@@ -240,7 +253,7 @@ export default function AppSettings({ close, open }: { close: () => void; open: 
         </div>
 
         <div className="flex flex-wrap gap-2 border-t border-[var(--ui-line)] bg-[var(--ui-chrome)]/60 px-6 py-4">
-          {tab === "Appearance" && <button type="button" onClick={() => void choose(defaultIcon)}
+          {native && tab === "Appearance" && <button type="button" onClick={() => void choose(defaultIcon)}
             className="ui-focus h-10 flex-1 rounded-[10px] bg-[var(--ui-control)] px-4 text-[12.5px] font-medium text-[var(--ui-text-2)] ring-1 ring-inset ring-[var(--ui-line)] transition-colors hover:bg-[var(--ui-control-hover)] hover:text-[var(--ui-text)]">
             Reset icon
           </button>}

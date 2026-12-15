@@ -29,8 +29,36 @@ for (const mode of ["Glitch", "Deadass"] as const) {
       await open();
       await expect(sheet.locator("img")).toHaveCount(6, { timeout: 30000 });
       await expect(button(sheet, "Apply look")).toBeDisabled();
+      const compare = button(sheet, "Compare with current photo");
+      await expect(compare).toBeDisabled();
       await sheet.getByLabel("Look for frame 01").selectOption("film:fujifilm_velvia_50");
-      await button(sheet, "Frame 01 · Velvet 50").click();
+      const frame = button(sheet, "Frame 01 · Velvet 50");
+      await frame.click();
+      const current = await button(sheet, "Frame 00 · Current edit").locator("img").evaluate(img => img.getAttribute("src")!);
+      const proof = await frame.locator("img").evaluate(img => img.getAttribute("src")!);
+      expect(proof).not.toEqual(current);
+      const checkComparison = async (held: boolean) => {
+        await expect(compare).toHaveAttribute("aria-pressed", String(held));
+        await expect(frame).toHaveAttribute("aria-pressed", "true");
+        await expect(frame.locator("img")).toHaveAttribute("src", held ? current : proof);
+      };
+
+      await compare.hover();
+      await page.mouse.down();
+      await checkComparison(true);
+      await page.mouse.move(512, 340); // Release away from the button, over the sheet.
+      await page.mouse.up();
+      await checkComparison(false);
+      await compare.focus();
+      await page.keyboard.down("Space");
+      await checkComparison(true);
+      await page.keyboard.up("Space");
+      await checkComparison(false);
+      await page.keyboard.down("Enter");
+      await checkComparison(true);
+      await button(sheet, "Cancel").focus();
+      await checkComparison(false);
+      await page.keyboard.up("Enter");
       await page.keyboard.press("Escape");
       await expect(sheet).toHaveCount(0);
       await expect(undo).toBeDisabled();
@@ -128,6 +156,13 @@ for (const mode of ["Glitch", "Deadass"] as const) {
       const first = await status.innerText();
       await again.click();
       await expect(status).not.toHaveText(first);
+      await button(game, "Previous Playground look").click();
+      await expect(status).toHaveText(first);
+      await again.click({ modifiers: ["Shift"] });
+      const darkroom = await status.innerText();
+      expect(STUDIO_LOOKS.some(item => item.group === "Darkroom" && darkroom.startsWith("Previewing " + item.name + "."))).toBe(true);
+      await again.press("ArrowLeft");
+      await expect(status).toHaveText(first);
       await expect(stack).toHaveCount(0);
       await expect(undo).toBeDisabled();
       await again.press("Escape");

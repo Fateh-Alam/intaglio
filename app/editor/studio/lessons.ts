@@ -49,7 +49,7 @@ export const LESSONS: Record<StudioTool, {
     sections: [
       { title: "Choose complementary images", steps: [
         "Open your base photograph first. A clean portrait silhouette, a building against an even sky, or a simple landscape gives the second exposure a readable shape.",
-        "Choose Effects → Double Exposure → Add second photo. On Mac you can also choose Studio → Exposure. The second file can be JPEG, PNG, or WebP. The base photo can be RAW.",
+        "Choose Effects → Double Exposure → Add second photo. You can also choose Studio → Exposure. The second file can be JPEG, PNG, or WebP. The base photo can be RAW.",
         "Silvergrain prepares an sRGB second image with a longest edge up to 4,096 pixels and embeds that prepared image inside the saved project.",
       ] },
       { title: "Align the two exposures", steps: [

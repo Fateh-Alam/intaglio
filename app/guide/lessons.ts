@@ -271,13 +271,13 @@ export const lessons: Lesson[] = [
     "An effect is one treatment. A stack feeds the result of one treatment into the next. The left Effects library is separate from the grain and lens controls in Edit → Effects.", [
       "Search by name or choose a category. Hover over a thumbnail to preview or use its eye to hold a preview. Click the effect to add it. A preview alone won’t appear in a saved picture.",
       "Choose Photography and add Motion Blur. Expand its layer and hover over the four previews. Select Rush for a zoom or Swirl for rotation. Under Fine tune, use Keep centre sharp or choose an existing mask. Base resets the style while keeping opacity, the mask and any caption.",
-      "For a surprise, clear the Effects search and roll the die in Playground. Roll again for a different stack. Escape returns to your edit. Apply look keeps the result and Replace effects swaps out an existing stack. Undo reverses the whole change.",
+      "For a surprise, clear the Effects search and roll the die in Playground. Roll again for a different stack. The curved arrow takes you back one roll. Shift-click the die for a Darkroom print. Escape returns to your edit. Apply look keeps the result and Replace effects swaps out an existing stack. Undo reverses the whole change.",
       "Try Pixelate followed by Edge Glow. Expand each row in Applied effects. Make the pixels large enough to see and adjust Glow width. Opacity blends that layer with the picture beneath.",
       "Move Edge Glow up with the arrow. Now details can glow before the blocks form. Compare both orders. Use the eye to bypass one layer and double-click a slider to reset that value.",
       "Remove a layer with its trash control. Clear applied effects removes the stack. Save a version before clearing several layers or replacing them with a look."
     ], "If a change is invisible, check the layer eye and Opacity. Temporarily hide later layers. A fully opaque finish can conceal the layer you are adjusting."),
   style("studio-looks", "Take apart a Studio look", "Effects → Studio looks",
-    "Studio looks are ready-made stacks. They are available in the Effects browser on the web as well as on Mac. Find Double Exposure under Effects on either platform. The Mac Studio workspace also includes Motion Prints and custom film stocks.", [
+    "Studio looks are ready-made stacks. They are available in the Effects browser on the web as well as on Mac. Find Double Exposure under Effects on either platform. The Studio workspace also includes Motion Prints and custom film stocks.", [
       "Save a version and search Studio looks by category or name. Leave Add to current stack off if you want the look to replace existing effects. Turn it on to keep them underneath.",
       "Choose Darkroom and try Carbon Print. Hide the frame and compare the layers one by one. These eight stacks leave your light and color adjustments in place.",
       "Preview a look and click to apply. Expand Applied effects. Switch off the last layer and work backward until you find what adds the color, border or texture you like.",
@@ -335,7 +335,8 @@ export const lessons: Lesson[] = [
     "A title card arranges words in the frame. A layer is one independently editable piece of text. Try making a location card for a photograph from a trip.", [
       "Finish the crop. Press T and choose a title card. Opening title gives the scene a name, Subtitled frame carries dialogue, Location card places the scene, End credits lists contributors and Poster combines a larger composition. Try Field note for a travel title, Imprint for a caption on a dark label or Cover line for an open sky.",
       "Open Layers or click the words on the image. Replace the text and choose Looks. For credits, type roles in lowercase and names in capitals. Use two spaces between credits.",
-      "Use Add text for another line with independent placement. Use the eye to hide a layer. Extra layers can be deleted. Drag the text to move it. It snaps at the center. Use arrows to nudge, Shift for larger steps and Enter to edit.",
+      "Use Add text for another line with independent placement. In Layers, items at the top sit in front. Use the arrows to change their order and the eye to hide one.",
+      "Select words or a sticker on the photo or in Layers. Press Delete or Backspace to remove it, or click Delete under the list. Undo brings it back. While typing, these keys edit letters. Unlock locked items first. Drag the text to move it. It snaps at the center. Use arrows to nudge, Shift for larger steps and Enter to edit.",
       "For a caption aim for at most two lines of 42 characters each. Check the length warning. Shorten the sentence or adjust Wrap width before shrinking the lettering."
     ], "Read the finished photo at phone size. If you have to zoom to read the location, shorten it or move it over a quieter area.", [
       ["Title cards", TITLE_CARDS.map(card => card.name).join(", ")],
@@ -379,7 +380,7 @@ export const lessons: Lesson[] = [
       "On the left in Info, check dimensions, assign a Color label, then fill in Title, Caption, Creator, Copyright and comma-separated Keywords. Save the project to keep those notes."
     ], "Before sharing, open the exported picture. Check the visible credit and any required file metadata separately. A watermark can be cropped out, so keep your original and project."),
   ...Object.entries(LESSONS).map(([id, item]): Lesson => ({
-    section: id === "exposure" ? "Creative Studio" : "Creative Studio · Mac", id: "studio-" + id, title: item.title, mac: id !== "exposure",
+    section: "Creative Studio", id: "studio-" + id, title: item.title, mac: false,
     where: id === "exposure" ? "Effects → Double Exposure" : "Studio → " + ({ motion: "Motion", exposure: "Exposure", stock: "Film" }[id] ?? item.title),
     intro: item.project,
     steps: item.sections.flatMap(part => part.steps),
@@ -389,7 +390,7 @@ export const lessons: Lesson[] = [
   })),
   files("proof", "Choose between five variations", "File → Proof sheet",
     "A proof sheet shows the same photograph with five variations of one control. It is useful when you keep moving a slider back and forth.", [
-      "To compare different films and recipes instead, open File → Contact Sheet. Frame 00 keeps your current edit. Use the menus below the other frames to swap looks. Stocks appear at full strength. Select a frame and choose Apply look, or press Escape to keep your edit.",
+      "To compare different films and recipes instead, open File → Contact Sheet. Frame 00 keeps your current edit. Use the menus below the other frames to swap looks. Stocks appear at full strength. Select a frame and press and hold the compare button to see your current edit in its place. Release to see the treatment again. Choose Apply look, or press Escape to keep your edit.",
       "Choose a picture that is nearly finished and open Proof sheet. Under Select Variation choose Exposure (Brightness), Development (Contrast), Temperature, Grain Size or Halation.",
       "Wait for all five previews. Current is your starting edit. The other numbers are changes from it. For grain and halation the choices add to the existing setting.",
       "Look at just one detail across all five, such as a bright cheek. Click the variation you prefer to apply its value. Close the sheet without choosing to keep your starting point."

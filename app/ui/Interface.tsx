@@ -80,16 +80,14 @@ export function InterfaceMenu({ start = false }: { start?: boolean }) {
             </button>
             <FeedbackOptionsList />
           </>}
-          {isDesktopApp() && (
-            <button type="button" role="menuitem" className="sg-option ui-focus" onClick={event => {
+          <button type="button" role="menuitem" className="sg-option ui-focus" onClick={event => {
               // Restore focus to the persistent trigger when the dialog closes.
               event.currentTarget.closest(".sg-appearance")?.querySelector<HTMLButtonElement>(".sg-mode")?.focus();
               close();
               controls.openSettings();
             }}>
               Settings…<span aria-hidden>⌘,</span>
-            </button>
-          )}
+          </button>
         </>}
       </Popover>
     </div>
