@@ -74,6 +74,8 @@ test("crop and straighten remain identical on save, reopen and export with a bru
   const photo = page.getByTestId("photo-frame");
   const cropTool = page.getByRole("button", { name: "Crop & Straighten", exact: true });
   await expect(cropTool).toBeVisible();
+  // File selection can mount the toolbar before the imported photo is ready.
+  await expect(photo).toBeVisible();
   await page.keyboard.press("r");
   const ratio = page.getByRole("combobox", { name: "Aspect ratio" });
   await ratio.selectOption("square");
