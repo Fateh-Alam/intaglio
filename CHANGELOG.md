@@ -12,6 +12,30 @@ Dates follow development in Asia/Karachi. Only entries with a GitHub release lin
 
 ## December 2026
 
+### 2026-12-15 · Type a sticker, set a poster or time a subtitle
+
+**Editing · Added**
+
+Open Text to put your own words in the hand-cut Firebird alphabet. Start with one of 48 stickers, 12 title cards or 16 posters and edit each part on the photograph.
+
+- Change the shape, ink, rim and lettering. Save a sticker as a transparent PNG or keep the layers and uploaded fonts in a .silvergrain project.
+- Import and edit SRT captions, scrub through cues and export a timed MP4 on devices with H.264 support. Text and watermark edits have undo history.
+- Star stocks and recipes in Film Vault. Contact Sheet develops five alternatives beside your photo. Swap them, pick a frame and apply it in a single edit.
+- Roll the die in Playground to try a Studio look. Roll again for another one or press Escape to keep what you had.
+- Enable sound in Glitch for four short cues when you open a picture, develop a look, save a project or recipe, and export. Deadass stays quiet.
+
+### 2026-12-15 · A closer match between the preview and the saved photo
+
+**Editing · Fixed**
+
+Balanced and Quality refine the image when you pause. Grain, glow and fine patterns keep more of their detail at smaller viewing sizes. Draft prioritises speed.
+
+- The preview and export use the same crop for line breaks, curved lettering and watermarks. Translucent titles preserve their brightness in Display P3 and HDR PNG exports.
+- Bloom now responds across its full tint range. Pixel patterns use steadier cell boundaries. The checks compare saved image pixels with the preview on Metal, WebGPU and WebGL.
+- One slider gesture now creates one undo step even when the last movement and the release arrive together.
+- Save as Project now keeps painted masks and undo history when you straighten a photo.
+- Playground explains when Before or an unfinished crop hides your look. The exposure strip also keeps keyboard adjustments as it scrolls into view.
+
 ### 2026-12-14 · Silvergrain for Mac with Glitch and Deadass
 
 **Mac · Release** · [v1.0.0-rc.12](https://github.com/Fateh-Alam/intaglio/releases/tag/v1.0.0-rc.12)

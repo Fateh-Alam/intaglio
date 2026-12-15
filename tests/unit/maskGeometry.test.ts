@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createMaskComponent, linearGeometry, linearMaskValue, radialGeometry, radialMaskValue } from "../../app/lib/maskGeometry";
+import { createMaskComponent, rotateMasks, linearGeometry, linearMaskValue, radialGeometry, radialMaskValue } from "../../app/lib/maskGeometry";
 
 const smoothstep = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -7,6 +7,13 @@ const smoothstep = (a: number, b: number, x: number) => {
 };
 
 describe("mask geometry", () => {
+  it("keeps brush-only history JSON-safe after straightening", () => {
+    const brush = createMaskComponent("brush");
+    const [rotated] = rotateMasks([brush], -5.7, 1.5);
+    expect(rotated.params).not.toHaveProperty("selection");
+    expect(JSON.parse(JSON.stringify(rotated))).toStrictEqual(rotated);
+  });
+
   it("keeps v2 radial masks circular on wide photos", () => {
     const aspect = 1.5;
     const g = radialGeometry({ center: { x: 0.5, y: 0.5 }, radius: 0.2, radiusX: 0.2, radiusY: 0.2, angle: 0, feather: 0, invert: false }, aspect);

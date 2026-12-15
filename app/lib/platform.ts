@@ -20,12 +20,31 @@ async function invokeDesktop<T>(command: string, args?: InvokeArgs, options?: In
   return invoke<T>(command, args, options);
 }
 
+// Only explicit saves reach this point. Draft writes and previews stay private.
+const saveListeners = new Set<(filename: string) => void>();
+export function onFileSaved(listener: (filename: string) => void) {
+  saveListeners.add(listener);
+  return () => { saveListeners.delete(listener); };
+}
+
+function fileSaved(filename: string) {
+  for (const listener of saveListeners) {
+    try { listener(filename); } catch { /* Optional feedback cannot fail a completed save. */ }
+  }
+}
+
 /**
  * Saves a file the user asked for. The browser downloads it; the desktop app
  * shows the native Save sheet with `filename` suggested. Resolves `false` if
  * the user cancels the sheet.
  */
 export async function saveFile(blob: Blob, filename: string): Promise<boolean> {
+  const saved = await writeFile(blob, filename);
+  if (saved) fileSaved(filename);
+  return saved;
+}
+
+async function writeFile(blob: Blob, filename: string): Promise<boolean> {
   if (isDesktopApp()) {
     const bytes = new Uint8Array(await blob.arrayBuffer());
     return invokeDesktop<boolean>("save_file", bytes, { headers: { "x-etch-filename": encodeURIComponent(filename) } });
@@ -59,7 +78,9 @@ export async function saveFile(blob: Blob, filename: string): Promise<boolean> {
 export async function saveVideoFile(blob: Blob, filename: string): Promise<string | null> {
   if (isDesktopApp()) {
     const bytes = new Uint8Array(await blob.arrayBuffer());
-    return invokeDesktop<string | null>("save_video", bytes, { headers: { "x-etch-filename": encodeURIComponent(filename) } });
+    const name = await invokeDesktop<string | null>("save_video", bytes, { headers: { "x-etch-filename": encodeURIComponent(filename) } });
+    if (name) fileSaved(name);
+    return name;
   }
   return await saveFile(blob, filename) ? filename : null;
 }

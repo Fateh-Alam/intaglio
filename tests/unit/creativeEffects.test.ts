@@ -71,6 +71,43 @@ describe("raster effects", () => {
     }
   });
 
+  // Recorded on the native Metal raster from uniform grey inputs. A one-step
+  // change in error propagation alters the final scanline of each patch.
+  for (const patch of [
+    { dither: "floyd", palette: "sepia", side: 24, value: 79, lightRed: 118,
+      count: 507, last: "111111011111111111111111" },
+    { dither: "stucki", palette: "mono", side: 64, value: 148, lightRed: 255,
+      count: 2384, last: "1010110101010101110110110110101010010110101010111010101010101011" },
+  ] as const) {
+    it(`matches Metal's ${patch.dither} diffusion across alternating scanlines`, () => {
+      const { dither, palette, side, value, lightRed } = patch;
+      const pixels = Uint8Array.from({ length: side * side * 4 }, (_, i) => i % 4 === 3 ? 255 : value);
+      ditherRgba(pixels, side, side, { ...createEffect("dither", "test"), dither, palette });
+
+      // WebGL reads the image from the bottom up. Diffusion starts at the top.
+      const light = pixels.filter((_, i) => i % 4 === 0).map(r => Number(r === lightRed));
+      expect(light.reduce((sum, bit) => sum + bit, 0)).toBe(patch.count);
+      expect(light.slice(0, side).join("")).toBe(patch.last);
+    });
+  }
+
+  it("starts a new radial band on exact multiples of the six-pixel period", () => {
+    const width = 365, height = 241;
+    const pixels = Uint8Array.from({ length: width * height * 4 }, (_, i) => i % 4 === 3 ? 255 : 128);
+    // Aurora's 570×375 export samples grey 19 just below this ring's threshold.
+    pixels.set([19, 19, 19, 255], 4 * (202 * width + 355));
+    ditherRgba(pixels, width, height, { ...createEffect("dither", "test"), dither: "radial" });
+    const redAt = (x: number, y: number) => pixels[4 * (y * width + x)];
+    expect(redAt(0, 0)).toBe(255);
+    expect(redAt(355, 202)).toBe(0);
+    // (90,216) and (54,240) have lengths 234 and 246 respectively.
+    for (const [x, y] of [[90, 216], [54, 240]]) {
+      expect(redAt(x, y)).toBe(255);
+      expect(redAt(y, x)).toBe(255);
+      expect(redAt(x - 1, y)).toBe(0);
+    }
+  });
+
   it("sorts pixels within bright runs and leaves the dark separators in place", () => {
     const input = Uint8Array.from([220, 160, 4, 250, 150, 10].flatMap((level) => [level, level, level, 255]));
     sortRgba(input, 6, 1, { ...createEffect("pixel-sort", "test"), size: 120, detail: 0.4 });

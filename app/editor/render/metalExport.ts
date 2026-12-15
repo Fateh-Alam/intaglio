@@ -4,13 +4,13 @@ import type { EditorSettings } from "../../types/editor";
 import { exposurePixels, getRamps, packLut, previewSettings } from "./nativeViewport";
 import { nativeGradePath } from "./nativeGrade";
 import { glyphAtlasPixels } from "./creative/glyphAtlas";
-import { ensureOverlayFonts, hasVisibleOverlays, renderOverlays } from "./overlayCompositor";
+import { ensureOverlayFonts, hasVisibleOverlays, overlayAspect, renderOverlays } from "./overlayCompositor";
 import { encodeCanvasWasm } from "./wasmCodecs";
 import { originals } from "./sourceTexture";
 
 export type OutputProfile = "srgb" | "p3" | "pq";
 
-async function drawTitles(options: ExportOptions, width: number, height: number) {
+async function drawTitles(options: ExportOptions, width: number, height: number, aspect: number) {
   const layers = options.overlays;
   if (!layers || !hasVisibleOverlays(layers)) return null;
   await ensureOverlayFonts(layers);
@@ -20,7 +20,7 @@ async function drawTitles(options: ExportOptions, width: number, height: number)
   try {
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("No overlay surface.");
-    renderOverlays(ctx, width, height, layers);
+    renderOverlays(ctx, width, height, layers, aspect);
     return await new Promise<Blob>((resolve, reject) =>
       canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Unable to render text."))), "image/png"),
     );
@@ -52,6 +52,7 @@ export function metalExport(
     quality: Math.round((options.quality ?? 0.92) * 100),
     profile: options.profile ?? "srgb",
   };
+  const aspect = overlayAspect(original, settings.crop);
   const other = exposurePixels(settings);
   const { signal } = options;
   const run = async () => {
@@ -69,7 +70,7 @@ export function metalExport(
             if (!r.ok) throw new Error("Source unavailable.");
             return r.blob();
           });
-      const overlay = await drawTitles(options, width, height);
+      const overlay = await drawTitles(options, width, height, aspect);
       const parts = [source, other, overlay];
       let offset = 0;
       const lengths = parts.map((p) => (p instanceof Blob ? p.size : (p?.byteLength ?? 0)));

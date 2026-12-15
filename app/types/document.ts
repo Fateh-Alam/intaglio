@@ -186,6 +186,8 @@ export interface TextBlock {
 }
 
 export interface WatermarkDocument {
+  color?: string;
+  repeat?: boolean;
   enabled: boolean;
   text: string;
   x: number;
@@ -218,7 +220,13 @@ export interface ExportProfile {
   metadataPolicy: "preserve-rights" | "strip";
 }
 
+export interface OverlaySnapshot {
+  text: import("../components/CinematicTextOverlay").TextOverlaySettings;
+  watermark: import("./editor").WatermarkSettings;
+}
+
 export interface DocumentHistoryEntry {
+  overlays?: OverlaySnapshot;
   id: string;
   timestamp: number;
   action: string;

@@ -62,7 +62,14 @@ for (const [i, photo] of photos.entries()) {
 }
 // Size 120 on the 288 × 189 Aurora yields 31.5 px cells. Check the
 // local tail as well as the mean so a shifted row cannot hide in a frame.
+// These settings put pixel centres on the exact cell edges. A different
+// tie break at one boundary can replace a whole strip of the pattern.
+const edgeTrials = new Set([
+  "fx.mezzotint.size", "fx.seedy-bubbles.size", "fx.voxel.size",
+  "fx.chevron-prism.size", "style.retrolux.Attic", "fx.prism.angle",
+]);
 const boundaryTrials = [
+  ...edgeTrials,
   "look.injection-molded", "look.blueprint-model", "fx.glass-pixel.size",
   "fx.low-poly.size", "fx.digital-noise.size", "fx.film-grain.size",
   "fx.mosaic.detail", "fx.vitrine.size", "fx.pixelate.size",
@@ -75,7 +82,7 @@ for (const id of boundaryTrials) {
   for (const photo of photos) for (const ref of row.refs) {
     for (const engine of ["gl", "gpu"]) {
       const result = photo.frames[ref][engine];
-      assert.ok(result && result.outside < .001, [photo.name, id, engine, "cell boundary drift", result?.outside].join(" "));
+      assert.ok(result && result.outside < (edgeTrials.has(id) ? .0001 : .001), [photo.name, id, engine, "cell boundary drift", result?.outside].join(" "));
       worstBoundary = Math.max(worstBoundary, result.outside);
     }
   }
@@ -97,6 +104,11 @@ for (const photo of photos) {
       report.push(sample);
     }
   }
+  // A nearly white Bloom colour once gave just three levels at either
+  // extreme, even in the strongest halo on any of these photographs.
+  const tint = rows.find(row => row.id === "fx.bloom.tuning.3");
+  const variation = value => metrics[tint.id][tint.values.indexOf(value)].peak;
+  assert.ok(variation(-1) >= 4 && variation(1) >= 7, name + " weak Bloom tint");
   const black = id => metrics[id].at(-1).black;
   assert.ok(black("film.kodak_tri_x_400") < .05, name + " lost Press 400 shadow separation");
   assert.ok(black("grain") < metrics.grain[0].black + .08, name + " excessive grain clipping");

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { IconPlayerPlay, IconRotateClockwise2 } from "@tabler/icons-react";
 import shape from "./edgeprint.json";
 
@@ -13,18 +13,19 @@ export function ContactPrint() {
   const id = "print-" + useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const bench = useRef<HTMLDivElement>(null);
   const raf = useRef(0);
+  const interacted = useRef(false);
   const [value, setValue] = useState(100);
   const [running, setRunning] = useState(false);
 
-  function stop() {
+  const stop = useCallback(() => {
     cancelAnimationFrame(raf.current);
+    raf.current = 0;
     setRunning(false);
-  }
-  function expose() {
-    cancelAnimationFrame(raf.current);
+  }, []);
+  const expose = useCallback(() => {
+    stop();
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setValue(100);
-      setRunning(false);
       return;
     }
     setRunning(true);
@@ -33,22 +34,24 @@ export function ContactPrint() {
       const progress = clamp((time - start) / 2750);
       setValue(Math.round(progress * 100));
       if (progress < 1) raf.current = requestAnimationFrame(step);
-      else setRunning(false);
+      else stop();
     }
     raf.current = requestAnimationFrame(step);
-  }
+  }, [stop]);
   useEffect(() => {
+    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
     const observer = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;
       observer.disconnect();
-      expose();
+      // Focusing the slider can scroll it into view after the first keypress.
+      // The reduced-motion print already starts fully exposed.
+      if (!interacted.current && !preference.matches) expose();
     }, { threshold: .3 });
     observer.observe(bench.current!);
-    const preference = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const settle = () => { if (preference.matches) { stop(); setValue(100); } };
+    const settle = () => { if (preference.matches && raf.current) { stop(); setValue(100); } };
     preference.addEventListener("change", settle);
     return () => { observer.disconnect(); cancelAnimationFrame(raf.current); preference.removeEventListener("change", settle); };
-  }, []);
+  }, [expose, stop]);
 
   return (
     <div className="sg-bench" ref={bench}>
@@ -59,8 +62,16 @@ export function ContactPrint() {
           <label htmlFor={id + "-slider"}>Print exposure</label>
           <output htmlFor={id + "-slider"}>{value}%</output>
           <input id={id + "-slider"} type="range" min="0" max="100" value={value}
-            aria-valuetext={value + " percent exposure"} onChange={event => { stop(); setValue(Number(event.currentTarget.value)); }} />
-          <button type="button" onClick={running ? stop : expose}>
+            aria-valuetext={value + " percent exposure"} onChange={event => {
+              interacted.current = true;
+              stop();
+              setValue(Number(event.currentTarget.value));
+            }} />
+          <button type="button" onClick={() => {
+            interacted.current = true;
+            if (running) stop();
+            else expose();
+          }}>
             {running ? <span aria-hidden>Ⅱ</span> : value === 100 ? <IconRotateClockwise2 size={15} aria-hidden /> : <IconPlayerPlay size={15} aria-hidden />}
             {running ? "Hold exposure" : value === 100 ? "Expose again" : "Expose the print"}
           </button>

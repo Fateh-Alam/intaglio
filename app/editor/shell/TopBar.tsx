@@ -99,6 +99,7 @@ export function TopBar({ onOpenStudio, onGuide }: { onOpenStudio?: () => void; o
               <MenuAction label="Copy edit settings" onSelect={() => { handleCopySettings(); close(); }} />
               {clipboard && <MenuAction label="Paste edit settings" onSelect={() => { handlePasteSettings(); close(); }} />}
               <Separator />
+              <MenuAction label="Contact Sheet…" onSelect={() => { shell.setContactSheetOpen(true); close(); }} />
               <MenuAction label="Proof sheet…" onSelect={() => { setIsProofSheetOpen(true); close(); }} />
               <MenuAction label="Batch export…" onSelect={() => { setIsBatchExportOpen(true); close(); }} />
               <MenuAction label="Export…" shortcut="⌘E" onSelect={() => { setIsExportModalOpen(true); close(); }} />

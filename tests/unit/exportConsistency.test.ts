@@ -6,7 +6,7 @@ import { batchRawSettings } from "../../app/editor/components/BatchExportModal";
 import { createProofRequest } from "../../app/editor/components/proofRenderer";
 import { DEFAULT_SETTINGS, DEFAULT_WATERMARK } from "../../app/editor/pageTypes";
 import { metalExport } from "../../app/editor/render/metalExport";
-import { hasVisibleOverlays, renderOverlayBand, renderOverlays } from "../../app/editor/render/overlayCompositor";
+import { hasVisibleOverlays, overlayAspect, renderOverlayBand, renderOverlays } from "../../app/editor/render/overlayCompositor";
 import { originals } from "../../app/editor/render/sourceTexture";
 import { loupeLayout, planLoupeRender } from "../../app/editor/shell/loupe";
 import { normalizeExposure } from "../../app/editor/studio/model";
@@ -51,6 +51,49 @@ describe("preview and export inputs", () => {
     }
     expect(batchRawSettings({ ...edit, enabled: false })).toEqual(DEFAULT_RAW_DEVELOP_STATE);
   });
+});
+
+it("keeps a near-wrap title on one line for an odd crop in half-size Metal and JPEG strips", async () => {
+  const crop = { x: 0.1, y: 0.2, width: 0.75, height: 0.699 };
+  const source = { width: 1600, height: 1000 };
+  const aspect = overlayAspect(source, crop);
+  expect(aspect).toBe(1200 / 699);
+  const layer = {
+    ...DEFAULT_TITLES.layers[0], enabled: true, text: "BLUE HOUR", size: 256 / 2000, maxWidth: 0.5,
+    overrides: { tracking: 0, shadow: 0, glow: 0, outline: 0, plate: 0 },
+  };
+  const text = { ...DEFAULT_TEXT_OVERLAY, titles: { ...DEFAULT_TITLES, layers: [layer] } };
+  const overlays = { text, watermark: DEFAULT_WATERMARK };
+  const context = {
+    canvas: { height: 80 }, drawImage: vi.fn(), translate: vi.fn(), scale: vi.fn(), rotate: vi.fn(), transform: vi.fn(),
+    save: vi.fn(), restore: vi.fn(), fillText: vi.fn(),
+    // The design-space wrap width is 1716.74 at 1200 × 699 and 1714.29 at 600 × 350.
+    measureText: (s: string) => ({ width: s.includes(" ") ? 1715 : 850 }),
+  };
+  const canvas = context as unknown as CanvasRenderingContext2D;
+  vi.stubGlobal("document", { createElement: () => ({
+    getContext: () => context, toBlob: (callback: BlobCallback) => callback(new Blob(["overlay"])),
+  }) });
+  const lines = () => {
+    const labels = context.fillText.mock.calls.map(([label]) => label);
+    context.fillText.mockClear();
+    return labels;
+  };
+  renderOverlays(canvas, 1200, 699, overlays);
+  expect(lines()).toEqual(["BLUE HOUR"]);
+  renderOverlays(canvas, 600, 350, overlays);
+  expect(lines()).toEqual(["BLUE", "HOUR"]);
+
+  const texture = new Texture();
+  originals.set(texture, { ...source, raw: new Uint16Array(source.width * source.height * 3) });
+  await metalExport(texture, { ...DEFAULT_SETTINGS, crop }, { format: "image/png", overlays, scale: 0.5 }, 600, 350);
+  expect(lines()).toEqual(["BLUE HOUR"]);
+  renderOverlayBand(canvas, 600, 350, 160, overlays, aspect);
+  expect(lines()).toEqual(["BLUE HOUR"]);
+  expect(context.translate).toHaveBeenCalledWith(0, -160);
+  expect(context.scale).toHaveBeenCalledTimes(2);
+  expect(context.scale.mock.calls[0][1]).toBeCloseTo(350 / 349.5);
+  expect(context.scale.mock.calls[1][1]).toBeCloseTo(350 / 349.5);
 });
 
 describe("title-free overlays", () => {

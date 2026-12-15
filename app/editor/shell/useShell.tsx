@@ -74,6 +74,8 @@ interface ShellState {
   showSafeGuides: boolean;
   setShowSafeGuides: (show: boolean) => void;
   /** The video export dialog for animated Creative Effects. */
+  contactSheetOpen: boolean;
+  setContactSheetOpen: (open: boolean) => void;
   videoExportOpen: boolean;
   setVideoExportOpen: (open: boolean) => void;
 }
@@ -111,8 +113,9 @@ export function ShellProvider({ children }: { children: React.ReactNode }) {
     readPreference<boolean>(HISTOGRAM_DETACHED_KEY, false, (value): value is boolean => typeof value === "boolean"));
   const [histogramPosition, setHistogramPositionState] = useState<HistogramPosition | null>(() =>
     readPreference<HistogramPosition | null>(HISTOGRAM_POSITION_KEY, null, isHistogramPosition));
-  const [selectedTitleId, setSelectedTitleId] = useState<string | null>("title");
+  const [selectedTitleId, setSelectedTitleId] = useState<string | null>(null);
   const [showSafeGuides, setShowSafeGuides] = useState(false);
+  const [contactSheetOpen, setContactSheetOpen] = useState(false);
   const [videoExportOpen, setVideoExportOpen] = useState(false);
 
   const value = useMemo<ShellState>(() => ({
@@ -185,9 +188,10 @@ export function ShellProvider({ children }: { children: React.ReactNode }) {
     setSelectedTitleId,
     showSafeGuides,
     setShowSafeGuides,
+      contactSheetOpen, setContactSheetOpen,
       videoExportOpen,
     setVideoExportOpen,
-  }), [viewToolsOpen, leftOpen, leftTab, focusEffectsSearch, rightMode, cropDraft, panelsHidden, extended, focusPeaking, showClipping, surround, compare, splitPosition, preview, selectedComponentId, showMaskOverlay, picking, histogramVisible, histogramDetached, histogramPosition, selectedTitleId, showSafeGuides, videoExportOpen]);
+  }), [viewToolsOpen, leftOpen, leftTab, focusEffectsSearch, rightMode, cropDraft, panelsHidden, extended, focusPeaking, showClipping, surround, compare, splitPosition, preview, selectedComponentId, showMaskOverlay, picking, histogramVisible, histogramDetached, histogramPosition, selectedTitleId, showSafeGuides, contactSheetOpen, videoExportOpen]);
 
   return <ShellContext.Provider value={value}>{children}</ShellContext.Provider>;
 }

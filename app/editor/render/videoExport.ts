@@ -5,6 +5,7 @@
  * watermark included, then encoded on this device with WebCodecs and written
  * to an MP4 in memory. Nothing is uploaded.
  */
+import { atTime, trackEnd } from "../text/subtitles";
 import * as THREE from "three";
 import { BufferTarget, canEncodeVideo, CanvasSource, Mp4OutputFormat, Output, QUALITY_HIGH, QUALITY_VERY_HIGH } from "mediabunny";
 import type { EditorSettings, WatermarkSettings } from "../../types/editor";
@@ -14,7 +15,7 @@ import { EFFECT_BY_ID } from "../effects/catalog";
 import type { CreativeEffect } from "../effects/settings";
 import { cropSize } from "../../lib/cropGeometry";
 import { IntaglioRenderer } from "./IntaglioRenderer";
-import { ensureOverlayFonts, renderOverlays } from "./overlayCompositor";
+import { ensureOverlayFonts, overlayAspect, renderOverlays } from "./overlayCompositor";
 
 export interface VideoExportOptions {
   /** Short edge of the video in pixels (720, 1080, 2160). */
@@ -89,6 +90,7 @@ export async function exportEffectVideo(sourceTexture: THREE.Texture, settings: 
   options.signal?.throwIfAborted();
   const image = sourceTexture.image as { width: number; height: number };
   const { width, height } = videoSize(image.width, image.height, settings.crop, options.shortEdge);
+  const aspect = overlayAspect(image, settings.crop);
   const support = await videoSupport(width, height, options.fps);
   options.signal?.throwIfAborted();
   if (!support.ok) throw new Error(support.reason);
@@ -114,12 +116,16 @@ export async function exportEffectVideo(sourceTexture: THREE.Texture, settings: 
 
   const total = Math.max(1, Math.round(options.fps * options.seconds));
   try {
-    if (options.overlays) await ensureOverlayFonts(options.overlays);
+    if (options.overlays) await ensureOverlayFonts(options.overlays, true);
     options.signal?.throwIfAborted();
+    const animated = hasAnimatedEffects(settings);
+    const titles = options.overlays?.text.titles;
+    const timed = trackEnd(titles)>0;
     await output.start();
     for (let index = 0; index < total; index++) {
       options.signal?.throwIfAborted();
-      intaglio.render({
+      // A subtitled still only needs one grading pass.
+      if (animated || index === 0) intaglio.render({
         renderer,
         sourceTexture,
         settings: frameSettings(settings, index / total, index === total - 1),
@@ -129,7 +135,13 @@ export async function exportEffectVideo(sourceTexture: THREE.Texture, settings: 
         height,
       });
       context.drawImage(glCanvas, 0, 0, width, height);
-      if (options.overlays) renderOverlays(context, width, height, options.overlays);
+      if (options.overlays) {
+        const input = options.overlays;
+        const overlays = timed && titles
+          ? { ...input, text: { ...input.text, titles: atTime(titles, index / options.fps) } }
+          : input;
+        renderOverlays(context, width, height, overlays, aspect);
+      }
       await source.add(index / options.fps, 1 / options.fps);
       options.onProgress?.((index + 1) / total);
     }

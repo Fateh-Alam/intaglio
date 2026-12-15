@@ -615,20 +615,24 @@ impl Engine {
         let Some(large) = &photo.large else { return photo.view.clone() };
         let needed = source::needed_source(params, photo.width, photo.height);
         let max = self.device.limits().max_texture_dimension_2d;
-        // Keep allocation bounded even when lens correction asks for an
-        // unusually large footprint. Fit and analysis use the small proxy.
-        let cap = max.min(4096);
+        // A wide crop or a 1:1 loupe can need more than 4096 columns but
+        // far fewer than 4096² pixels. Bound the padded area, not its shape.
+        let cap = max.min(4096.max(needed.width.max(needed.height)));
+        let room = |rect: SourceRect| u64::from(rect.width) * u64::from(rect.height) <= 4096 * 4096;
         let proxy_coverage = (
             needed.width as f32 * large.proxy_size.0 as f32 / photo.width as f32,
             needed.height as f32 * large.proxy_size.1 as f32 / photo.height as f32,
         );
         if needed.width > cap || needed.height > cap
+            || !room(needed)
             || needed.width == 0 || needed.height == 0
             || (working.0 as f32 <= proxy_coverage.0 && working.1 as f32 <= proxy_coverage.1)
         {
             return photo.view.clone();
         }
-        self.resident_view(photo, large, params, needed, cap)
+        // Drop the speculative pan margin before sacrificing real pixels.
+        let pad_limit = if room(needed.padded(photo.width, photo.height, cap)) { cap } else { 0 };
+        self.resident_view(photo, large, params, needed, pad_limit)
     }
 
     fn resident_view(&self, photo: &Photo, large: &LargePhoto, params: &mut DevelopParams, needed: SourceRect, cap: u32) -> wgpu::TextureView {
@@ -946,17 +950,9 @@ impl Engine {
                         input = output.clone();
                     }
                     post.rect = params.rect;
-                    let entry = if preview.is_some() { "fs_preview_encoded" } else { "fs_present_srgb" };
-                    let group = self.preview_group(post, &input, coverage.as_ref(), preview.map(|style| style.tile));
-                    let pipeline = self.post_pipeline(entry, format);
-                    draw(&mut encoder, target, background, &pipeline, &[&group]);
+                    self.draw_display(&mut encoder, destination, post, &input, coverage.as_ref(), preview, true);
                 } else {
-                    let entry = if format == WORKING_FORMAT && preview.is_some_and(|s| !s.focus_peaking && !s.show_clipping && s.mask_plate.is_none()) {
-                        "fs_preview_extended"
-                    } else if preview.is_some() { "fs_preview_linear" } else if format == WORKING_FORMAT { "fs_copy" } else { "fs_display_srgb" };
-                    let group = self.preview_group(post, &views[current], coverage.as_ref(), preview.map(|style| style.tile));
-                    let pipeline = self.post_pipeline(entry, format);
-                    draw(&mut encoder, target, background, &pipeline, &[&group]);
+                    self.draw_display(&mut encoder, destination, post, &views[current], coverage.as_ref(), preview, false);
                 }
             }
 
@@ -1104,13 +1100,81 @@ impl Engine {
         Some(std::array::from_fn(|index| half::f16::from_le_bytes([data[2 * index], data[2 * index + 1]]).to_f32()))
     }
 
-    fn preview_group(&self, mut post: PostParams, image: &wgpu::TextureView, coverage: Option<&wgpu::TextureView>, tile: Option<PreviewTile>) -> wgpu::BindGroup {
-        if let Some(tile) = tile {
+    fn draw_display(
+        &mut self,
+        encoder: &mut wgpu::CommandEncoder,
+        (target, format, background): (&wgpu::TextureView, wgpu::TextureFormat, wgpu::Color),
+        mut post: PostParams,
+        input: &wgpu::TextureView,
+        coverage: Option<&wgpu::TextureView>,
+        preview: Option<PreviewStyle<'_>>,
+        encoded: bool,
+    ) {
+        let mut image = input.clone();
+        let entry = if let Some(style) = preview {
+            let tile = style.tile;
+            let extended = !encoded && format == WORKING_FORMAT && !style.focus_peaking
+                && !style.show_clipping && style.mask_plate.is_none();
+            if tile.display_levels > 1 {
+                // SDR is clipped, dithered and encoded on the export pixel
+                // grid *before* minification. EDR stays linear half-float.
+                let first = if encoded || extended { "fs_copy" } else { "fs_display_encoded" };
+                let format = if extended { WORKING_FORMAT } else { CREATIVE_FORMAT };
+                image = self.preview_mips(encoder, input, post, tile, first, format);
+            }
             post.visible = tile.visible;
-            post.display[1] = if coverage.is_some() { 1.0 } else { 0.0 };
+            post.display[1] = f32::from(coverage.is_some());
             post.display[2] = tile.detail;
+            if extended { "fs_preview_extended" }
+            else if encoded || tile.display_levels > 1 { "fs_preview_encoded" }
+            else { "fs_preview_linear" }
+        } else if encoded {
+            "fs_present_srgb"
+        } else if format == WORKING_FORMAT {
+            "fs_copy"
+        } else {
+            "fs_display_srgb"
+        };
+        let group = self.post_group(&post, &image, coverage);
+        let pipeline = self.post_pipeline(entry, format);
+        draw(encoder, target, background, &pipeline, &[&group]);
+    }
+
+    // Filter the finished image in the same command buffer. Only the final
+    // display pass adds masks, warnings, peaking and the comparison divider.
+    fn preview_mips(
+        &mut self,
+        encoder: &mut wgpu::CommandEncoder,
+        input: &wgpu::TextureView,
+        mut post: PostParams,
+        tile: PreviewTile,
+        first: &'static str,
+        format: wgpu::TextureFormat,
+    ) -> wgpu::TextureView {
+        let image = self.device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("Finished preview"),
+            size: wgpu::Extent3d { width: tile.size[0], height: tile.size[1], depth_or_array_layers: 1 },
+            mip_level_count: tile.display_levels,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        post.rect = [-1.0, -1.0, 1.0, 1.0];
+        let mut source = input.clone();
+        for level in 0..tile.display_levels {
+            let target = image.create_view(&wgpu::TextureViewDescriptor {
+                base_mip_level: level,
+                mip_level_count: Some(1),
+                ..Default::default()
+            });
+            let group = self.post_group(&post, &source, None);
+            let pipeline = self.post_pipeline(if level == 0 { first } else { "fs_copy" }, format);
+            draw(encoder, &target, wgpu::Color::TRANSPARENT, &pipeline, &[&group]);
+            source = target;
         }
-        self.post_group(&post, image, coverage)
+        image.create_view(&Default::default())
     }
 
     fn creative_raster(&mut self, encoder: &mut wgpu::CommandEncoder, input: &wgpu::TextureView, post: &PostParams, size: (u32, u32), layer: &PreparedCreative) -> wgpu::TextureView {

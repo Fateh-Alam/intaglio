@@ -6,6 +6,7 @@ import { IconMovie, IconX } from "@tabler/icons-react";
 import { useEditorState } from "../hooks/useEditorState";
 import { useShell } from "../shell/useShell";
 import { Button, Segmented, Switch } from "../../ui/Controls";
+import { trackEnd } from "../text/subtitles";
 import { saveVideoFile } from "../../lib/platform";
 import { loadRenderSource } from "../render/sourceTexture";
 import { exportEffectVideo, hasAnimatedEffects, videoSize, videoSupport, type VideoSupport } from "../render/videoExport";
@@ -32,7 +33,9 @@ export function VideoExportModal() {
   const abortRef = useRef<AbortController | null>(null);
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  const end = trackEnd(textOverlay.titles);
   const animated = hasAnimatedEffects(settings);
+  const canExport = animated || (withTitles && end>0);
   const size = useMemo(
     () => (imageInfo ? videoSize(imageInfo.width, imageInfo.height, settings.crop, Number(shortEdge)) : null),
     [imageInfo, settings.crop, shortEdge],
@@ -68,7 +71,7 @@ export function VideoExportModal() {
   }, [open, close]);
 
   const run = async () => {
-    if (!imageSrc || abortRef.current || !animated || !support?.ok) return;
+    if (!imageSrc || abortRef.current || !canExport || !support?.ok) return;
     const controller = new AbortController();
     abortRef.current = controller;
     setMessage(null);
@@ -124,16 +127,16 @@ export function VideoExportModal() {
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] bg-[var(--ui-accent-soft)] text-[var(--ui-accent-strong)]"><IconMovie size={20} stroke={1.6} /></span>
               <div className="min-w-0 flex-1">
                 <h2 id="video-export-title" className="text-[15px] font-semibold tracking-[-0.01em] text-[var(--ui-text)]">Export video</h2>
-                <p className="mt-0.5 text-[12px] leading-relaxed text-[var(--ui-text-3)]">Render an MP4 loop from your animated effects on this device.</p>
+                <p className="mt-0.5 text-[12px] leading-relaxed text-[var(--ui-text-3)]">{end ? "Render a motion print with timed subtitles on this device." : "Render an MP4 loop from your animated effects on this device."}</p>
               </div>
               <button type="button" aria-label="Close" disabled={busy} onClick={close} className="ui-focus grid h-8 w-8 place-items-center rounded-[8px] text-[var(--ui-text-3)] transition-colors hover:bg-white/[0.06] hover:text-[var(--ui-text)] disabled:opacity-30">
                 <IconX size={16} />
               </button>
             </div>
 
-            {!animated ? (
+            {!animated && !end ? (
               <p className="mt-5 rounded-[10px] bg-white/[0.03] p-3 text-[12.5px] leading-relaxed text-[var(--ui-text-2)] ring-1 ring-inset ring-white/[0.05]">
-                Add a Creative Effect that moves (any effect with a Phase control), then come back here to export it as video.
+                Set up timed subtitles in Text or add a Creative Effect with a Phase control to export video.
               </p>
             ) : (
               <fieldset className="mt-5 min-w-0 space-y-3 border-0 p-0 disabled:opacity-60" disabled={busy} aria-label="Video settings">
@@ -141,6 +144,11 @@ export function VideoExportModal() {
                 <Row label="Size"><Segmented label="Size" value={shortEdge} onChange={setShortEdge} options={SIZES} /></Row>
                 <Row label="Frame rate"><Segmented label="Frame rate" value={fps} onChange={setFps} options={RATES} /></Row>
                 <Switch label="Include titles and watermark" checked={withTitles} onChange={setWithTitles} />
+                {end>0 && withTitles && <p className="text-xs text-[var(--ui-text-2)]">
+                  {end>Number(seconds)
+                    ? "The track runs to "+end+" s. Only the first "+seconds+" s will export."
+                    : "Subtitles are printed into the video. The last cue ends at "+end+" s."}
+                </p>}
                 {size && (
                   <p className="ui-num text-[11.5px] text-[var(--ui-text-3)]">
                     {size.width} × {size.height} · {frames} frames · H.264 MP4
@@ -170,7 +178,7 @@ export function VideoExportModal() {
               ) : (
                 <>
                   <Button variant="ghost" onClick={close}>Close</Button>
-                  <Button variant="primary" disabled={!animated || !support?.ok} onClick={() => void run()}>Export MP4</Button>
+                  <Button variant="primary" disabled={!canExport || !support?.ok} onClick={() => void run()}>Export MP4</Button>
                 </>
               )}
             </div>

@@ -13,6 +13,7 @@ import type { LoupeView } from "../../components/ImagePlane";
 import { EFFECT_BY_ID } from "../effects/catalog";
 import { exposureTexture } from "../studio/exposureAsset";
 import { nativeGradeNodes } from "./nativeGrade";
+import { PREVIEW_IDLE_MS, previewPixelBudget } from "./previewResolution";
 import { glyphAtlasPixels } from "./creative/glyphAtlas";
 import { getLiveBrushStroke, onBrushTexturesChanged } from "./brushTextures";
 import { encodeCanvasWasm } from "./wasmCodecs";
@@ -120,7 +121,7 @@ function sampleStats(data: ArrayBuffer) {
 }
 
 export type NativeSnapshotProvider = () => Promise<Blob | null>;
-type Timing = { frame: number; latencyMs: number; submitMs: number; gpuDoneMs: number | null; presented: boolean; extended: boolean };
+type Timing = { frame: number; latencyMs: number; submitMs: number; gpuDoneMs: number | null; presented: boolean; extended: boolean; previewDetail: number };
 
 type ViewportProps = {
   enabled: boolean;
@@ -172,6 +173,8 @@ export function useNativeViewport(props: ViewportProps) {
     let rendered = false;
     let revision = 0;
     let statsTimer: ReturnType<typeof setTimeout> | undefined;
+    let refineTimer: ReturnType<typeof setTimeout> | undefined;
+    let lastRefinePixels = 0;
     let lastSettings: EditorSettings | undefined;
     let lastGrade: GradeNode[] | null | undefined;
     let lastViewportArea: [number, number, number, number] | undefined;
@@ -196,11 +199,12 @@ export function useNativeViewport(props: ViewportProps) {
       pick.current = null;
       snapshot.current = null;
       clearTimeout(statsTimer);
+      clearTimeout(refineTimer);
       resize?.disconnect();
       unlisten?.();
     };
 
-    const render = async (brushChanged: boolean) => {
+    const render = async (brushChanged: boolean, refinePixels = 0): Promise<void> => {
       if (stopped) return;
       const current = latest.current;
       const element = current.element.current;
@@ -237,7 +241,7 @@ export function useNativeViewport(props: ViewportProps) {
         }
       }
       if (stopped) return;
-      const previewChanged = lastViewportArea !== viewportArea || !lastPreview
+      const previewChanged = refinePixels !== lastRefinePixels || lastViewportArea !== viewportArea || !lastPreview
         || current.view !== lastPreview.view || current.performanceMode !== lastPreview.performanceMode
         || current.maskPlate !== lastPreview.maskPlate || current.picking !== lastPreview.picking
         || current.extended !== lastPreview.extended
@@ -257,7 +261,7 @@ export function useNativeViewport(props: ViewportProps) {
         preview: previewChanged ? {
           camera: {
             zoom: current.view?.zoom ?? 1, cx: current.view?.cx ?? 0.5, cy: current.view?.cy ?? 0.5,
-            inset: 0.9, fitPixelRatio: Math.min(1, limit / devicePixelRatio),
+            inset: 0.9, fitPixelRatio: Math.min(1, limit / devicePixelRatio), refinePixels,
           },
           maskPlate: current.maskPlate,
           pickMaskColor: current.picking,
@@ -281,6 +285,19 @@ export function useNativeViewport(props: ViewportProps) {
       lastGrade = current.grade;
       lastViewportArea = viewportArea;
       lastPreview = current;
+      lastRefinePixels = refinePixels;
+      if (refinePixels) return;
+      // Submit the settled frame through the same queue as slider changes.
+      // A newer edit, brush stroke, resize or photo always takes precedence.
+      const budget = previewPixelBudget(current.performanceMode);
+      if (budget && !pending && !benchmark && (timing?.previewDetail ?? 0) < 0.999) {
+        clearTimeout(refineTimer);
+        refineTimer = setTimeout(() => {
+          send = send.then(() => {
+            if (!stopped && !document.hidden && revision === rounds) return render(false, budget);
+          }).catch(reportFailure);
+        }, PREVIEW_IDLE_MS);
+      }
       if (changed) statsDirty = true;
       if (statsDirty && !pending) {
         clearTimeout(statsTimer);
@@ -301,6 +318,7 @@ export function useNativeViewport(props: ViewportProps) {
       if (stopped) return;
       revision += 1;
       clearTimeout(statsTimer);
+      clearTimeout(refineTimer);
       if (change === "layout") area = undefined;
       brushPending ||= change === "brush";
       if (pending) return;
@@ -389,6 +407,7 @@ export function useNativeViewport(props: ViewportProps) {
       pick.current = null;
       snapshot.current = null;
       clearTimeout(statsTimer);
+      clearTimeout(refineTimer);
       cancelAnimationFrame(followLayout ?? 0);
       resize?.disconnect();
       unlisten?.();

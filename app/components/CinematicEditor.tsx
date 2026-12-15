@@ -169,6 +169,7 @@ export default function CinematicEditor({
       >
         <Suspense fallback={null}>
           <ImagePlane
+            performanceMode={performanceMode}
             imageUrl={imageUrl}
             settings={settings}
             gradeGraph={gradeGraph}
@@ -201,6 +202,9 @@ export default function CinematicEditor({
             top: imageBounds.top,
             width: imageBounds.width,
             height: imageBounds.height,
+            // Match the photo shader. The left side shows the original.
+            visibility: split >= 1 ? "hidden" : undefined,
+            clipPath: split > 0 && split < 1 ? `inset(0 0 0 ${split * 100}%)` : undefined,
           }}
         >
           <TitleStage
@@ -209,6 +213,7 @@ export default function CinematicEditor({
             watermark={watermark}
             width={imageBounds.width}
             height={imageBounds.height}
+            zoom={view?.zoom}
             editing={titleEditing}
           />
         </div>

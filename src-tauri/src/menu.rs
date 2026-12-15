@@ -72,6 +72,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         .item(&item(app, "create-preset", "Save look as .slvr…", None)?)
         .item(&item(app, "apply-look", "Apply .slvr look…", None)?)
         .separator()
+        .item(&item(app, "contact-sheet", "Contact Sheet…", None)?)
         .item(&item(app, "export-image", "Export…", Some("CmdOrCtrl+E"))?)
         .item(&item(app, "batch-export", "Batch Export…", None)?)
         .item(&item(app, "export-video", "Export Video…", None)?)

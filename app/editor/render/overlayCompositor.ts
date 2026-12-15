@@ -1,7 +1,19 @@
 import type { TextOverlaySettings } from "../../components/CinematicTextOverlay";
-import type { WatermarkSettings } from "../../types/editor";
-import { drawTitles, requiredFonts } from "../text/titleEngine";
+import { cropSize } from "../../lib/cropGeometry";
+import type { PhotoCrop, WatermarkSettings } from "../../types/editor";
+import { drawTitles, loadTitleFonts } from "../text/titleEngine";
 import { hasVisibleTitles, resolveTitles } from "../text/titleModel";
+
+// The same crop used by the live stage, before rounding each encoded edge
+// independently. A half pixel can be enough to wrap a caption.
+export function overlayAspect(source: { width: number; height: number }, crop: PhotoCrop): number {
+  const { width, height } = cropSize(source.width, source.height, crop);
+  return width / height;
+}
+
+function layoutHeightFor(width: number, height: number, aspect?: number): number {
+  return aspect && Number.isFinite(aspect) && aspect > 0 && aspect !== width / height ? width / aspect : height;
+}
 
 export interface OverlayRenderInput {
   text: TextOverlaySettings;
@@ -15,7 +27,10 @@ export function hasVisibleOverlays(input: OverlayRenderInput): boolean {
 }
 
 const overlayLayerCache = new Map<string, HTMLCanvasElement>();
-const MAX_OVERLAY_CACHE_ENTRIES = 24;
+const MAX_OVERLAY_CACHE_ENTRIES = 3;
+// A few large exports can otherwise retain hundreds of megabytes each.
+const MAX_CACHED_PIXELS = 8_000_000;
+let cachedPixels = 0;
 
 const anchor = (position: WatermarkSettings["position"], width: number, height: number): { x: number; y: number; align: CanvasTextAlign; baseline: CanvasTextBaseline } => {
   const insetX = width * 0.04;
@@ -29,10 +44,8 @@ const anchor = (position: WatermarkSettings["position"], width: number, height: 
   }
 };
 
-export async function ensureOverlayFonts(input: OverlayRenderInput): Promise<void> {
-  if (typeof document === "undefined" || !document.fonts) return;
-  const fonts = new Set(["600 16px Inter", ...requiredFonts(resolveTitles(input.text))]);
-  await Promise.all(Array.from(fonts, (font) => document.fonts.load(font).catch(() => [])));
+export function ensureOverlayFonts(input: OverlayRenderInput, includeTrack = false): Promise<void> {
+  return loadTitleFonts(resolveTitles(input.text), input.watermark.enabled ? input.watermark.text : "", includeTrack);
 }
 
 function drawOverlaysDirect(ctx: CanvasRenderingContext2D, width: number, height: number, input: OverlayRenderInput): void {
@@ -44,20 +57,31 @@ function drawOverlaysDirect(ctx: CanvasRenderingContext2D, width: number, height
     const point = anchor(watermark.position, width, height);
     ctx.save();
     ctx.globalAlpha = watermark.opacity;
-    ctx.fillStyle = "#ffffff";
+    ctx.fillStyle = watermark.color ?? "#ffffff";
     ctx.textAlign = point.align;
     ctx.textBaseline = point.baseline;
     ctx.shadowColor = "rgba(0,0,0,0.92)";
     ctx.shadowBlur = scale * 0.018;
-    ctx.font = `600 ${Math.round(scale * (0.018 + watermark.size * 0.045))}px Inter, sans-serif`;
-    ctx.fillText(watermark.text, point.x, point.y);
+    ctx.font = `600 ${Math.max(1, scale * (0.018 + watermark.size * 0.045))}px Inter, sans-serif`;
+    if (watermark.repeat) {
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.translate(width/2,height/2);
+      ctx.rotate(-Math.PI/7);
+      const radius = Math.hypot(width,height)/2;
+      const spacing = Math.max(scale*.32,Math.min(scale*.72,ctx.measureText(watermark.text).width+scale*.1));
+      const pitch = Math.max(scale*.23,radius/48);
+      for(let row=-Math.ceil(radius/pitch);row<=radius/pitch;row++)
+        for(let x=-radius-spacing+(row%2)*spacing/2;x<=radius+spacing;x+=Math.max(spacing,radius/48))
+          ctx.fillText(watermark.text,x,row*pitch,spacing*.87);
+    } else ctx.fillText(watermark.text, point.x, point.y,width*.92);
     ctx.restore();
   }
 }
 
 /** Draw in document space, clipping to one JPEG band. Never cache a
  * full-resolution transparent canvas on this memory-limited path. */
-export function renderOverlayBand(ctx: CanvasRenderingContext2D, width: number, height: number, top: number, input: OverlayRenderInput) {
+export function renderOverlayBand(ctx: CanvasRenderingContext2D, width: number, height: number, top: number, input: OverlayRenderInput, aspect?: number) {
   if (!hasVisibleOverlays(input)) return;
   const layer = document.createElement("canvas");
   layer.width = width;
@@ -65,29 +89,46 @@ export function renderOverlayBand(ctx: CanvasRenderingContext2D, width: number, 
   const g = layer.getContext("2d");
   if (!g) throw new Error("Cannot allocate an overlay strip. Choose a smaller scale.");
   try {
+    // Band offsets are physical pixels, while layout uses the exact crop.
+    const layoutHeight = layoutHeightFor(width, height, aspect);
     g.translate(0, -top);
-    drawOverlaysDirect(g, width, height, input);
+    if (height !== layoutHeight) g.scale(1, height / layoutHeight);
+    drawOverlaysDirect(g, width, layoutHeight, input);
     ctx.drawImage(layer, 0, 0);
   } finally { layer.width = layer.height = 1; }
 }
 
-/** Draw a context-independent cached overlay layer to keep glyph edges identical across outputs. */
-export function renderOverlays(ctx: CanvasRenderingContext2D, width: number, height: number, input: OverlayRenderInput): void {
+/** Cache by both physical pixels and layout aspect, including scaled copies. */
+export function renderOverlays(ctx: CanvasRenderingContext2D, width: number, height: number, input: OverlayRenderInput, aspect?: number): void {
   if (!hasVisibleOverlays(input)) return;
-  const key = `${width}x${height}:${JSON.stringify(input)}`;
-  let layer = overlayLayerCache.get(key);
-  if (!layer) {
-    layer = document.createElement("canvas");
-    layer.width = width;
-    layer.height = height;
+  const layoutHeight = layoutHeightFor(width, height, aspect);
+  const pixels = width * height;
+  const key = `${width}x${height}:${layoutHeight}:${JSON.stringify(input)}`;
+  const cached = overlayLayerCache.get(key);
+  if (cached) {
+    ctx.drawImage(cached, 0, 0);
+    return;
+  }
+  while (overlayLayerCache.size && (overlayLayerCache.size >= MAX_OVERLAY_CACHE_ENTRIES || cachedPixels + pixels > MAX_CACHED_PIXELS)) {
+    const [oldest, layer] = overlayLayerCache.entries().next().value!;
+    overlayLayerCache.delete(oldest);
+    cachedPixels -= layer.width * layer.height;
+    layer.width = layer.height = 1;
+  }
+  const layer = document.createElement("canvas");
+  layer.width = width;
+  layer.height = height;
+  try {
     const layerContext = layer.getContext("2d");
     if (!layerContext) throw new Error("Overlay layer compositor initialization failed.");
-    drawOverlaysDirect(layerContext, width, height, input);
-    overlayLayerCache.set(key, layer);
-    if (overlayLayerCache.size > MAX_OVERLAY_CACHE_ENTRIES) {
-      const oldest = overlayLayerCache.keys().next().value;
-      if (oldest) overlayLayerCache.delete(oldest);
+    if (height !== layoutHeight) layerContext.scale(1, height / layoutHeight);
+    drawOverlaysDirect(layerContext, width, layoutHeight, input);
+    ctx.drawImage(layer, 0, 0);
+    if (pixels <= MAX_CACHED_PIXELS) {
+      overlayLayerCache.set(key, layer);
+      cachedPixels += pixels;
     }
+  } finally {
+    if (!overlayLayerCache.has(key)) layer.width = layer.height = 1;
   }
-  ctx.drawImage(layer, 0, 0, width, height);
 }

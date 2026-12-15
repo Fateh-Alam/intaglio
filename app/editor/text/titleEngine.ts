@@ -5,12 +5,27 @@
  * export, so what you see is what you save. Layout depends only on a text
  * measurer, which keeps line breaking testable without a browser.
  */
-import { resolveStyle, findLook, type FontKey, type ResolvedStyle, type TextCase, type TitleDocument, type TitleLayer } from "./titleModel";
+import { cutWidth, firebirdPaths } from "./firebird";
+import { dies, drawDie, laminate } from "./dies";
+import { hasInk, isBadge } from "./stickers";
+import {
+  resolveStyle,
+  findLook,
+  type FontKey,
+  type ResolvedStyle,
+  type TextCase,
+  type TitleDocument,
+  type TitleLayer,
+} from "./titleModel";
 
 /** Width of `text` in pixels when drawn with the CSS `font`. */
 export type Measure = (text: string, font: string) => number;
 
 export const FONT_FAMILIES: Record<Exclude<FontKey, `custom:${string}`>, string> = {
+  firebird: '"Bebas Neue"',
+  book: "Newsreader",
+  display: '"Playfair Display"',
+  plex: '"IBM Plex Mono"',
   condensed: '"Bebas Neue"',
   sans: "Inter",
   serif: '"Instrument Serif"',
@@ -18,7 +33,13 @@ export const FONT_FAMILIES: Record<Exclude<FontKey, `custom:${string}`>, string>
 };
 
 /** Bundled single-weight faces: requesting other weights would make the browser fake bold. */
-const SINGLE_WEIGHT = new Set<FontKey>(["condensed", "serif"]);
+export const SINGLE_WEIGHT = new Set<FontKey>(["condensed", "serif", "firebird"]);
+export function weights(font: FontKey) {
+  if (SINGLE_WEIGHT.has(font)) return [400, 400];
+  if (font === "plex") return [400, 500];
+  if (font === "book") return [300, 500];
+  return [font === "display" ? 400 : 100, 900];
+}
 
 export function familyFor(font: FontKey): string {
   if (font.startsWith("custom:")) return `"${font.slice(7).replace(/"/g, "")}"`;
@@ -26,18 +47,28 @@ export function familyFor(font: FontKey): string {
 }
 
 export function fontString(style: Pick<ResolvedStyle, "font" | "weight" | "italic">, px: number): string {
-  const weight = SINGLE_WEIGHT.has(style.font) ? 400 : Math.round(style.weight);
+  const [min, max] = weights(style.font);
+  const weight = Math.max(min, Math.min(max, Math.round(style.weight)));
   return `${style.italic ? "italic " : ""}${weight} ${Math.max(1, px).toFixed(2)}px ${familyFor(style.font)}, Inter, sans-serif`;
 }
 
 export function applyCase(text: string, textCase: TextCase): string {
+  if (textCase === "lower") return text.toLocaleLowerCase();
   if (textCase === "upper") return text.toLocaleUpperCase();
-  if (textCase === "title") return text.replace(/(^|[\s\-–—(“"'])(\p{L})/gu, (_, lead: string, letter: string) => lead + letter.toLocaleUpperCase());
+  if (textCase === "title")
+    return text.replace(
+      /(^|[\s\-–—(“"'])(\p{L})/gu,
+      (_, lead: string, letter: string) => lead + letter.toLocaleUpperCase(),
+    );
   return text;
 }
 
-const segmenter = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
-export const graphemes = (text: string): string[] => (segmenter ? Array.from(segmenter.segment(text), (part) => part.segment) : Array.from(text));
+const segmenter =
+  typeof Intl !== "undefined" && "Segmenter" in Intl
+    ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
+    : null;
+export const graphemes = (text: string): string[] =>
+  segmenter ? Array.from(segmenter.segment(text), (part) => part.segment) : Array.from(text);
 
 /** Width including tracking between graphemes (none after the last one). */
 export function trackedWidth(text: string, font: string, trackingPx: number, measure: Measure): number {
@@ -54,6 +85,7 @@ export interface Run {
   role: boolean;
   /** Starts a new credit (typed after two or more spaces), so it gets a wider gap. */
   groupStart: boolean;
+  glyphs?: { char: string; left: number; width: number }[];
   width: number;
 }
 
@@ -81,30 +113,61 @@ export interface LayerLayout {
   /** Bounds normalized to the image, for hit testing and guides. */
   bounds: { x0: number; y0: number; x1: number; y1: number };
   style: ResolvedStyle;
+  typeBox: LayerLayout["box"];
+  diameter: number;
+  rise: number;
 }
 
 /** Caption reading rules (common subtitle guidelines). */
 export const CAPTION_MAX_CHARS = 42;
 export const CAPTION_MAX_LINES = 2;
 
+// Measure at a fixed size. Small card previews, retina handles and 60 MP
+// exports must agree about the exact word at which a line breaks.
 function makeRun(text: string, style: ResolvedStyle, px: number, role: boolean, measure: Measure): Run {
-  const runPx = role ? px * 0.52 : px;
-  const font = fontString(style, runPx);
-  const tracking = (role ? Math.max(style.tracking, 0.18) : style.tracking) * runPx;
-  return { text, font, px: runPx, tracking, role, groupStart: false, width: trackedWidth(text, font, tracking, measure) };
+  const size = role ? px * 0.52 : px;
+  const font = fontString(style, size);
+  const reference = fontString(style, 256);
+  const joined = /[\u0590-\u0dff\u0e00-\u0fff]/u.test(text);
+  const tracking = joined ? 0 : (role ? Math.max(style.tracking, 0.18) : style.tracking) * size;
+  const run: Run = { text, font, px: size, tracking, role, groupStart: false, width: 0 };
+  if (!joined && (style.font === "firebird" || style.bend)) {
+    let left = 0;
+    run.glyphs = graphemes(text).map((char) => {
+      const units = style.font === "firebird" ? cutWidth(char) : undefined;
+      const width =
+        char === " " && style.bend
+          ? 0.35 * size
+          : units === undefined
+            ? (measure(char, reference) * size) / 256
+            : (units * size) / 100;
+      const glyph = { char, left, width };
+      left += width + tracking;
+      return glyph;
+    });
+    run.width = Math.max(0, left - tracking);
+  } else {
+    run.width = (trackedWidth(text, reference, (tracking * 256) / size, measure) * size) / 256;
+  }
+  return run;
 }
 
 /** Greedy word wrap for one paragraph. */
-function wrapParagraph(paragraph: string, style: ResolvedStyle, px: number, maxWidth: number, measure: Measure): Line[] {
+function wrapParagraph(
+  paragraph: string,
+  style: ResolvedStyle,
+  px: number,
+  maxWidth: number,
+  measure: Measure,
+): Line[] {
   const words = paragraph.split(/\s+/).filter(Boolean);
   if (words.length === 0) return [{ runs: [], width: 0, chars: 0 }];
-  const font = fontString(style, px);
-  const tracking = style.tracking * px;
+
   const lines: string[] = [];
   let current = "";
   for (const word of words) {
     const candidate = current ? `${current} ${word}` : word;
-    if (current && trackedWidth(candidate, font, tracking, measure) > maxWidth) {
+    if (current && makeRun(candidate, style, px, false, measure).width > maxWidth) {
       lines.push(current);
       current = word;
     } else {
@@ -119,7 +182,13 @@ function wrapParagraph(paragraph: string, style: ResolvedStyle, px: number, maxW
 }
 
 /** Wrap, then narrow the measure as far as possible without adding lines, so lines come out even. */
-function balancedParagraph(paragraph: string, style: ResolvedStyle, px: number, maxWidth: number, measure: Measure): Line[] {
+function balancedParagraph(
+  paragraph: string,
+  style: ResolvedStyle,
+  px: number,
+  maxWidth: number,
+  measure: Measure,
+): Line[] {
   const greedy = wrapParagraph(paragraph, style, px, maxWidth, measure);
   if (greedy.length < 2) return greedy;
   let low = maxWidth * 0.3;
@@ -162,7 +231,11 @@ function creditLines(text: string, style: ResolvedStyle, px: number, measure: Me
     for (const token of tokens) {
       if (/^\s+$/.test(token)) {
         // Two or more spaces separate credits; keep a visible gap between groups.
-        if (token.length > 1) { flush(); bufferRole = null; newGroup = true; } else buffer += token;
+        if (token.length > 1) {
+          flush();
+          bufferRole = null;
+          newGroup = true;
+        } else buffer += token;
         continue;
       }
       const role = /\p{Ll}/u.test(token) && !/\p{Lu}/u.test(token);
@@ -176,44 +249,104 @@ function creditLines(text: string, style: ResolvedStyle, px: number, measure: Me
   });
 }
 
-export function layoutLayer(layer: TitleLayer, imageWidth: number, imageHeight: number, measure: Measure): LayerLayout {
+export function layoutLayer(
+  layer: TitleLayer,
+  imageWidth: number,
+  imageHeight: number,
+  measure: Measure,
+): LayerLayout {
   const style = resolveStyle(layer);
-  const shortEdge = Math.min(imageWidth, imageHeight);
-  const maxWidth = Math.max(10, layer.maxWidth * imageWidth);
-  let px = Math.max(1, layer.size * shortEdge);
-  const text = applyCase(layer.text, layer.kind === "credits" ? "none" : style.textCase);
-
-  let lines: Line[];
-  if (layer.kind === "credits") {
-    lines = creditLines(text, style, px, measure);
-    // Billing blocks are fitted to the measure rather than wrapped.
-    const widest = Math.max(1, ...lines.map((line) => line.width));
-    if (widest > maxWidth) {
-      px *= (maxWidth / widest) * 0.998;
-      lines = creditLines(text, style, px, measure);
-    }
-  } else {
-    const paragraphs = text.split("\n");
-    // Balanced breaks everywhere: no lone word left on the last line.
-    lines = paragraphs.flatMap((paragraph) => balancedParagraph(paragraph, style, px, maxWidth, measure));
+  // Fit every output at one design size before converting to physical pixels.
+  const short = 2000;
+  const scale = Math.max(1, Math.min(imageWidth, imageHeight)) / short;
+  const cx = layer.x * imageWidth,
+    cy = layer.y * imageHeight;
+  const badge = isBadge(layer);
+  const [ratio, printWidth, printHeight, offset] = dies[layer.cut ?? "none"];
+  let diameter = badge ? layer.size * short : 0;
+  let px = badge ? (diameter * printHeight) / style.leading : layer.size * short;
+  const limit = badge ? diameter * printWidth : (layer.maxWidth * imageWidth) / scale;
+  const credits = layer.kind === "credits";
+  const text = applyCase(layer.text, credits ? "none" : style.textCase);
+  const typeset = () =>
+    credits
+      ? creditLines(text, style, px, measure)
+      : text.split("\n").flatMap((line) => {
+          if (!layer.fit && !badge) return balancedParagraph(line, style, px, limit, measure);
+          const run = makeRun(line, style, px, false, measure);
+          return [{ runs: [run], width: run.width, chars: graphemes(line).length }];
+        });
+  let lines = typeset();
+  const widest = () => lines.reduce((max, line) => Math.max(max, line.width), 0);
+  const riseFor = (width: number) =>
+    lines.some((line) => line.runs.some((run) => (run.glyphs?.length ?? 0) > 1)) ? style.bend * width * 0.24 : 0;
+  const heightFor = () => lines.length * px * style.leading + Math.abs(riseFor(widest()));
+  const fit = Math.min(1, limit / Math.max(0.001, widest()), badge ? (diameter * printHeight) / heightFor() : 1);
+  if (fit < 1) {
+    px *= fit;
+    lines = typeset();
   }
 
+  // Keep drawing in physical pixels so shadows and outlines scale too.
+  diameter *= scale;
+  px *= scale;
+  for (const line of lines) {
+    line.width *= scale;
+    for (const run of line.runs) {
+      run.px *= scale;
+      run.tracking *= scale;
+      run.width *= scale;
+      run.font = fontString(style, run.px);
+      for (const glyph of run.glyphs ?? []) {
+        glyph.left *= scale;
+        glyph.width *= scale;
+      }
+    }
+  }
   const lineHeight = px * style.leading;
-  const width = Math.max(0, ...lines.map((line) => line.width));
-  const height = lines.length * lineHeight;
-  const x = layer.x * imageWidth - width / 2;
-  const y = layer.y * imageHeight - height / 2;
+  const w = widest(),
+    h = lines.length * lineHeight,
+    rise = riseFor(w);
+  const typeBox = {
+    x: cx - w / 2 - (layer.cut === "arrow" ? 0.23 * diameter : 0),
+    y: cy + offset * diameter - h / 2,
+    width: w,
+    height: h,
+  };
+  const slant = Math.abs(Math.tan((style.slant * Math.PI) / 180));
+  const height = badge ? diameter : h + Math.abs(rise);
+  const width = badge ? ratio * diameter : w + slant * height;
+  const box = { x: cx - width / 2, y: cy - height / 2, width, height };
+  const a = ((layer.rotation ?? 0) * Math.PI) / 180;
+  const dx = (Math.abs(width * Math.cos(a)) + Math.abs(height * Math.sin(a))) / 2;
+  const dy = (Math.abs(width * Math.sin(a)) + Math.abs(height * Math.cos(a))) / 2;
   return {
-    id: layer.id, lines, px, lineHeight, style,
-    box: { x, y, width, height },
-    bounds: { x0: x / imageWidth, y0: y / imageHeight, x1: (x + width) / imageWidth, y1: (y + height) / imageHeight },
+    id: layer.id,
+    style,
+    px,
+    lines,
+    lineHeight,
+    box,
+    typeBox,
+    diameter,
+    rise,
+    bounds: {
+      x0: (cx - dx) / imageWidth,
+      x1: (cx + dx) / imageWidth,
+      y0: (cy - dy) / imageHeight,
+      y1: (cy + dy) / imageHeight,
+    },
   };
 }
 
 /** Caption rule check: characters per line and line count. */
 export function captionReport(layout: LayerLayout): { lines: number; longest: number; ok: boolean } {
   const longest = Math.max(0, ...layout.lines.map((line) => line.chars));
-  return { lines: layout.lines.length, longest, ok: longest <= CAPTION_MAX_CHARS && layout.lines.length <= CAPTION_MAX_LINES };
+  return {
+    lines: layout.lines.length,
+    longest,
+    ok: longest <= CAPTION_MAX_CHARS && layout.lines.length <= CAPTION_MAX_LINES,
+  };
 }
 
 /* ── Drawing ─────────────────────────────────────────────────────────── */
@@ -222,7 +355,13 @@ function withAlpha(color: string, alpha: number): string {
   const value = color.trim();
   const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value);
   if (hex) {
-    const digits = hex[1].length === 3 ? hex[1].split("").map((c) => c + c).join("") : hex[1];
+    const digits =
+      hex[1].length === 3
+        ? hex[1]
+            .split("")
+            .map((c) => c + c)
+            .join("")
+        : hex[1];
     const [r, g, b] = [0, 2, 4].map((i) => parseInt(digits.slice(i, i + 2), 16));
     return `rgba(${r},${g},${b},${alpha})`;
   }
@@ -235,116 +374,237 @@ function withAlpha(color: string, alpha: number): string {
   return value;
 }
 
-/** Draw a run with tracking. Positions come from prefix widths, so kerning is preserved. */
-function drawRun(ctx: CanvasRenderingContext2D, run: Run, x: number, baseline: number, mode: "fill" | "stroke"): void {
-  ctx.font = run.font;
-  if (run.tracking === 0) {
-    if (mode === "fill") ctx.fillText(run.text, x, baseline);
-    else ctx.strokeText(run.text, x, baseline);
+type Paint = string | CanvasGradient;
+type Piece = { run: Run; x: number; y: number };
+const paths = new Map<string, Path2D>();
+
+function drawPiece(g: CanvasRenderingContext2D, piece: Piece, layout: LayerLayout, stroke: boolean) {
+  const { run, x, y } = piece;
+  g.font = run.font;
+  const print = (text: string, left: number, baseline: number) => {
+    if (stroke) g.strokeText(text, left, baseline);
+    else g.fillText(text, left, baseline);
+  };
+  if (!run.glyphs) {
+    if (!run.tracking) return print(run.text, x, y);
+    // Native tracking preserves kerning and ligatures where available.
+    if (typeof g.letterSpacing === "string") {
+      g.letterSpacing = run.tracking + "px";
+      print(run.text, x, y);
+      g.letterSpacing = "0px";
+      return;
+    }
+    let cursor = x;
+    for (const part of graphemes(run.text)) {
+      print(part, cursor, y);
+      cursor += g.measureText(part).width + run.tracking;
+    }
     return;
   }
-  const parts = graphemes(run.text);
-  let prefix = "";
-  parts.forEach((part, index) => {
-    const offset = (prefix ? ctx.measureText(prefix).width : 0) + run.tracking * index;
-    if (mode === "fill") ctx.fillText(part, x + offset, baseline);
-    else ctx.strokeText(part, x + offset, baseline);
-    prefix += part;
-  });
+
+  const { style, typeBox, rise } = layout;
+  for (const glyph of run.glyphs) {
+    if (!glyph.char.trim()) continue;
+    const mid = x + glyph.left + glyph.width / 2;
+    const u = typeBox.width ? (mid - typeBox.x) / typeBox.width - 0.5 : 0;
+    const dy = rise * (4 * u * u - 0.5);
+    const angle = Math.atan((8 * rise * u) / Math.max(0.001, typeBox.width));
+    const cap = run.px * (style.font === "firebird" ? 0.5 : 0.35);
+    g.save();
+    g.translate(mid, y - cap + dy);
+    g.rotate(angle);
+    const letter = glyph.char.toUpperCase();
+    // The canvas samples gradients in the local coordinate system at fill
+    // time. Convert the line gradient into the glyph's coordinates first.
+    const gradient = typeof g.fillStyle !== "string" && !stroke;
+    if (style.font === "firebird" && firebirdPaths[letter]) {
+      if (!paths.has(letter)) paths.set(letter, new Path2D(firebirdPaths[letter]));
+      const path = paths.get(letter)!;
+      if (letter === "9") g.rotate(Math.PI);
+      g.translate(-glyph.width / 2, -cap);
+      const scale = run.px / 100;
+      g.scale(scale, scale);
+      g.lineWidth /= scale;
+      if (gradient) g.fillStyle = inkGradient(g, layout, style.finish === "firebird", 0, 100);
+      if (stroke) g.stroke(path);
+      else g.fill(path, "evenodd");
+    } else {
+      if (gradient) g.fillStyle = inkGradient(g, layout, style.finish === "firebird", -cap, cap);
+      print(glyph.char, -glyph.width / 2, cap);
+    }
+    g.restore();
+  }
 }
 
-interface PlacedRun { run: Run; x: number; baseline: number }
+function leftFor(align: TitleLayer["align"], box: LayerLayout["box"], width: number) {
+  return box.x + (align === "left" ? 0 : (box.width - width) * (align === "right" ? 1 : 0.5));
+}
 
-function placeRuns(layout: LayerLayout, align: TitleLayer["align"]): PlacedRun[] {
-  const placed: PlacedRun[] = [];
-  const { box, lineHeight, px } = layout;
+function inkGradient(
+  g: CanvasRenderingContext2D,
+  layout: LayerLayout,
+  fire: boolean,
+  top?: number,
+  bottom?: number,
+) {
+  const { typeBox: b, style } = layout;
+  const grad = g.createLinearGradient(0, top ?? b.y, 0, bottom ?? b.y + b.height);
+  if (fire) {
+    grad.addColorStop(0, style.color === "#ff5725" ? "#ff8251" : style.edge);
+    grad.addColorStop(0.09, style.color);
+    grad.addColorStop(1, style.color === "#ff5725" ? "#f43a14" : style.color);
+  } else {
+    grad.addColorStop(0, style.color);
+    grad.addColorStop(1, style.secondary);
+  }
+  return grad;
+}
+
+export function drawLayer(g: CanvasRenderingContext2D, layer: TitleLayer, layout: LayerLayout) {
+  if (layer.opacity <= 0) return;
+  // Apply opacity to the finished print once, even when it has many ink
+  // passes. On the tiled JPEG path this buffer is only one band high.
+  if (layer.opacity < 1) {
+    const plane = document.createElement("canvas");
+    plane.width = g.canvas.width;
+    plane.height = g.canvas.height;
+    try {
+      const surface = plane.getContext("2d");
+      if (!surface) throw new Error("Could not allocate the lettering buffer.");
+      surface.setTransform(g.getTransform());
+      drawLayer(surface, { ...layer, opacity: 1 }, layout);
+      g.save();
+      g.resetTransform();
+      g.globalAlpha *= layer.opacity;
+      g.drawImage(plane, 0, 0);
+      g.restore();
+    } finally {
+      plane.width = plane.height = 1;
+    }
+    return;
+  }
+  const { box, style, px, lineHeight, diameter, typeBox: b } = layout;
+  const cx = box.x + box.width / 2,
+    cy = box.y + box.height / 2;
+  g.save();
+  g.globalAlpha = Math.min(1, Math.max(0, layer.opacity));
+  g.translate(cx, cy);
+  g.rotate(((layer.rotation ?? 0) * Math.PI) / 180);
+  if (diameter) drawDie(g, layer, diameter, style.color);
+  g.save();
+  g.transform(1, 0, Math.tan((style.slant * Math.PI) / 180), 1, 0, 0);
+  g.translate(-cx, -cy);
+  g.lineJoin = "round";
+  g.textAlign = "left";
+  g.textBaseline = "alphabetic";
+  const pieces: Piece[] = [];
   layout.lines.forEach((line, index) => {
-    const left = align === "left" ? box.x : align === "right" ? box.x + box.width - line.width : box.x + (box.width - line.width) / 2;
-    // Baseline sits so cap height is optically centered in the line box.
-    const baseline = box.y + index * lineHeight + lineHeight / 2 + px * 0.35;
-    let cursor = left;
-    line.runs.forEach((run, runIndex) => {
-      cursor += gapBefore(run, runIndex, px);
-      // Role words center on the names' cap height.
-      const runBaseline = run.role ? baseline - (px - run.px) * 0.35 : baseline;
-      placed.push({ run, x: cursor, baseline: runBaseline });
-      cursor += run.width;
+    let x = leftFor(layer.align, b, line.width);
+    const y = b.y + (index + 0.5) * lineHeight;
+    if (style.plate > 0 && line.width) {
+      g.fillStyle = withAlpha(style.plateColor, style.plate);
+      g.beginPath();
+      g.roundRect(x - px * 0.38, y - px * 0.72, line.width + px * 0.76, px * 1.44, px * 0.12);
+      g.fill();
+    }
+    line.runs.forEach((run, i) => {
+      x += gapBefore(run, i, px);
+      pieces.push({ run, x, y: y + run.px * (style.font === "firebird" ? 0.5 : 0.35) });
+      x += run.width;
     });
   });
-  return placed;
-}
 
-export function drawLayer(ctx: CanvasRenderingContext2D, layer: TitleLayer, layout: LayerLayout): void {
-  const { style, px } = layout;
-  const placed = placeRuns(layout, layer.align);
-  ctx.save();
-  ctx.globalAlpha = Math.max(0, Math.min(1, layer.opacity));
-  ctx.textAlign = "left";
-  ctx.textBaseline = "alphabetic";
-  ctx.lineJoin = "round";
-  ctx.miterLimit = 2;
-
-  // 1. Caption box behind each line.
-  if (style.plate > 0) {
-    ctx.fillStyle = withAlpha(style.plateColor, style.plate);
-    const padX = px * 0.38;
-    const padY = px * 0.16;
-    layout.lines.forEach((line, index) => {
-      if (line.width <= 0) return;
-      const left = layer.align === "left" ? layout.box.x : layer.align === "right" ? layout.box.x + layout.box.width - line.width : layout.box.x + (layout.box.width - line.width) / 2;
-      const top = layout.box.y + index * layout.lineHeight - padY + (layout.lineHeight - px * 1.12) / 2;
-      roundRect(ctx, left - padX, top, line.width + padX * 2, px * 1.12 + padY * 2, px * 0.12);
-      ctx.fill();
-    });
-  }
-
-  const fillColor = (run: Run) => (run.role ? style.accent : style.color);
-
-  // 2. Glow: blurred copies in the glow color.
-  if (style.glow > 0) {
-    ctx.save();
-    ctx.shadowColor = withAlpha(style.glowColor, Math.min(1, 0.4 + style.glow * 0.6));
-    ctx.shadowBlur = px * (0.35 + style.glow * 0.9);
-    ctx.fillStyle = withAlpha(style.glowColor, style.glow * 0.5);
-    const passes = style.glow > 0.5 ? 2 : 1;
-    for (let pass = 0; pass < passes; pass++) placed.forEach(({ run, x, baseline }) => drawRun(ctx, run, x, baseline, "fill"));
-    ctx.restore();
-  }
-
-  const applyShadow = () => {
-    if (style.shadow <= 0) return;
-    ctx.shadowColor = withAlpha(style.shadowColor, Math.min(1, style.shadow));
-    ctx.shadowBlur = px * 0.32 * (0.5 + style.shadow * 0.5);
-    ctx.shadowOffsetY = px * 0.05 * style.shadow;
+  const pass = (paint: Paint, line = 0, dx = 0, dy = 0, accent = false) => {
+    g.save();
+    g.translate(dx * px, dy * px);
+    if (line) {
+      g.lineWidth = px * line;
+      g.strokeStyle = paint;
+    }
+    for (const piece of pieces) {
+      g.fillStyle = accent && piece.run.role ? style.accent : paint;
+      drawPiece(g, piece, layout, !!line);
+    }
+    g.restore();
+  };
+  const coat = (paint: Paint, line: number, dx: number, dy: number) => {
+    pass(paint, line, dx, dy);
+    pass(paint, 0, dx, dy);
   };
 
-  // 3. Outline (carries the shadow), then fill on top without it.
-  if (style.outline > 0) {
-    ctx.save();
-    applyShadow();
-    ctx.strokeStyle = style.outlineColor;
-    ctx.lineWidth = Math.max(0.5, style.outline * px * 2);
-    placed.forEach(({ run, x, baseline }) => drawRun(ctx, run, x, baseline, "stroke"));
-    ctx.restore();
-    placed.forEach(({ run, x, baseline }) => { ctx.fillStyle = fillColor(run); drawRun(ctx, run, x, baseline, "fill"); });
-  } else {
-    ctx.save();
-    applyShadow();
-    placed.forEach(({ run, x, baseline }) => { ctx.fillStyle = fillColor(run); drawRun(ctx, run, x, baseline, "fill"); });
-    ctx.restore();
+  if (style.glow > 0) {
+    g.save();
+    g.shadowColor = withAlpha(style.glowColor, 0.4 + style.glow * 0.6);
+    g.shadowBlur = px * (0.35 + style.glow * 0.9);
+    for (let i = 0; i < (style.glow > 0.5 ? 2 : 1); i++) pass(withAlpha(style.glowColor, style.glow * 0.5));
+    g.restore();
   }
-  ctx.restore();
-}
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number, radius: number): void {
-  const r = Math.min(radius, width / 2, height / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + width, y, x + width, y + height, r);
-  ctx.arcTo(x + width, y + height, x, y + height, r);
-  ctx.arcTo(x, y + height, x, y, r);
-  ctx.arcTo(x, y, x + width, y, r);
-  ctx.closePath();
+  const depth = style.depth;
+  const fire = style.finish === "firebird";
+  if (fire) {
+    coat("#1c1818", 0.07, (-depth * 5) / 9, depth);
+    coat(style.secondary, 0.05, -depth / 3, (depth * 5) / 9);
+    coat(style.edge, 0.05, 0, 0);
+  } else if (style.finish === "vinyl") {
+    coat(style.secondary, 0.23, depth * 0.36, depth * 0.78);
+    coat(style.edge, 0.21, 0, 0);
+  } else if (style.finish === "echo") {
+    pass(style.edge, 0, -depth * 1.5, depth * 1.5);
+    pass(style.secondary, 0, -depth * 0.75, depth * 0.75);
+  } else if (style.finish === "lift") {
+    coat(style.edge, 0.045, depth * 0.72, depth * 1.12);
+    for (let i = 8; i > 0; i--) pass(style.secondary, 0, (depth * 0.62 * i) / 8, (depth * i) / 8);
+  }
+  g.save();
+  if (style.shadow > 0) {
+    g.shadowColor = withAlpha(style.shadowColor, style.shadow);
+    g.shadowBlur = px * 0.16 * (1 + style.shadow);
+    g.shadowOffsetY = px * 0.05 * style.shadow;
+  }
+  const hollow = style.finish === "hollow";
+  if (hollow || style.outline > 0) {
+    pass(hollow ? style.color : style.outlineColor, Math.max(0.012, style.outline * 2 || 0.034));
+    g.shadowColor = "transparent";
+  }
+  if (style.finish === "glitch" && depth > 0) {
+    // Keep the breaks locked to the letterforms across scales and JPEG
+    // strips. A narrow pair of misregistered inks peeks out on both sides.
+    pass(style.edge, 0, -depth * 0.86, depth * 0.55);
+    pass(style.secondary, 0, depth * 0.86, -depth * 0.45);
+    const bands = [
+      [0.3, 0.37, 1.85],
+      [0.61, 0.65, -1.4],
+      [0.71, 0.79, -2.1],
+    ];
+    const margin = px * 2 + Math.abs(layout.rise);
+    for (let slice = -1; slice < bands.length; slice++) {
+      g.save();
+      g.beginPath();
+      if (slice === -1) g.rect(b.x - margin, b.y - margin, b.width + margin * 2, b.height + margin * 2);
+      for (let row = 0; row < layout.lines.length; row++) {
+        bands.forEach(([top, bottom], i) => {
+          if (slice === -1 || i === slice)
+            g.rect(
+              b.x - margin,
+              b.y + (row + top) * lineHeight,
+              b.width + margin * 2,
+              (bottom - top) * lineHeight,
+            );
+        });
+      }
+      g.clip("evenodd");
+      const shift = slice === -1 ? 0 : bands[slice][2] * depth;
+      if (shift) pass(shift > 0 ? style.secondary : style.edge, 0, shift * 1.45);
+      pass(style.color, 0, shift, 0, true);
+      g.restore();
+    }
+  } else if (!hollow)
+    pass(fire || style.finish === "gradient" ? inkGradient(g, layout, fire) : style.color, 0, 0, 0, true);
+  g.restore();
+  g.restore();
+  if (diameter) laminate(g, layer.cut!, diameter);
+  g.restore();
 }
 
 /** Letterbox bar height in pixels for a cinema ratio, or 0 when the frame is already that wide. */
@@ -354,9 +614,17 @@ export function matteBar(width: number, height: number, ratio: number): number {
 }
 
 /** Draw the whole title document: scrim, cinema matte, then layers in order. Returns layouts for hit testing. */
-export function drawTitles(ctx: CanvasRenderingContext2D, document: TitleDocument, width: number, height: number): LayerLayout[] {
-  const measure: Measure = (text, font) => { ctx.font = font; return ctx.measureText(text).width; };
-  const visible = document.layers.filter((layer) => layer.enabled && layer.text.trim());
+export function drawTitles(
+  ctx: CanvasRenderingContext2D,
+  document: TitleDocument,
+  width: number,
+  height: number,
+): LayerLayout[] {
+  const measure: Measure = (text, font) => {
+    ctx.font = font;
+    return ctx.measureText(text).width;
+  };
+  const visible = document.layers.filter(hasInk);
 
   if (document.scrim > 0) {
     const lead = visible.find((layer) => layer.kind === "title") ?? visible[0];
@@ -388,17 +656,41 @@ export function drawTitles(ctx: CanvasRenderingContext2D, document: TitleDocumen
 }
 
 /** Layout without drawing, for hit testing and on-photo handles. */
-export function layoutTitles(document: TitleDocument, width: number, height: number, measure: Measure): LayerLayout[] {
-  return document.layers.filter((layer) => layer.enabled && layer.text.trim()).map((layer) => layoutLayer(layer, width, height, measure));
+export function layoutTitles(
+  document: TitleDocument,
+  width: number,
+  height: number,
+  measure: Measure,
+): LayerLayout[] {
+  return document.layers.filter(hasInk).map((layer) => layoutLayer(layer, width, height, measure));
 }
 
-/** Font faces a document needs, as CSS font shorthands for `document.fonts.load`. */
-export function requiredFonts(document: TitleDocument): string[] {
-  const fonts = new Set<string>();
-  for (const layer of document.layers) {
+/** Request the actual glyphs before measuring. The bundled faces have
+ * separate unicode-range subsets, and a space loads only one of them. */
+export async function loadTitleFonts(doc: TitleDocument, watermark = "", includeTrack = false) {
+  if (typeof document === "undefined" || !document.fonts) return;
+  const samples = new Map<string, string[]>();
+  const add = (font: string, sample: string) => {
+    const list = samples.get(font) ?? [];
+    list.push(sample);
+    samples.set(font, list);
+  };
+  if (watermark) add("600 16px Inter", watermark);
+  for (const layer of doc.layers) {
     if (!layer.enabled) continue;
     const style = resolveStyle(layer);
-    fonts.add(fontString(style, 32));
+    const font = fontString(style, 32);
+    const casing = layer.kind === "credits" ? "upper" : style.textCase;
+    add(font, applyCase(layer.text, casing));
+    if (includeTrack && layer.cues) for (const cue of layer.cues) add(font, applyCase(cue.text, casing));
+    if (layer.cut === "seal" || layer.cut === "aperture" || layer.cut === "ticket") {
+      add(layer.cut === "ticket" ? "600 16px Inter" : "750 16px Inter", layer.rim ?? "SILVERGRAIN");
+    }
   }
-  return [...fonts];
+  await Promise.all(
+    Array.from(samples, ([font, texts]) => {
+      const glyphs = Array.from(new Set(texts.join(" "))).join("") || " ";
+      return document.fonts.load(font, glyphs).catch(() => []);
+    }),
+  );
 }

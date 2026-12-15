@@ -40,7 +40,7 @@
 [data-personality] .sg-sample > canvas[data-ready] ~ * { display: none; }
 [data-personality] .sg-swatch { width: 26px; height: 26px; border-radius: 100%; }
 
-[data-personality] :is(.sg-tool-search, .sg-info input, .sg-info textarea, .sg-titles textarea, .sg-titles input[aria-label="Watermark text"], .sg-versions input, .sg-mask-list input, .sg-studio input[maxlength], .sg-studio select, .sg-crop select, .sg-effects select) {
+[data-personality] :is(.sg-tool-search, .sg-info input, .sg-info textarea, .sg-versions input, .sg-mask-list input, .sg-studio input[maxlength], .sg-studio select, .sg-crop select, .sg-effects select) {
   background: var(--ui-control);
   color: var(--ui-text);
   box-shadow: inset 1px 2px 4px #32220821, inset 0 0 0 1px var(--ui-line), 0 1px 0 #ffffffe0;
@@ -48,7 +48,7 @@
   min-height: 34px;
   font-size: 13px;
 }
-[data-personality] :is(.sg-tool-search:focus-within, .sg-info input:focus, .sg-info textarea:focus, .sg-titles textarea:focus, .sg-titles input[aria-label="Watermark text"]:focus) {
+[data-personality] :is(.sg-tool-search:focus-within, .sg-info input:focus, .sg-info textarea:focus) {
   outline: 2px solid var(--ui-accent);
   outline-offset: 1px;
 }
@@ -430,58 +430,6 @@
 [data-personality] .sg-look-amount .sg-legend label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-personality] .sg-inspector:has(.sg-grade) { background: #222; box-shadow: inset 1px 1px 1px #ffffff18, inset 0 -2px 4px #0003; }
 [data-personality] .sg-grade [role="radio"][aria-checked="true"] { color: var(--ui-text); }
-
-/* Type samples inherit the layer's real measurements and font loading. */
-[data-personality] .sg-titles { padding-inline: 4px; }
-[data-personality] .sg-titles h2 { margin: 16px 14px 0; }
-[data-personality] .sg-title-cards {
-  grid-auto-flow: column;
-  grid-auto-columns: 43%;
-  grid-template-columns: none;
-  overflow-x: auto;
-  scrollbar-width: thin;
-  scroll-snap-type: x proximity;
-  padding: 4px 0;
-}
-[data-personality] .sg-title-cards > button { scroll-snap-align: start; min-width: 0; cursor: pointer; }
-[data-personality] .sg-title-cards > button > span:first-child {
-  background: var(--ink);
-  border-radius: 11px;
-  box-shadow: var(--lift);
-}
-[data-personality] .sg-title-cards > button:hover > span:first-child { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
-[data-personality] .sg-title-cards > button > span:last-child > :first-child { font-size: 13px; font-weight: 650; }
-[data-personality] .sg-title-cards > button > span:last-child > :last-child { font-size: 11px; line-height: 1.3; }
-[data-personality] .sg-titles .sg-add-text {
-  color: var(--bone);
-  background: var(--ink);
-  min-height: 33px;
-  padding-inline: 11px;
-  border-radius: 14px;
-  cursor: pointer;
-}
-[data-personality] .sg-titles [aria-label="Text layers"] li > div { min-height: 44px; padding-inline: 3px 8px; }
-[data-personality] .sg-titles [aria-label="Text layers"] li > div:has([aria-current="true"]) {
-  box-shadow: var(--scoop);
-  background: var(--ui-control);
-}
-[data-personality] .sg-titles [aria-label="Text layers"] button > span { max-width: 100%; }
-[data-personality] .sg-titles [aria-label="Text layers"] button > span:first-child { font-weight: 650; }
-[data-personality] .sg-titles [aria-label="Delete text layer"] { opacity: 1; }
-[data-personality] .sg-type-specimen {
-  display: block;
-  width: 100%;
-  background: var(--ink);
-  border-radius: 16px;
-  margin-bottom: 8px;
-  box-shadow: 0 1px 0 #fffc;
-}
-[data-personality] .sg-type-looks button > span { color: #eee; }
-[data-personality] .sg-type-looks button[aria-pressed="true"] { outline: 2px solid var(--ui-accent); outline-offset: 1px; }
-[data-personality] .sg-titles .grid-cols-4 button,
-[data-personality] .sg-titles .sg-watermark-position button { background: var(--ui-control); min-height: 34px; }
-[data-personality] .sg-titles .grid-cols-4 button[aria-pressed="true"],
-[data-personality] .sg-titles .sg-watermark-position button[aria-pressed="true"] { background: var(--ink); color: var(--bone); }
 
 /* Apply and Cancel are already in the task bar for Personality. */
 [data-personality] .sg-crop > div:last-child { display: none; }

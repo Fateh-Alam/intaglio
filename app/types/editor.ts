@@ -291,6 +291,8 @@ export type WatermarkPosition =
 export type GridOverlayMode = "none" | "1:1" | "4:5" | "9:16" | "carousel-4:5-2" | "carousel-4:5-3" | "title-safe" | "action-safe";
 
 export interface WatermarkSettings {
+  color?: string;
+  repeat?: boolean;
   enabled: boolean;
   text: string;
   position: WatermarkPosition;

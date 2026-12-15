@@ -254,9 +254,12 @@ fn check_files(mp: u32) {
     let original = fs::read(&single).unwrap();
 
     let request = Instant::now();
-    CANCEL_JOB.set(Some(91002));
+    // The cancelled job ID persists between tests, just as it does between
+    // exports in the app. Never reuse it for a different batch.
+    let cancel_id = 91002 + mp;
+    CANCEL_JOB.set(Some(cancel_id));
     let error = run
-        .export(&mut engine, 91002, 'b', plain.clone())
+        .export(&mut engine, cancel_id, 'b', plain.clone())
         .unwrap_err();
     let stopped = Instant::now();
     let cancelled = CANCEL_TIME.take().expect("did not receive a tile");

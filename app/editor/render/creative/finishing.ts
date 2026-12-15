@@ -12,7 +12,7 @@ export const finishing = {
     // The leak follows an edge. Dust and scratches remain registered to the film.
     vec2 q=rot(uv-0.5,a);
     float leak=smoothstep(0.10,0.63,q.x+0.09*noise(q*5.0+phase*3.0));
-    vec2 cell=p/(width*7.0);
+    vec2 cell=stableCell(p/(width*7.0));
     vec2 seed=floor(cell)+floor(phase*35.0);
     float dust=circle(fract(cell)-0.15-hash2(seed)*0.7,0.025+0.052*hash(seed))*step(0.67,hash(seed+2.0));
     float strip=cell.x*1.65;
@@ -112,7 +112,11 @@ export const finishing = {
     // Reserve the soft halo for light spilling onto darker neighbours.
     float halo=1.0-uTuning.y*smoothstep(0.0,0.18,lum-gray(glow)+0.14);
     float lift=1.0-uTuning.z*(1.0-smoothstep(0.0,0.4,lum));
-    glow*=mix(vec3(1.0),uLight,0.58+0.42*uTuning.w);
+    // At zero retain the original bloom. Negative values remove the tint
+    // completely. Increase optical density at the other end so even a pale
+    // filter is visible, without driving saturated channels below zero.
+    vec3 tint=mix(vec3(1.0),uLight,0.58*(1.0+min(uTuning.w,0.0)));
+    glow*=mix(tint,uLight*uLight,max(0.0,uTuning.w));
     return base+(1.0-base)*glow*0.65*halo*lift;
   `,
   "character-bloom": `

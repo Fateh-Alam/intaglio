@@ -214,7 +214,7 @@ float glyph(vec2 local, float brightness) {
 }
 vec3 glyphArt(float colorMix, bool keycaps, bool pulse) {
   vec2 cellSize=vec2(width*0.68,width);
-  vec2 q=p/cellSize;
+  vec2 q=stableCell(p/cellSize);
   vec2 i=floor(q);
   vec2 local=fract(q);
   vec3 original=pixelSrc((i+0.5)*cellSize);

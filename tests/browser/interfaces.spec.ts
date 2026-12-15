@@ -64,6 +64,44 @@ test("tactile Develop preserves precision, undo, reset and the rocker", async ({
   expect(errors).toEqual([]);
 });
 
+for (const mode of ["classic", "tactile"]) {
+  test(mode + " keeps the last fine Exposure moves in one undo step", async ({ page }) => {
+    await page.addInitScript(({ key, mode }) => {
+      localStorage.setItem(key, JSON.stringify(mode));
+      // Finish several moves in the same task as the real release, before the
+      // editor's capture listener commits the gesture. No render can intervene.
+      window.addEventListener("pointerup", (event) => {
+        const track = event.target;
+        if (!(track instanceof Element) || !track.matches('[role="slider"][aria-label="Exposure"]')) return;
+        for (const dx of [5, 10, 15, 20]) {
+          track.dispatchEvent(new PointerEvent("pointermove", {
+            bubbles: true, pointerId: event.pointerId, pointerType: event.pointerType,
+            clientX: event.clientX + dx, clientY: event.clientY, buttons: 1, altKey: true,
+          }));
+        }
+      }, { capture: true, once: true });
+    }, { key, mode });
+    await page.goto(preview);
+    const ev = exposure(page);
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    const redo = page.getByRole("button", { name: "Redo", exact: true });
+    await expect(ev).toHaveAttribute("aria-valuenow", "0");
+    await ev.locator("[data-thumb]").hover();
+    const width = (await ev.boundingBox())!.width;
+    await page.mouse.down();
+    await expect(page.locator(".sg-slider[data-held]")).toHaveCount(1);
+    await page.mouse.up();
+    await expect.poll(async () => Number(await ev.getAttribute("aria-valuenow"))).toBeCloseTo(20 / width, 5);
+    const finalValue = await ev.getAttribute("aria-valuenow");
+    await undo.click();
+    await expect(ev).toHaveAttribute("aria-valuenow", "0");
+    await expect(undo).toBeDisabled();
+    await redo.click();
+    await expect(ev).toHaveAttribute("aria-valuenow", finalValue!);
+    await expect(redo).toBeDisabled();
+  });
+}
+
 test("sound is opt-in and stays local, regular editing keeps its original controls", async ({ page }) => {
   await personalize(page);
   const feedback = page.getByRole("button", { name: "Interface · Glitch" });

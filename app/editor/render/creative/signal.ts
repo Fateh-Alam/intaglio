@@ -74,7 +74,7 @@ export const signal = {
     return tone(t*t*(3.0-2.0*t));
   `,
   prism: `
-    vec2 q=rot(p,a)/width;
+    vec2 q=stableCell(rot(p,a)/width);
     float facet=fract(q.x+floor(q.y)*0.5)-0.5;
     vec2 d=rot(vec2(facet*width*2.2*detail,0),-a);
     return rgbShift(d)*0.82+spectrum(facet*0.41+lum)*abs(facet)*detail*0.36;

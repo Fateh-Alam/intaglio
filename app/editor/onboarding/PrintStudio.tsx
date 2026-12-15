@@ -1,3 +1,4 @@
+import { firebirdPaths as glyphs } from "../text/firebird";
 import { memo, useId } from "react";
 import mark from "../../components/brand/edgeprint.json";
 import { clamp, ramp } from "./camera";
@@ -90,14 +91,6 @@ function Signature({t,uid}:{t:number;uid:string}){
 
 // A two-line nameplate, hand cut to fit the narrow strip of plaster between
 // the window and the right edge. Both lines have the same optical width.
-const glyphs = {
-  F: "M0 100V0H64V22H25V40H57V61H25V100Z",
-  I: "M0 0H25V100H0Z",
-  R: "M0 100V0H44Q67 0 67 22V39Q67 54 54 58L70 100H43L30 64H25V100ZM25 21V44H35Q42 44 42 37V27Q42 21 35 21Z",
-  E: "M0 100V0H64V22H25V39H58V60H25V78H64V100Z",
-  B: "M0 100V0H42Q65 0 65 23V32Q65 45 54 49Q67 53 67 66V77Q67 100 44 100ZM24 20V40H34Q41 40 41 34V26Q41 20 34 20ZM24 59V80H35Q42 80 42 74V65Q42 59 35 59Z",
-  D: "M0 100V0H37Q66 0 66 29V71Q66 100 37 100ZM25 22V78H32Q41 78 41 69V31Q41 22 32 22Z",
-};
 const letters = [
   ["F",0,0],["I",70,0],["R",102,0],["E",177,0],
   ["B",0,106],["I",73,106],["R",105,106],["D",180,106],

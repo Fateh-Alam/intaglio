@@ -14,10 +14,11 @@ type Props = {
   tools?: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  action?: { label: string; run: () => void; disabled: boolean };
 };
 
 /** A native modal keeps the underlying photo and keyboard commands out of focus. */
-export function ReferenceDialog({ title, eyebrow, icon, close, children, tools, footer, wide }: Props) {
+export function ReferenceDialog({ title, eyebrow, icon, close, children, tools, footer, wide, action }: Props) {
   const feedback = useContext(FeedbackContext);
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useId();
@@ -62,9 +63,9 @@ export function ReferenceDialog({ title, eyebrow, icon, close, children, tools, 
       {children}
       <div className="flex shrink-0 items-center justify-between gap-4 border-t border-[var(--ui-line)] bg-[var(--ui-chrome)]/60 px-6 py-3 text-[12px] text-[var(--ui-text-2)]">
         {footer}
-        <button type="button" onClick={close}
-          className="sg-reference-done ui-focus ml-auto h-9 min-w-24 rounded-[10px] bg-[var(--ui-accent)] px-4 text-[12.5px] font-semibold text-[var(--ui-accent-ink)] shadow-[0_1px_0_rgba(255,255,255,0.15)_inset] transition-colors hover:bg-[var(--ui-accent-strong)]">
-          Done
+        <button type="button" onClick={action?.run ?? close} disabled={action?.disabled}
+          className="sg-reference-done disabled:opacity-40 disabled:cursor-default ui-focus ml-auto h-9 min-w-24 rounded-[10px] bg-[var(--ui-accent)] px-4 text-[12.5px] font-semibold text-[var(--ui-accent-ink)] shadow-[0_1px_0_rgba(255,255,255,0.15)_inset] transition-colors hover:bg-[var(--ui-accent-strong)]">
+          {action?.label ?? "Done"}
         </button>
       </div>
     </dialog>

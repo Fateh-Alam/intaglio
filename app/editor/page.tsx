@@ -16,6 +16,7 @@ import MobileLimitationModal from "../components/MobileLimitationModal";
 import { CommandBar, ShortcutHelp } from "../components/CommandBar";
 import { DEFAULT_SETTINGS, DEFAULT_ASSET_METADATA } from "./pageTypes";
 import { ExportModal } from "./components/ExportModal";
+import { ContactSheet } from "./components/ContactSheet";
 import { ProofSheetModal } from "./components/ProofSheetModal";
 import { BatchExportModal } from "./components/BatchExportModal";
 import { ShellProvider, useShell } from "./shell/useShell";
@@ -103,7 +104,7 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
     setPicking(null);
     setCropDraft(null);
     setSelectedComponentId(null);
-    setSelectedTitleId("title");
+    setSelectedTitleId(null);
     setCompare("off");
   }, [sourceFile, setPreview, setPicking, setCropDraft, setSelectedComponentId, setCompare, setSelectedTitleId]);
   const [drawer, setDrawer] = React.useState<DrawerSize>("normal");
@@ -237,7 +238,7 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
   } : undefined)];
   const availableCommands = imageSrc ? commands : commands.filter(command =>
     ["Help", "Interface", "Silvergrain"].includes(command.section) || ["open-image", "load-project-session"].includes(command.id));
-  const blocked = Boolean(settingsOpen || news || isShortcutHelpOpen || intro || guide || trial || (reader && !reader.pinned));
+  const blocked = Boolean(shell.contactSheetOpen || settingsOpen || news || isShortcutHelpOpen || intro || guide || trial || (reader && !reader.pinned));
   useShellShortcuts(Boolean(imageSrc) && !blocked && !isCommandBarOpen);
   const browsingEffects = shell.leftOpen && shell.leftTab === "effects" && !shell.panelsHidden;
   useDesktopBridge({
@@ -350,6 +351,7 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
       <ShortcutHelp isOpen={isShortcutHelpOpen} onClose={() => setIsShortcutHelpOpen(false)} commands={commands} />
       <ExportModal />
       <ProofSheetModal />
+      {shell.contactSheetOpen && <ContactSheet key={imageSrc} />}
       <BatchExportModal />
       <EditorModals />
       <FloatingHistogram />

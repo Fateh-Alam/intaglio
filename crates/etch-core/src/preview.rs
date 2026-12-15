@@ -10,6 +10,9 @@ pub struct PreviewCamera {
     pub cy: f32,
     pub inset: f32,
     pub fit_pixel_ratio: f32,
+    /// Zero while interacting. After idle the editor can request a bounded
+    /// source-resolution render followed by a filtered display reduction.
+    pub refine_pixels: u32,
 }
 
 impl Default for PreviewCamera {
@@ -20,6 +23,7 @@ impl Default for PreviewCamera {
             cy: 0.5,
             inset: 0.9,
             fit_pixel_ratio: 1.0,
+            refine_pixels: 0,
         }
     }
 }
@@ -36,6 +40,8 @@ pub struct PreviewTile {
     /// Visible part of the working tile in normalized tile coordinates.
     pub(crate) visible: [f32; 4],
     pub(crate) detail: f32,
+    /// Include only the mip levels needed to present this developed frame.
+    pub(crate) display_levels: u32,
 }
 
 impl PreviewTile {
@@ -121,8 +127,8 @@ impl Default for PreviewEffects {
     }
 }
 
-/// Plans a screen-sized tile, aligned to the full image's pixel grid. Only
-/// effects that can sample anywhere (such as mirror effects) need a full frame.
+/// Plans an interactive tile or a bounded, higher-resolution idle frame,
+/// aligned to the full image's pixel grid.
 pub fn plan_preview(
     image: (u32, u32),
     area: [f32; 4],
@@ -161,16 +167,36 @@ pub fn plan_preview(
         // that can cover the entire visible rectangle without cropping it.
         level = level.min(screen_scale * max_edge.saturating_sub(8) as f32 / width.max(height));
     }
-    let full = [
+    let mut full = [
         (image.0 as f32 * level).round().max(1.0) as u32,
         (image.1 as f32 * level).round().max(1.0) as u32,
     ];
+
+    // Match settledPreviewSize on the web. Evaluate nonlinear edits and
+    // whole-image effects before reducing to the display size. A request
+    // cannot exceed the native memory budget or downgrade a zoomed tile.
+    let mut reduction = 1.0_f32;
+    if camera.refine_pixels > 0 {
+        let budget = f64::from(camera.refine_pixels.min(12 * 1024 * 1024));
+        let scale = (budget / (f64::from(image.0) * f64::from(image.1)))
+            .sqrt()
+            .min(f64::from(max_edge) / f64::from(image.0.max(image.1)))
+            .min(1.0);
+        let refined = [image.0, image.1].map(|length| (f64::from(length) * scale).floor() as u32);
+        if refined[0] >= full[0] && refined[1] >= full[1] && refined != full {
+            full = refined;
+            reduction = scale as f32 / screen_scale;
+        }
+    }
     let axes = [
         axis(x, width, image.0 as f32 * screen_scale, camera.cx),
         axis(y, height, image.1 as f32 * screen_scale, camera.cy),
     ];
     let [mut origin, mut end] = [[0, 0], full];
-    if zoom > 1.0001 && !effects.full_frame {
+    // Keep reductions anchored to the document origin. At or above 1:1
+    // there is no reduction, so the loupe still needs only a visible tile.
+    let reduce = reduction > 1.001;
+    if zoom > 1.0001 && !effects.full_frame && !reduce {
         for (axis, bounds) in axes.iter().enumerate() {
             let margin = effects.local_padding
                 + (full[axis] as f32 * effects.relative_reach[axis]).ceil() as u32;
@@ -216,7 +242,12 @@ pub fn plan_preview(
             local(0, h.uv_end) - left,
             local(1, v.uv_end) - top,
         ],
-        detail: if zoom > 1.0001 && level >= 0.999 {
+        display_levels: if reduce {
+            (1 + reduction.log2().ceil() as u32).min(crate::mips::level_count(size[0], size[1]))
+        } else {
+            1
+        },
+        detail: if zoom > 1.0001 && full == [image.0, image.1] {
             screen_scale
         } else {
             0.0
@@ -249,6 +280,34 @@ mod tests {
         assert!(tile.size[0] < 1300 && tile.size[1] < 900);
         assert!(tile.detail > 1.0);
         assert_eq!(tile.rect, [-1.0, -1.0, 1.0, 1.0]);
+    }
+
+    #[test]
+    fn settled_frames_follow_the_crop_and_never_downgrade_loupe_detail() {
+        let frame = |image, camera, full_frame| plan_preview(
+            image, [0.0, 0.0, 500.0, 625.0], (500, 625), camera, 8192,
+            PreviewEffects { full_frame, ..Default::default() },
+        ).unwrap();
+        let live = PreviewCamera { inset: 1.0, fit_pixel_ratio: 0.5, ..Default::default() };
+        let idle = PreviewCamera { refine_pixels: 8 * 1024 * 1024, ..live };
+        for full_frame in [false, true] {
+            let fast = frame((2000, 2500), live, full_frame);
+            let settled = frame((2000, 2500), idle, full_frame);
+            assert_eq!(fast.size, [250, 313]);
+            assert_eq!(fast.display_levels, 1);
+            assert_eq!(settled.size, [2000, 2500]);
+            assert_eq!(settled.display_levels, 3);
+            assert_eq!(fast.rect, settled.rect);
+            assert_eq!(fast.visible_window(), settled.visible_window());
+        }
+        let large = frame((12000, 8000), idle, true);
+        assert_eq!(large.size, [3547, 2364]);
+        let high = frame((12000, 8000), PreviewCamera { refine_pixels: u32::MAX, ..live }, true);
+        assert_eq!(high.size, [4344, 2896]);
+        let loupe = frame((12000, 8000), PreviewCamera { zoom: 24.0, ..idle }, false);
+        assert_eq!(loupe.full, [12000, 8000]);
+        assert!(loupe.size[0] < 520 && loupe.size[1] < 650);
+        assert_eq!(loupe.display_levels, 1);
     }
 
     #[test]

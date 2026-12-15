@@ -31,7 +31,7 @@ export const print = {
     return c*(0.28+brick*0.72+detail*(stud*0.16+shade*0.56)) + vec3(stud*0.035);
   `,
   voxel: `
-    vec2 local=vec2(p.x+p.y*0.72,p.x-p.y*0.72)/width;
+    vec2 local=stableCell(vec2(p.x+p.y*0.72,p.x-p.y*0.72)/width);
     vec2 id=floor(local), f=fract(local);
     vec2 c=(id+0.5)*width;
     c=vec2((c.x+c.y)*0.5,(c.x-c.y)/1.44);
@@ -111,7 +111,7 @@ export const print = {
   `,
   posterize: `return quantize(base,2.0+floor(detail*29.0));`,
   mezzotint: `
-    vec2 q=p/max(1.0,width*0.33);
+    vec2 q=stableCell(p/max(1.0,width*0.33));
     float t=noise(q*2.4)*0.58+hash(floor(q))*0.42;
     return ink(smoothstep(lum-0.07,lum+0.10,t)*(0.75+detail*0.25));
   `,

@@ -24,6 +24,18 @@ const fract = (x: number) => x - Math.floor(x);
 const posterize = (channel: number) => Math.round(Math.min(255, Math.max(0, channel)) / 51) * 51;
 const luma = (r: number, g: number, b: number) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
 
+// Keep the WebGL fallback at the same precision as raster.wgsl. One
+// differently rounded palette decision changes the diffusion errors carried
+// into the rest of the row and, for a serpentine scan, all following rows.
+const f32 = Math.fround;
+const red = f32(0.2126), green = f32(0.7152), blue = f32(0.0722);
+function shaderLuma(r: number, g: number, b: number): number {
+  // Metal contracts the dot product into a multiply followed by two
+  // multiply-adds. Round after each addition, not between its two terms.
+  const rg = f32(f32(r * red) + g * green);
+  return f32(rg + b * blue);
+}
+
 function whiteNoise(x: number, y: number): number {
   const hash = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0;
   return (Math.imul(hash ^ (hash >>> 13), 1274126177) >>> 0) / 4294967296;
@@ -57,7 +69,14 @@ function threshold(method: DitherMethod, x: number, y: number): number {
       const b = fract(y / 7) - 0.5;
       return Math.min(1, (a * a + b * b) * 3.3);
     }
-    case "radial": return fract(Math.hypot(x, y) / 6);
+    case "radial": {
+      // Mirror the Apple GPU's fast length and reciprocal division. At a
+      // ring boundary even a single ULP can reverse the black/white decision.
+      const squared = f32(x * x + y * y);
+      if (squared === 0) return 0;
+      const radius = f32(squared * f32(1 / Math.sqrt(squared)));
+      return fract(f32(radius * f32(1 / 6)));
+    }
     case "horizontal": return fract(y / 4);
     case "vertical": return fract(x / 4);
     case "diagonal": return fract((x + y) / 6);
@@ -67,20 +86,26 @@ function threshold(method: DitherMethod, x: number, y: number): number {
   }
 }
 
+function diffusionTaps(layer: CreativeEffect): Tap[] | undefined {
+  if (!isDiffusionMethod(layer.dither)) return;
+  const { divisor, taps } = diffusion[layer.dither];
+  return taps.map(([dx, dy, weight]) => [dx, dy, f32(weight * layer.detail / divisor)]);
+}
+
 export function ditherRgba(pixels: Uint8Array, width: number, height: number, layer: CreativeEffect): void {
   const palette = (layer.palette === "custom" ? layer.customPalette : DITHER_PALETTES[layer.palette].colors)
     .map((color) => {
-      const [r, g, b] = hexRgb(color).map((channel) => channel * 255);
-      return { r, g, b, luma: luma(r, g, b) };
+      const [r, g, b] = hexRgb(color).map((channel) => Math.round(channel * 255));
+      // Palette luminance is a packed constant, computed in double precision.
+      return { r, g, b, luma: f32(luma(r, g, b)) };
     });
   const luminanceOnly = ["mono", "gray4", "gray8", "gameboy", "amber", "sepia", "blueprint"].includes(layer.palette);
-  const kernel = isDiffusionMethod(layer.dither) ? diffusion[layer.dither] : null;
-  const working = kernel ? new Float32Array(width * height * 3) : null;
+  const taps = diffusionTaps(layer);
+  const working = taps ? new Float32Array(width * height * 3) : null;
   const theta = layer.angle * Math.PI / 180;
-  const c = Math.cos(theta);
-  const s = Math.sin(theta);
-  const amplitude = layer.palette === "original" ? 51 : 255;
-  const phaseScale = bayerSizes[layer.dither] ?? 16;
+  const c = f32(Math.cos(theta)), s = f32(Math.sin(theta));
+  const amplitude = f32((layer.palette === "original" ? 51 : 255) * layer.detail);
+  const phase = f32(layer.phase * (bayerSizes[layer.dither] ?? 16));
   for (let y = height - 1; y >= 0; y--) {
     const direction = (height - 1 - y) % 2 === 0 ? 1 : -1;
     for (let column = 0; column < width; column++) {
@@ -88,15 +113,27 @@ export function ditherRgba(pixels: Uint8Array, width: number, height: number, la
       const index = y * width + x;
       const i = index * 4;
       if (pixels[i + 3] === 0) continue;
-      const v = luma(pixels[i], pixels[i + 1], pixels[i + 2]);
+      const gray = luminanceOnly ? shaderLuma(pixels[i], pixels[i + 1], pixels[i + 2]) : 0;
       const workingIndex = index * 3;
-      const bias = working ? 0 : (0.5 - threshold(layer.dither, Math.round(x*c-y*s+layer.phase*phaseScale), Math.round(x*s+y*c))) * amplitude * layer.detail;
-      let r = (luminanceOnly ? v : pixels[i]) + bias;
-      let g = (luminanceOnly ? v : pixels[i + 1]) + bias;
-      let b = (luminanceOnly ? v : pixels[i + 2]) + bias;
-      if (layer.invert) { r = 255 - r; g = 255 - g; b = 255 - b; }
-      if (working) { r += working[workingIndex]; g += working[workingIndex + 1]; b += working[workingIndex + 2]; }
-      const lightness = luma(r, g, b);
+      let bias = 0;
+      if (!working) {
+        const rx = f32(f32(x * c) - y * s);
+        const ry = f32(f32(x * s) + y * c);
+        const u = Math.floor(f32(f32(rx + phase) + 0.5));
+        const v = Math.floor(f32(ry + 0.5));
+        const level = f32(threshold(layer.dither, u, v));
+        bias = f32(f32(0.5 - level) * amplitude);
+      }
+      let r = f32((luminanceOnly ? gray : pixels[i]) + bias);
+      let g = f32((luminanceOnly ? gray : pixels[i + 1]) + bias);
+      let b = f32((luminanceOnly ? gray : pixels[i + 2]) + bias);
+      if (layer.invert) { r = f32(255 - r); g = f32(255 - g); b = f32(255 - b); }
+      if (working) {
+        r = f32(r + working[workingIndex]);
+        g = f32(g + working[workingIndex + 1]);
+        b = f32(b + working[workingIndex + 2]);
+      }
+      const lightness = luminanceOnly ? shaderLuma(r, g, b) : 0;
       let closest = palette[0];
       let distance = Number.POSITIVE_INFINITY;
       for (const color of palette) {
@@ -109,13 +146,13 @@ export function ditherRgba(pixels: Uint8Array, width: number, height: number, la
       pixels[i] = Math.round(qr);
       pixels[i + 1] = Math.round(qg);
       pixels[i + 2] = Math.round(qb);
-      if (!working || !kernel) continue;
-      const weight = layer.detail / kernel.divisor;
-      const dr = (r - qr) * weight, dg = (g - qg) * weight, db = (b - qb) * weight;
-      for (const [dx, dy, w] of kernel.taps) {
+      if (!working || !taps) continue;
+      const dr = f32(r - qr), dg = f32(g - qg), db = f32(b - qb);
+      for (const [dx, dy, w] of taps) {
         const destX = x + dx * direction, destY = y - dy;
         if (destX < 0 || destX >= width || destY < 0) continue;
         const dest = (destY * width + destX) * 3;
+        // Float32Array rounds once after the multiply-add, like errors[] on Metal.
         working[dest] += dr * w;
         working[dest + 1] += dg * w;
         working[dest + 2] += db * w;
@@ -172,9 +209,10 @@ export function rasterPlan(layer:CreativeEffect,w:number,h:number){
   const [r,g,b]=hexRgb(color).map(v=>Math.round(v*255));
   params.push(r,g,b,luma(r,g,b));
  }
- if(isDiffusionMethod(layer.dither)){
-  const {divisor,taps}=diffusion[layer.dither];params[4]=taps.length;
-  for(const [dx,dy,tap] of taps)params.push(dx,dy,tap*layer.detail/divisor,0);
+ const taps=diffusionTaps(layer);
+ if(taps){
+  params[4]=taps.length;
+  for(const [dx,dy,tap] of taps)params.push(dx,dy,tap,0);
   return {width,height,constants:new Float32Array(params),nx:1,ny:1,dispatches:Math.ceil(width*height/4096),bytes:16*(1+width*height)};
  }
  const n=layer.dither==="dots"?7:layer.dither==="diagonal"?6:layer.dither==="radial"?-1:layer.dither==="noise"?0:16;

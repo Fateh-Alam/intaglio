@@ -12,12 +12,12 @@ export type ProofSource = Pick<EditorContextValue,
   "imageSrc" | "rawSource" | "rawDevelop" | "rawProgress" | "settings" | "gradeGraph" | "textOverlay" | "watermark"
 >;
 
-function unavailable(source: ProofSource, key: ProofKey) {
+export function proofIssue(source: ProofSource, key: ProofKey | "looks") {
   const { imageSrc, rawProgress, rawSource, rawDevelop, settings, gradeGraph, textOverlay, watermark } = source;
   if (!imageSrc) return "Open a photo to compare proofs.";
   if (rawProgress) return "Wait for RAW development to finish, then reopen Proofs.";
   if (rawDevelop.enabled && !rawSource) return "Proofs need the developed RAW data. Reopen the original photo.";
-  const issue = proofStageIssue(key, settings, gradeGraph);
+  const issue = key === "looks" ? null : proofStageIssue(key, settings, gradeGraph);
   if (issue) return issue;
   const second = settings.secondExposure;
   if (second && second.opacity > 0 && !exposureTexture(second.assetId)) {
@@ -36,14 +36,19 @@ function unavailable(source: ProofSource, key: ProofKey) {
 
 export function createProofRequest(source: ProofSource, key: ProofKey) {
   const { settings } = source;
-  const issue = unavailable(source, key);
+  const issue = proofIssue(source, key);
   const candidates = proofCandidates(key, settings[key]).map(candidate => ({
     ...candidate, settings: candidate.current ? settings : { ...settings, [key]: candidate.value },
   }));
   return { source, key, candidates, issue };
 }
 
-type ProofRequest = ReturnType<typeof createProofRequest>;
+type ProofRequest = {
+  source: ProofSource;
+  key: ProofKey | "looks";
+  candidates: { current: boolean; settings: ProofSource["settings"] }[];
+  issue: string | null;
+};
 
 function proofSize(width: number, height: number, detail: boolean): Pick<ExportOptions, "width" | "height" | "tileInfo"> {
   if (!detail) {

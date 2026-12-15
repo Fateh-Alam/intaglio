@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import { useFrame, useLoader, useThree } from "@react-three/fiber";
 import * as THREE from "three";
-import type { EditorSettings, HistogramData } from "../types/editor";
+import type { EditorSettings, HistogramData, PerformanceMode } from "../types/editor";
 import { useWebPreview } from "../editor/render/useWebPreview";
 import { IntaglioRenderer } from "../editor/render/IntaglioRenderer";
 import { createLinearSourceTexture, PhotoTextureLoader, type LinearSourceBuffer } from "../editor/render/sourceTexture";
@@ -140,6 +140,7 @@ const finalDisplayFragmentShader = `
 
 export default function ImagePlane({
   imageUrl,
+  performanceMode = "balanced",
   settings,
   gradeGraph,
   split = -1,
@@ -154,6 +155,7 @@ export default function ImagePlane({
   onOutputSize,
 }: {
   imageUrl: string;
+  performanceMode?: PerformanceMode;
   gradeGraph?: import("../types/document").GradeGraph;
   settings: EditorSettings;
   /** −1 off, 0…1 split position (before on the left), 2 full before. */
@@ -386,7 +388,17 @@ export default function ImagePlane({
     frameStats.target.dispose();
   }, [frameStats]);
 
-  const preview=useWebPreview(texture,settings,gradeGraph,fitRender.width,fitRender.height,!loupe && !pickingMaskColor && !maskOverlayPlateId,gl,invalidate);
+  // While panning, the interactive pass draws only the visible tile.
+  // A settled full image can be reused at every pan position at this zoom.
+  // Measure the displayed photo, not the quantized creative-effects buffer.
+  // A half-size view can already hold a full buffer but still needs filtering.
+  const fullWidth = loupe ? Math.round(loupe.layout.photo.width * dpr) : fitRender.width;
+  const fullHeight = loupe ? Math.round(loupe.layout.photo.height * dpr) : fitRender.height;
+  const previewSize = useMemo(() => ({ width: fullWidth, height: fullHeight }), [fullWidth, fullHeight]);
+  const preview = useWebPreview(
+    texture, settings, gradeGraph, previewSize, croppedSize, performanceMode,
+    !pickingMaskColor && !maskOverlayPlateId, !!loupe, gl, invalidate,
+  );
   const scheduleStats = (live:THREE.Texture|null) => {
     if (!onStatsUpdate) return;
     if (statsTimerRef.current) clearTimeout(statsTimerRef.current);
@@ -394,7 +406,7 @@ export default function ImagePlane({
       statsTimerRef.current = null;
       const previous = gl.getRenderTarget();
       let frame = finalTarget;
-      if (loupe) {
+      if (loupe && !live) {
         frameStats.renderer.render({ renderer: gl, sourceTexture: texture, settings, gradeGraph, target: frameStats.target, width: fitRender.width, height: fitRender.height });
         frame = frameStats.target;
       }
@@ -445,7 +457,7 @@ export default function ImagePlane({
     }
     state.gl.setRenderTarget(oldRenderTarget);
     scheduleStats(live);
-    const held = plan?.window ?? { x0: 0, y0: 0, x1: 1, y1: 1 };
+    const held = (!live && plan?.window) || { x0: 0, y0: 0, x1: 1, y1: 1 };
     if (materialRef.current) {
       materialRef.current.uniforms.uTexture.value = live??finalTarget.texture;
       materialRef.current.uniforms.uOriginalTexture.value = settings.compareTexture ?? previewTexture;

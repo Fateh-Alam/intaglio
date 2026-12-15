@@ -82,7 +82,7 @@ export const lessons: Lesson[] = [
       "In Edit, choose Create Virtual Copy before experimenting. Command+Shift+C copies edit settings and Command+Shift+V pastes them. In a text field, ordinary Command+C and Command+V work on the selected words.",
       "Photo opens Crop & Straighten. View takes you to panels, comparison, clipping, the histogram or full screen. Help contains Search Commands, Keyboard Shortcuts, Replay First Light and Creative Studio Tutorials.",
       "Press Command and comma to open Settings. Appearance switches between Glitch and Deadass and lets you choose a Dock icon. Under Workspace, try a grey surround, move the histogram or lower preview quality. These choices leave your exported pixels alone.",
-      "In Controls, tune Glitch sounds, trackpad taps and neutral colours. Reduce Motion simplifies First Light and skips the iris. The Guide tab lets you enlarge the text, resume lessons and replay First Light with or without its soundtrack.",
+      "In Controls, tune Glitch sounds, trackpad taps and neutral colours. With sound on, listen for different notes when you open a photo, apply a look, save a project or export. Deadass stays quiet. Reduce Motion simplifies First Light and skips the iris. The Guide tab lets you enlarge the text, resume lessons and replay First Light with or without its soundtrack.",
       "In Export, choose a format and size for new photos. Set quality for JPEG or WebP, or choose a PNG colour profile. Use last settings carries your previous choices to the next import. A saved project keeps its own export settings.",
       "Save your project before installing an update. Updates shows the current version and lets you choose automatic or manual checks. You can cancel while the file downloads. After verification begins, wait for Silvergrain to finish installing and restart."
     ], "Preview builds keep their own preferences and do not replace your existing file associations. If a recent item was moved or renamed, locate it in Finder and open it again."), mac: true },
@@ -254,6 +254,7 @@ export const lessons: Lesson[] = [
   style("films", "Choose a film stock", "Looks → Film stocks",
     "A stock is Silvergrain’s interpretation of a film’s color and contrast. Try several on the same photo so you can see which changes come from the film.", [
       "Open Looks and search by name, mood or subject. Hover over a stock to preview and move away to compare. Click to apply.",
+      "Star a film or recipe to keep it in Film Vault on this device. The stars remember your choices across photos. Open File → Contact Sheet to compare five of them with your current edit.",
       "Compare Portrait 400 on skin, Velvet 50 on foliage and Press 400 for black and white. With a night scene try Tungsten 800T and look at the shadows.",
       "In Edit → Look, lower the Film Amount to mix the stock with your own edit. Choose None in Film stocks to take the stock off without resetting the other sliders.",
       "Save your favorite treatment in Versions. Compare at Fit for color, then at 100% for texture. Expand Grain & halation under the applied stock to change Film grain and Film halo. These affect the whole edit, even if you later remove the stock."
@@ -270,6 +271,7 @@ export const lessons: Lesson[] = [
     "An effect is one treatment. A stack feeds the result of one treatment into the next. The left Effects library is separate from the grain and lens controls in Edit → Effects.", [
       "Search by name or choose a category. Hover over a thumbnail to preview or use its eye to hold a preview. Click the effect to add it. A preview alone won’t appear in a saved picture.",
       "Choose Photography and add Motion Blur. Expand its layer and hover over the four previews. Select Rush for a zoom or Swirl for rotation. Under Fine tune, use Keep centre sharp or choose an existing mask. Base resets the style while keeping opacity, the mask and any caption.",
+      "For a surprise, clear the Effects search and roll the die in Playground. Roll again for a different stack. Escape returns to your edit. Apply look keeps the result and Replace effects swaps out an existing stack. Undo reverses the whole change.",
       "Try Pixelate followed by Edge Glow. Expand each row in Applied effects. Make the pixels large enough to see and adjust Glow width. Opacity blends that layer with the picture beneath.",
       "Move Edge Glow up with the arrow. Now details can glow before the blocks form. Compare both orders. Use the eye to bypass one layer and double-click a slider to reset that value.",
       "Remove a layer with its trash control. Clear applied effects removes the stack. Save a version before clearing several layers or replacing them with a look."
@@ -329,28 +331,51 @@ export const lessons: Lesson[] = [
       "Try RGB parade to compare the channels side by side. Check every pixel measures the whole edited crop. On Mac, enable HDR · BT.2020 PQ to see levels in nits. Above 203 nits marks highlights above reference white. At the PQ limit the signal has no more headroom.",
       "Choose Vectorscope. Near the center is grey. Distance shows color intensity, and direction represents hue. Lower Saturation and watch the pattern draw inward. The gold line is a skin hue reference."
     ], "The live preview is sampled. A tiny highlight can escape the graph until you check every pixel. Check the photo as well, and keep natural variation in skin and lighting."),
-  words("titles", "Make a title card or caption", "Text → Title cards · T",
+  words("titles", "Make a title card or caption", "Text → Designs · T",
     "A title card arranges words in the frame. A layer is one independently editable piece of text. Try making a location card for a photograph from a trip.", [
       "Finish the crop. Press T and choose a title card. Opening title gives the scene a name, Subtitled frame carries dialogue, Location card places the scene, End credits lists contributors and Poster combines a larger composition. Try Field note for a travel title, Imprint for a caption on a dark label or Cover line for an open sky.",
-      "Select a row in Titles & captions or click the words on the image. Replace the text and choose a look. For credits, type roles in lowercase and names in capitals. Use two spaces between credits.",
+      "Open Layers or click the words on the image. Replace the text and choose Looks. For credits, type roles in lowercase and names in capitals. Use two spaces between credits.",
       "Use Add text for another line with independent placement. Use the eye to hide a layer. Extra layers can be deleted. Drag the text to move it. It snaps at the center. Use arrows to nudge, Shift for larger steps and Enter to edit.",
       "For a caption aim for at most two lines of 42 characters each. Check the length warning. Shorten the sentence or adjust Wrap width before shrinking the lettering."
     ], "Read the finished photo at phone size. If you have to zoom to read the location, shorten it or move it over a quieter area.", [
       ["Title cards", TITLE_CARDS.map(card => card.name).join(", ")],
       ...[...TITLE_LOOKS, ...CAPTION_LOOKS].map(look => [look.name, look.mood] as [string, string]),
     ]),
-  words("type", "Fine-tune type and spacing", "Text → Select a layer → Adjust",
+  words("type", "Fine-tune type and spacing", "Text → Layers → Type",
     "Set size and placement for readability first. Fine adjustments override the selected look. Reset to look gives you its starting style again.", [
-      "Choose a typeface. Condensed fits long titles into a narrow area, Sans is clean, Serif has finishing strokes and Mono gives letters equal width. Upload your own .woff2, .ttf or .otf font with the upload button.",
+      "Choose a typeface. Bebas Neue fits long titles into a narrow area. Try Newsreader for an italic headline or Geist Mono for equal letter widths. Add font embeds a .woff2, .ttf or .otf file in the project.",
       "Try Italic and the case buttons for as typed, capitals or title case. Set Size relative to the shorter edge of the photo. Weight sets thickness where the font supports it. Choose left, center or right alignment.",
-      "Increase Tracking to spread letters. Increase Leading for more space between lines. Under Place, choose Top, Middle, Lower third or Bottom. Wrap width sets where long lines break.",
-      "Choose Color against the picture. Under Finish, try Shadow for depth, Glow for a soft edge, Outline for contrast or Caption box for a busy background. Opacity fades the entire layer."
+      "Increase Tracking to spread letters. Increase Leading for more space between lines. Fit each line respects your manual breaks and shrinks long lines. Turn it off to wrap at the chosen width. Place snaps the words to nine positions, with sliders for exact adjustments.",
+      "Under Ink, tap a color from the photo. Try Shadow for depth, Glow for a soft edge, Outline for contrast or Caption box for a busy background. Opacity fades the entire layer."
     ], "Use one strong contrast aid first. If the font looks different after reopening, check the uploaded font and save a project with its assets before moving devices."),
-  words("watermark", "Frame, protect and credit an image", "Text → Frame and Watermark · Info",
+  words("sticker-sheet", "Cut your own sticker", "Text → Stickers",
+    "Firebird and the winking Noice! seal from First Light are editable. Try stamping your own two-line name over the garage wall.", [
+      "Choose Firebird and replace the two lines. Its hand-cut capitals and numbers work best with short words. Drag the round corner handles to resize and rotate. Hold Alt to move freely without snapping.",
+      "To try every sticker with your own words, select your text layer, open Stickers and turn on Use my words. Pick a treatment to apply it in place.",
+      "Drag the small lettering proof sideways to spread the letters. Drag up for an arch or down for a dip. Shape lets you dial in Bend and Slant or cut the lettering into a ticket, flower or seal.",
+      "In Ink, compare Die cut, Glitch, Echo, Relief and Fade. Change the face, edge and second ink separately. On a seal or ticket, edit the small line too. Clear the main text to keep just the shape.",
+      "Use the layer name above the field to expand the stack. Bring a layer forward, send it backward, lock it or duplicate it. Copy style and Paste style carry the treatment to another layer.",
+      "Save to sheet keeps an editable copy on this device. Sticker PNG saves just that layer on transparency. For an uploaded font, use PNG or save the full project."
+    ], "Add a second sticker from your sheet. Changing it should leave the first one alone. Undo a drag to check the original placement."),
+  words("film-posters", "Set a film poster", "Text → Director’s mode",
+    "A film poster gives different jobs to the biggest type, the shortest line and the smallest print. Start with the cast and title, then work down to the credits.", [
+      "Choose Redline for a tilted action title, Last orbit for widely spaced lettering or Sunday for a light italic. Each preview uses your photograph.",
+      "Select the cast, title, tagline, billing and release layers in turn. Replace the example copy. Click the words on the photo or double-click to type directly. Shift and Enter inserts a new line.",
+      "In Billing, type a role in lowercase and its name in capitals. Leave two spaces before the next role. Each line scales to fit. Change the role ink separately under Ink.",
+      "Lock a layer before auditioning another poster to hold its position and treatment. Check the full frame with the editing handles hidden by clicking away."
+    ], "Inspect the billing at the intended print size and check every example name before exporting."),
+  words("subtitles", "Time a subtitle track", "Text → Subtitles",
+    "A still uses one selected line of dialogue. A motion print can show several lines at different times, even without a moving effect.", [
+      "Write the subtitle and try a style on the photograph. The meter checks the longest line and the number of lines. Aim for two lines or fewer with up to 42 characters each.",
+      "Choose Start timing, set In and Out in seconds and use Add cue for the next line. Or import an SRT file to replace the track. Cues must be in order and cannot overlap.",
+      "Preview track plays the sequence on the photo. Gaps leave the frame clear. Select a cue to use it in a still. Style & position opens the shared caption layer.",
+      "Save SRT keeps the entire track. Export video prints the words into the MP4 for the chosen 3, 5, 8 or 12 seconds. Check Include titles and watermark first."
+    ], "Watch the change between two lines. If the second line appears too soon, move its In point later. A separate SRT keeps those timings editable."),
+  words("watermark", "Frame, protect and credit an image", "Text → Frame · Info",
     "A watermark is visible in the exported picture. Info stores notes about the photograph. A name in Info alone won’t place a credit on the image.", [
       "Try Cinema bars at 1.85, 2.00 or 2.39 for a wider visible frame, or None to remove them. Darken behind titles adds a gentle shadow near the bottom for readability.",
       "Show safe areas to check the inner 90% title frame and the 93% action frame. Keep essential words within the inner guide. These guides are editing aids. Cinema bars appear in the output.",
-      "Enable Add watermark and replace PROOF with the desired text. Pick a position and adjust Watermark size and Watermark opacity. Inspect a small export against both dark and bright areas.",
+      "Enable Add watermark and replace PROOF with the desired text. Pick a position or Repeat diagonally. Adjust Mark color, Watermark size and Watermark opacity. Inspect a small export against both dark and bright areas.",
       "On the left in Info, check dimensions, assign a Color label, then fill in Title, Caption, Creator, Copyright and comma-separated Keywords. Save the project to keep those notes."
     ], "Before sharing, open the exported picture. Check the visible credit and any required file metadata separately. A watermark can be cropped out, so keep your original and project."),
   ...Object.entries(LESSONS).map(([id, item]): Lesson => ({
@@ -364,6 +389,7 @@ export const lessons: Lesson[] = [
   })),
   files("proof", "Choose between five variations", "File → Proof sheet",
     "A proof sheet shows the same photograph with five variations of one control. It is useful when you keep moving a slider back and forth.", [
+      "To compare different films and recipes instead, open File → Contact Sheet. Frame 00 keeps your current edit. Use the menus below the other frames to swap looks. Stocks appear at full strength. Select a frame and choose Apply look, or press Escape to keep your edit.",
       "Choose a picture that is nearly finished and open Proof sheet. Under Select Variation choose Exposure (Brightness), Development (Contrast), Temperature, Grain Size or Halation.",
       "Wait for all five previews. Current is your starting edit. The other numbers are changes from it. For grain and halation the choices add to the existing setting.",
       "Look at just one detail across all five, such as a bright cheek. Click the variation you prefer to apply its value. Close the sheet without choosing to keep your starting point."
@@ -410,14 +436,14 @@ export const lessons: Lesson[] = [
       "Open Export video or use the movie control in Applied effects. Try 5 seconds, 720p and 24 fps. Length offers 3, 5, 8 or 12 seconds. More seconds slow a loop. Frame rate sets how many pictures play each second.",
       "Check the output dimensions. Size options are 720p, 1080p and 4K, based on the short edge and crop. Try 30 or 60 fps for smoother motion. Choose whether to include titles and watermark.",
       "Wait for the H.264 support check. Choose Export MP4 and keep the app open. You can cancel. Play the saved file through the join twice and look for a jump."
-    ], "If video is unavailable, use an enabled layer with Phase. For Dither select a non-diffusion method. If the device cannot encode that size, lower resolution and frame rate. This makes a loop from a still photograph."),
+    ], "If video is unavailable, use an enabled layer with Phase or a timed subtitle track. For Dither select a non-diffusion method. If the device cannot encode that size, lower resolution and frame rate. This makes a loop from a still photograph."),
   ...projects,
   project("postcard", "A black-and-white postcard", "Sample Photograph → Looks → Masks → Text → Export",
     "Make the wheel of the sample car stand out against the wall, then add a place and date. The same sequence works for a bicycle, a storefront or a travel photograph.", [
       "Open the sample, press L if needed and select Looks → Film stocks → Press 400. Press Y to check what happens to the green bodywork when color disappears. Close the split with Y.",
       "Try a 4:5 crop. Keep the wheel in the frame and some plain wall above the car for the title. Use Draw horizon along the window ledge if you want to level it.",
       "Choose Masks → Radial gradient. Move the oval over the wheel and resize it until it covers the tire. Raise Feather and lift Shadows only enough to see the rim. Use O to inspect the edge and hide the overlay again.",
-      "Choose Text → Location card. Replace the text with your own place and date or give this sample a fictional title. Try ‘Sunday drive’. Place the words against the wall, away from the window.",
+      "Choose Text → Designs → Location card. Replace the text with your own place and date or give this sample a fictional title. Try ‘Sunday drive’. Place the words against the wall, away from the window.",
       "Check legibility at Fit and inspect the tire at 100%. Save a project. Export a 2048 px copy and check it at the size you expect someone to view it."
     ], "If your eye goes straight to the title, reduce its size. If the tire looks cut out, soften the mask or lower Amount. Change one thing at a time."),
   help("troubleshoot", "Find a missing change", "Check the view, the active tool and the saved file",

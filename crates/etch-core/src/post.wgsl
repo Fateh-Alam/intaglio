@@ -388,8 +388,8 @@ fn preview_sample(uv: vec2<f32>) -> vec2<f32> {
   return uv;
 }
 
-fn peaking_tap(uv: vec2<f32>, linear: bool) -> vec4<f32> {
-  let c = at(uv);
+fn peaking_tap(uv: vec2<f32>, linear: bool, level: f32) -> vec4<f32> {
+  let c = textureSampleLevel(image, linear_clamp, uv, level);
   if (!linear) { return c; }
   return vec4(linear_to_srgb1(c.r), linear_to_srgb1(c.g), linear_to_srgb1(c.b), c.a);
 }
@@ -403,11 +403,16 @@ fn preview_tint(encoded: vec4<f32>, sampled: vec2<f32>, visible: vec2<f32>, line
   let flags = u32(post.preview_background.w);
   var peaked = encoded.rgb;
   if ((flags & 2u) != 0u) {
-    let pixel = 1.0 / vec2<f32>(textureDimensions(image));
+    // Compare the displayed pixel with neighbours at the same level.
+    // Comparing a mip average with full-size taps creates false edges.
+    let size = vec2<f32>(textureDimensions(image));
+    let footprint = fwidth(visible) * size;
+    let level = clamp(log2(max(footprint.x, footprint.y)), 0.0, f32(textureNumLevels(image) - 1u));
+    let pixel = exp2(level) / size;
     let dx = vec2(pixel.x, 0.0);
     let dy = vec2(0.0, pixel.y);
-    let around = peaking_tap(sampled + dx, linear) + peaking_tap(sampled - dx, linear)
-               + peaking_tap(sampled + dy, linear) + peaking_tap(sampled - dy, linear);
+    let around = peaking_tap(sampled + dx, linear, level) + peaking_tap(sampled - dx, linear, level)
+               + peaking_tap(sampled + dy, linear, level) + peaking_tap(sampled - dy, linear, level);
     let edge = abs(luma709(encoded.rgb - 0.25 * around.rgb));
     if (around.a > 3.99) {
       peaked = mix(encoded.rgb, vec3(0.0, 1.0, 0.86), smoothstep(0.035, 0.095, edge));
@@ -426,7 +431,7 @@ fn preview_tint(encoded: vec4<f32>, sampled: vec2<f32>, visible: vec2<f32>, line
 // Leave over-white highlights and out-of-sRGB components intact for ColorSync.
 @fragment
 fn fs_preview_extended(in: VsOut) -> @location(0) vec4<f32> {
-  let c = at(preview_sample(preview_uv(in)));
+  let c = textureSample(image, linear_clamp, preview_sample(preview_uv(in)));
   return vec4(mix(post.preview_background.rgb, c.rgb, c.a), 1.0);
 }
 
@@ -441,5 +446,7 @@ fn fs_preview_linear(in: VsOut) -> @location(0) vec4<f32> {
 fn fs_preview_encoded(in: VsOut) -> @location(0) vec4<f32> {
   let uv = preview_uv(in);
   let sampled = preview_sample(uv);
-  return composite_display(preview_tint(at(sampled), sampled, uv, false), post.preview_background.rgb);
+  // Settled previews have a mip chain built from the finished image.
+  let encoded = textureSample(image, linear_clamp, sampled);
+  return composite_display(preview_tint(encoded, sampled, uv, false), post.preview_background.rgb);
 }

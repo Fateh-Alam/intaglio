@@ -198,7 +198,7 @@ fn verify_release_download_without_installing() {
         })
     });
     let mut context = mock_context(noop_assets());
-    context.package_info_mut().version = "1.0.0-rc.2".parse().unwrap();
+    context.package_info_mut().version = "1.0.0-rc.12".parse().unwrap();
     context
         .config_mut()
         .plugins
@@ -343,7 +343,7 @@ fn check_disposable_installs(scratch: &Path) {
     feed["platforms"]["darwin-aarch64"]["url"] =
         json!("https://127.0.0.1:1/Silvergrain.app.tar.gz");
     let mut context = mock_context(noop_assets());
-    context.package_info_mut().version = "1.0.0-rc.11".parse().unwrap();
+    context.package_info_mut().version = "1.0.0-rc.12".parse().unwrap();
     context
         .config_mut()
         .plugins

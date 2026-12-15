@@ -12,6 +12,7 @@ import {
 import type { EditorSettings } from "../types/editor";
 
 export interface HistoryState {
+  overlays?: import("../types/document").OverlaySnapshot;
   id: string;
   timestamp: number;
   action: string;

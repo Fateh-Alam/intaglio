@@ -1,0 +1,102 @@
+.type-subs .type-looks {
+  margin: 12px 0 18px;
+}
+.type-subs .type-looks canvas {
+  aspect-ratio: 4.2;
+}
+.sub-deck {
+  background: var(--tile);
+  color: #fff4df;
+  padding: 13px;
+  border-radius: var(--round);
+  margin: 4px 0 12px;
+}
+.sub-track {
+  height: 24px;
+  position: relative;
+  background: repeating-linear-gradient(90deg, #ffffff25 0 1px, transparent 1px 5%) left bottom / 100% 4px
+    no-repeat;
+}
+.sub-track i,
+.sub-track b {
+  position: absolute;
+  top: 2px;
+  height: 14px;
+  border-radius: 4px;
+  background: #aaa6ab;
+  border-right: 2px solid var(--tile);
+}
+.sub-track i[data-on="true"] {
+  background: var(--pop, #ffa280);
+}
+.sub-track b {
+  background: #fff;
+  top: 0;
+  height: 100%;
+  width: 2px;
+  box-shadow: 0 0 5px #0008;
+}
+.type-subs .sub-deck .type-line {
+  margin: 9px 0 0;
+}
+.sub-deck button {
+  background: #fff0db;
+  color: #201c1c;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 680;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 11px;
+}
+.sub-deck output,
+.sub-times input {
+  font-variant-numeric: tabular-nums;
+}
+.sub-deck output {
+  font:
+    11px "Geist Mono",
+    monospace;
+}
+.sub-times {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 8px;
+  align-items: end;
+  margin-bottom: 8px;
+}
+.sub-times label {
+  min-width: 0;
+  font-size: 11px;
+  color: var(--ui-text-2);
+}
+.sub-times input {
+  margin-top: 4px;
+}
+.sub-list {
+  max-height: 175px;
+  overflow: auto;
+}
+.sub-list button {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 9px;
+  padding: 8px;
+  font-size: 12px;
+  border-radius: var(--round);
+}
+.sub-list button[aria-pressed="true"] {
+  background: var(--ui-control);
+  box-shadow: var(--scoop);
+}
+.sub-list code {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.sub-list span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

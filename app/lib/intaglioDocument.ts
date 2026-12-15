@@ -100,7 +100,7 @@ export async function createIntaglioDocument(input: DocumentAdapterInput): Promi
   }
 
   const watermarkPosition = positionForWatermark(input.watermark);
-  const embeddedFont = assets.find((asset) => asset.kind === "font");
+  const embeddedFont = assets.find((asset) => asset.kind === "font" && input.textOverlay.customFontName === `Intaglio-${asset.sha256.slice(0,12)}`) ?? assets.find(asset => asset.kind === "font");
   const textBlocks = [
     { id: "subtitle", role: "subtitle" as const, enabled: input.textOverlay.subtitleEnabled, text: input.textOverlay.subtitleText, x: 0.5 + input.textOverlay.subtitleX / 100, y: 1 - input.textOverlay.subtitleY / 100 },
     { id: "date", role: "date" as const, enabled: input.textOverlay.dateEnabled, text: [input.textOverlay.dateText, input.textOverlay.locationText].filter(Boolean).join(" · "), x: 0.5 + input.textOverlay.dateX / 100, y: 0.2 + input.textOverlay.dateY / 100 },
@@ -154,13 +154,15 @@ export async function createIntaglioDocument(input: DocumentAdapterInput): Promi
     ],
     overlays: {
       textBlocks,
-      titles: resolveTitles(input.textOverlay),
+      titles: JSON.parse(JSON.stringify(resolveTitles(input.textOverlay))),
       watermark: {
         enabled: input.watermark.enabled,
         text: input.watermark.text,
         x: watermarkPosition.x,
         y: watermarkPosition.y,
         anchor: input.watermark.position,
+        color: input.watermark.color ?? '#ffffff',
+        repeat: !!input.watermark.repeat,
         fontAssetId: null,
         fontFamily: "Inter",
         fontSize: input.watermark.size,

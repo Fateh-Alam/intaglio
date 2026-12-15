@@ -16,6 +16,7 @@ struct PreviewFlags<'a> {
     clip: bool,
     peaking: bool,
     comparison: Option<PreviewComparison<'a>>,
+    extended: bool,
 }
 
 fn preview(
@@ -26,7 +27,7 @@ fn preview(
     size: (u32, u32),
     flags: PreviewFlags<'_>,
 ) -> Vec<u8> {
-    let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+    let format = if flags.extended { WORKING_FORMAT } else { wgpu::TextureFormat::Rgba8UnormSrgb };
     let target = engine.device.create_texture(&wgpu::TextureDescriptor {
         label: Some("test viewport"),
         size: wgpu::Extent3d {
@@ -162,10 +163,10 @@ fn one_to_one_pans_across_an_oversized_source_without_resampling() {
         .collect();
     let photo = engine.upload_owned(width, height, bytes);
     let edit = PreparedEdit::from(&DevelopSettings::default());
-    let zoom = width as f32 / 160.0;
-    for center in [width / 4, width * 3 / 4] {
+    for (center, span) in [(width / 4, 160), (width * 3 / 4, 160), (width / 2, 4608)] {
+        if span > engine.device.limits().max_texture_dimension_2d { continue; }
         let camera = PreviewCamera {
-            zoom,
+            zoom: width as f32 / span as f32,
             cx: center as f32 / width as f32,
             inset: 1.0,
             ..PreviewCamera::default()
@@ -175,12 +176,12 @@ fn one_to_one_pans_across_an_oversized_source_without_resampling() {
             &photo,
             &edit,
             camera,
-            (160, 96),
+            (span, 96),
             PreviewFlags::default(),
         );
         let (rgba, _) = pixels.as_chunks::<4>();
         for (index, pixel) in rgba.iter().enumerate() {
-            let x = center - 80 + (index % 160) as u32;
+            let x = center - span / 2 + index as u32 % span;
             assert!(pixel[0].abs_diff(stripe(x)) <= 1, "{x}: {pixel:?}");
         }
     }
@@ -329,6 +330,131 @@ fn spatial_edits_on_a_visible_tile_match_the_full_frame() {
         worst <= 2,
         "the tile differs from the full frame by {worst}/255"
     );
+}
+
+// Compare a quarter-scale viewport against an independent 4×4 box average
+// of the actual encoded export tiles, never another render at preview size.
+fn quarter_scale_error(engine: &mut Engine, photo: &Photo, edit: &PreparedEdit) -> (f32, f32, u8) {
+    let (w, h) = edit.output_size(photo.width, photo.height);
+    assert_eq!((w % 4, h % 4), (0, 0));
+    let mut sums = vec![[0u16; 3]; (w * h / 16) as usize];
+    engine.export_tiles(photo, edit, [w, h], 2048, false, || false, |[x, y, width, height], bytes, stride| {
+        for row in 0..height {
+            let start = row as usize * stride;
+            for col in 0..width {
+                let sum = &mut sums[(((y + row) / 4) * (w / 4) + (x + col) / 4) as usize];
+                for channel in 0..3 {
+                    sum[channel] += u16::from(bytes[start + 4 * col as usize + channel]);
+                }
+            }
+        }
+        Ok(())
+    }).unwrap();
+    let mut measure = |refine_pixels| {
+        let camera = PreviewCamera { inset: 1.0, refine_pixels, ..Default::default() };
+        let rendered = preview(engine, photo, edit, camera, (w / 4, h / 4), PreviewFlags::default());
+        let (mut total, mut worst) = (0u64, 0u8);
+        for (pixel, sum) in rendered.chunks_exact(4).zip(&sums) {
+            for channel in 0..3 {
+                let error = pixel[channel].abs_diff(((sum[channel] + 8) / 16) as u8);
+                total += u64::from(error);
+                worst = worst.max(error);
+            }
+        }
+        (total as f32 / (3 * sums.len()) as f32, worst)
+    };
+    let (fast, _) = measure(0);
+    let (settled, worst) = measure(8 * 1024 * 1024);
+    (fast, settled, worst)
+}
+
+#[test]
+fn settled_extended_preview_filters_linear_values_above_white() {
+    let Some(mut engine) = engine() else { return };
+    let pixels = (0..64 * 64).flat_map(|i| {
+        let red = if i % 2 == 0 { 0.75 } else { 2.25 };
+        [red, 0.25, 0.75, 1.0].map(|c| half::f16::from_f32(c).to_bits())
+    }).collect();
+    let photo = engine.upload_extended(64, 64, pixels);
+    let edit = PreparedEdit::from(&DevelopSettings::default());
+    let camera = PreviewCamera { inset: 1.0, refine_pixels: 4096, ..Default::default() };
+    let view = preview(&mut engine, &photo, &edit, camera, (16, 16),
+        PreviewFlags { extended: true, ..Default::default() });
+    for pixel in view.chunks_exact(8) {
+        let red = half::f16::from_le_bytes([pixel[0], pixel[1]]).to_f32();
+        assert!((red - 1.5).abs() < 0.002, "linear highlight: {red}");
+    }
+}
+
+#[test]
+fn settled_peaking_uses_visible_edges_only() {
+    let Some(mut engine) = engine() else { return };
+    // Every 4×4 block has the same display average, even though its centre
+    // is white. Comparing filtered pixels to the full-size taps marks false edges.
+    let pixels = (0..64 * 64).flat_map(|i| {
+        let v = if (1..=2).contains(&(i % 4)) && (1..=2).contains(&(i / 64 % 4)) { 255 } else { 0 };
+        [v, v, v, 255]
+    }).collect();
+    let photo = engine.upload_owned(64, 64, pixels);
+    let edit = PreparedEdit::from(&DevelopSettings::default());
+    let camera = PreviewCamera { inset: 1.0, refine_pixels: 4096, ..Default::default() };
+    let view = preview(&mut engine, &photo, &edit, camera, (16, 16),
+        PreviewFlags { peaking: true, ..Default::default() });
+    for pixel in view.chunks_exact(4) {
+        assert!(pixel[..3].iter().all(|v| v.abs_diff(64) <= 1), "false edge: {pixel:?}");
+    }
+}
+
+#[test]
+fn settled_preview_grades_the_cropped_source_before_minifying() {
+    let Some(mut engine) = engine() else { return };
+    let pixels: Vec<_> = (0..512 * 256).flat_map(|i: u32| {
+        let (x, y) = (i % 512, i / 512);
+        let red = if (x + y).is_multiple_of(2) { 11 } else { 245 };
+        [red, (x / 2) as u8, y as u8, 255]
+    }).collect();
+    let photo = engine.upload(512, 256, &pixels);
+    engine.set_exposure(256, 128, &pixels[..256 * 128 * 4]).unwrap();
+    let mut settings = json!({
+        "crop": { "x": 0.25, "y": 0, "width": 0.5, "height": 1 },
+        "brightness": 0.6, "grain": 0.3, "halation": 0.4, "halationThreshold": 0.65, "halationRadius": 1.55,
+        "masks": [{ "id": "circle", "type": "radial", "blendMode": "ADD", "opacity": 1,
+            "params": { "center": { "x": 0.4, "y": 0.5 }, "radius": 0.33, "radiusX": 0.33, "radiusY": 0.33, "angle": 0, "feather": 0.2, "invert": false } }],
+        "adjustmentLayers": [{ "id": "mask", "opacity": 0.65, "maskIds": ["circle"], "params": { "brightness": -0.45 } }]
+    });
+    for stage in ["develop", "second", "creative"] {
+        match stage {
+            "second" => settings["secondExposure"] = json!({
+                "x": 0.04, "y": -0.02, "scale": 1.1, "angle": 14, "opacity": 0.55, "blend": "screen", "maskPlateId": "mask", "luminance": null, "feather": 0.3
+            }),
+            "creative" => settings["creativeEffects"] = json!([
+                { "effect": "dither", "size": 7, "opacity": 0.9, "maskPlateId": "mask" },
+                { "effect": "pixel-sort", "size": 9, "angle": 90, "opacity": 0.7 }
+            ]),
+            _ => {}
+        }
+        let edit = PreparedEdit::from(&serde_json::from_value::<DevelopSettings>(settings.clone()).unwrap());
+        assert_eq!(edit.preview_effects().full_frame, stage != "develop");
+        let (fast, idle, worst) = quarter_scale_error(&mut engine, &photo, &edit);
+        eprintln!("{stage} mean RGB error: interactive {fast}, settled {idle}, peak {worst}");
+        assert!(fast > 3.0 && idle < 1.0 && worst <= 3, "{stage}: {fast}, {idle}, {worst}");
+    }
+}
+
+#[test]
+#[ignore = "From crates/etch-core, run sips -s format png ../../public/demo.jpg --out target/firebird.png first"]
+fn settled_firebird_preview_matches_the_saved_photo() {
+    let mut engine = engine().expect("GPU required for the camera trial");
+    let rgba = image::open("target/firebird.png").unwrap().into_rgba8();
+    assert_eq!(rgba.dimensions(), (2000, 2500));
+    let photo = engine.upload_owned(2000, 2500, rgba.into_raw());
+    let settings = serde_json::from_value::<DevelopSettings>(json!({
+        "brightness": 0.65, "grain": 0.25, "halation": 0.4, "halationThreshold": 0.65,
+        "halationRadius": 1.55, "bloom": 0.3, "structure": 0.25,
+    })).unwrap();
+    let (fast, idle, peak) = quarter_scale_error(&mut engine, &photo, &PreparedEdit::from(&settings));
+    eprintln!("Firebird mean RGB error: interactive {fast}, settled {idle}, peak {peak}");
+    assert!(idle < fast && idle < 1.0, "{fast}, {idle}");
 }
 
 #[test]

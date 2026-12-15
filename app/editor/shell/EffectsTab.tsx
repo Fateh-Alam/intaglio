@@ -12,6 +12,7 @@ import { createLookLayers, STUDIO_GROUPS, STUDIO_LOOKS } from "../effects/studio
 import { EffectThumbnailRenderer } from "../effects/effectThumbnails";
 import { CreativeEffectsStack } from "../effects/CreativeEffectsStack";
 import { useShell } from "./useShell";
+import { Playground } from "./Playground";
 
 const destinations = [
   ["film", "Film", "film stocks"],
@@ -33,8 +34,8 @@ const aliases: Record<string, string> = {
 type Collection = "effects" | "looks";
 interface Item { id: string; name: string; group: string; layers: () => CreativeEffect[] }
 interface EffectPreview {
-  id: string;
-  source: "hover" | "eye";
+  item: Item;
+  source: "hover" | "eye" | "playground";
   settings: EditorSettings;
   held?: EffectPreview;
 }
@@ -88,7 +89,7 @@ function Thumbnail({ item, collection, renderer, onPointerEnter, onPointerLeave 
 
 /** Browse effects and Studio looks. Hover to preview, click to apply, or hold a preview with the eye. */
 export function EffectsTab({ onPhotoDestination }: { onPhotoDestination: (target: PhotoDestination) => void }) {
-  const { settings, updateSettings, imageSrc, rawSource, gradeGraph } = useEditorState();
+  const { settings, updateSettings, commitSettings, imageSrc, rawSource, gradeGraph } = useEditorState();
   const shell = useShell();
   const { focusEffectsSearch, setFocusEffectsSearch } = shell;
   const [collection, setCollection] = useState<Collection>("effects");
@@ -139,7 +140,7 @@ export function EffectsTab({ onPhotoDestination }: { onPhotoDestination: (target
     const active = previewRef.current?.settings;
     if (active) setPreview((current) => (current === active ? null : current));
     previewRef.current = null;
-  }, [settings, setPreview]);
+  }, [settings, imageSrc, rawSource, setPreview]);
 
   useEffect(() => {
     resultsRef.current?.scrollTo(0, 0);
@@ -175,11 +176,20 @@ export function EffectsTab({ onPhotoDestination }: { onPhotoDestination: (target
   };
 
   const activePreview = preview?.settings === shell.preview ? preview : null;
+  const playground = activePreview?.source === "playground" ? activePreview : null;
+  // The crop view and a fully covered After view both hide the proposed stack.
+  // Check again on Apply because the comparison can change after a roll.
+  const playgroundBlock = shell.cropDraft?.imageUrl === imageSrc ? "Apply or cancel the crop to preview a look."
+    : shell.compare === "before" ? "Turn off Before to preview a look."
+    : shell.compare === "split" && shell.splitPosition >= 1 ? "Move the divider left to preview a look."
+    : null;
   const heldPreview = activePreview?.source === "eye" ? activePreview : activePreview?.held;
   const showPreview = (item: Item, source: EffectPreview["source"]) => {
+    // Keep the roll on the canvas while the pointer crosses thumbnails.
+    if (playground && source === "hover") return;
     const layers = item.layers();
     const candidate = { ...settings, creativeEffects: replaceStack ? layers : [...settings.creativeEffects, ...layers] };
-    const next = { id: item.id, source, settings: candidate, held: source === "hover" ? heldPreview : undefined };
+    const next = { item, source, settings: candidate, held: source === "hover" ? heldPreview : undefined };
     previewRef.current = next;
     shell.setPreview(candidate);
     setEffectPreview(next);
@@ -188,7 +198,8 @@ export function EffectsTab({ onPhotoDestination }: { onPhotoDestination: (target
   const shortcuts = collection === "effects" && (!category || category === photography)
     ? destinations.filter(([, name, terms]) => (name + " " + terms).toLowerCase().includes(query.trim().toLowerCase()))
     : [];
-  const empty = !shortcuts.length && !Object.keys(groups).length;
+  const showPlayground = imageSrc && !category && "playground".includes(query.trim().toLowerCase());
+  const empty = !showPlayground && !shortcuts.length && !Object.keys(groups).length;
 
   return (
     <div className="sg-effects flex h-full flex-col" onKeyDown={(event) => {
@@ -235,6 +246,20 @@ export function EffectsTab({ onPhotoDestination }: { onPhotoDestination: (target
       <div className="sg-effect-body relative min-h-0 flex-1">
         <div ref={resultsRef} role="list" aria-label="Effect results" className="ui-scroll h-full overflow-y-auto px-2"
           style={{ paddingBottom: resultPadding, scrollPaddingBottom: resultPadding }}>
+          {showPlayground && <Playground
+            key={imageSrc}
+            looks={LOOK_ITEMS}
+            current={playground?.item}
+            blocked={playgroundBlock}
+            replacesStack={hasAppliedEffects && replaceStack}
+            onRoll={(item) => showPreview(item, "playground")}
+            onCancel={() => clearPreview()}
+            onApply={() => {
+              if (playgroundBlock || !playground || playground !== previewRef.current) return;
+              clearPreview();
+              commitSettings({ creativeEffects: playground.settings.creativeEffects }, `Playground: ${playground.item.name}`);
+            }}
+          />}
           {!!shortcuts.length && <div className="grid grid-cols-[minmax(0,1.36fr)_minmax(0,1fr)] gap-1.5 px-1 pb-2 pt-1" role="group" aria-label="Photo shortcuts">
             {shortcuts.map(([target, name]) => (
               <button key={target} type="button"
@@ -249,8 +274,8 @@ export function EffectsTab({ onPhotoDestination }: { onPhotoDestination: (target
               <div className="sg-task-label bg-[var(--ui-panel)] px-1.5 py-2 text-[10.5px] font-medium uppercase tracking-[0.08em] text-[var(--ui-text-3)] md:sticky md:top-0 md:z-10">{group}</div>
               {items.map((item) => {
                 const added = collection === "effects" && inStack.has(item.id);
-                const active = activePreview?.id === item.id;
-                const held = heldPreview?.id === item.id;
+                const active = activePreview?.item === item;
+                const held = heldPreview?.item === item;
                 return (
                   <div key={item.id} role="listitem" data-preview={active || undefined} className={`flex items-center gap-1 rounded-[9px] pr-1 transition-colors ${active ? "bg-[var(--ui-accent-soft)]" : "hover:bg-white/[0.05]"}`}>
                     <button type="button" onClick={() => add(item)} className="sg-effect-name ui-focus flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-[9px] p-1.5 text-left">
@@ -260,7 +285,7 @@ export function EffectsTab({ onPhotoDestination }: { onPhotoDestination: (target
                         }}
                         onPointerLeave={() => {
                           const current = previewRef.current;
-                          if (current?.source === "hover" && current.id === item.id) clearPreview(current.held);
+                          if (current?.source === "hover" && current.item === item) clearPreview(current.held);
                         }} />
                       <span className="min-w-0 flex-1">
                         <span className="line-clamp-2 text-[13px] font-medium leading-snug text-[var(--ui-text)]">{item.name}</span>

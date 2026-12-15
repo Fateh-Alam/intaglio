@@ -131,7 +131,14 @@ test("crop and straighten remain identical on save, reopen and export with a bru
   await page.getByRole("button", { name: "Redo", exact: true }).click();
 
   await page.getByRole("button", { name: "File", exact: true }).click();
-  const saving = page.waitForEvent("download");
+  const saving = Promise.race([
+    page.waitForEvent("download", { timeout: 20000 }),
+    page.waitForEvent("dialog").then(async dialog => {
+      const message = dialog.message();
+      await dialog.dismiss();
+      throw new Error("Project save failed: " + message);
+    }),
+  ]);
   await page.getByRole("menuitem", { name: /^Save as Project/ }).click();
   const archive = await readFile((await (await saving).path())!);
   const entries = unzipSync(archive);

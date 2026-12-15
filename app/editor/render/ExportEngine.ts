@@ -5,7 +5,7 @@ import { IntaglioRenderer } from './IntaglioRenderer';
 import { EditorSettings } from '../../types/editor';
 import type { TextOverlaySettings } from '../../components/CinematicTextOverlay';
 import type { WatermarkSettings } from '../../types/editor';
-import { ensureOverlayFonts, renderOverlayBand, renderOverlays } from './overlayCompositor';
+import { ensureOverlayFonts, overlayAspect, renderOverlayBand, renderOverlays } from './overlayCompositor';
 import { encodeCanvasWasm } from './wasmCodecs';
 import { hasCreativeEffects } from '../effects/settings';
 import { cropSize } from '../../lib/cropGeometry';
@@ -110,6 +110,7 @@ export class ExportEngine {
       try { return await this.exportImage(full,settings,options,false); }
       finally { full.dispose(); }
     }
+    const aspect = overlayAspect(original ?? { width: imgWidth, height: imgHeight }, settings.crop);
     if (!isDesktopApp() && navigator.gpu && !usesTouchControls() && !options.tileInfo && !options.maxTileSize) {
       try {
         const {webDevelop} = await import("./webDevelop");
@@ -117,7 +118,7 @@ export class ExportEngine {
         if (canvas) {
           if (options.overlays) {
             await ensureOverlayFonts(options.overlays);
-            renderOverlays(canvas.getContext("2d")!, targetWidth,targetHeight,options.overlays);
+            renderOverlays(canvas.getContext("2d")!, targetWidth, targetHeight, options.overlays, aspect);
           }
           throwIfCancelled(options.signal);
           const result = await this.encode(canvas,options.format,options.quality ?? .92);
@@ -147,7 +148,7 @@ export class ExportEngine {
 
     // Check if tiling is needed
     if (targetWidth > maxTextureSize || targetHeight > maxTextureSize) {
-      return this.exportTiled(sourceTexture, settings, options, targetWidth, targetHeight, maxTextureSize);
+      return this.exportTiled(sourceTexture, settings, options, targetWidth, targetHeight, maxTextureSize, aspect);
     }
 
     const renderCanvas = this.renderRegion(sourceTexture, settings, options, targetWidth, targetHeight);
@@ -160,7 +161,7 @@ export class ExportEngine {
     if (options.overlays) {
       await ensureOverlayFonts(options.overlays);
       throwIfCancelled(options.signal);
-      renderOverlays(exportContext, targetWidth, targetHeight, options.overlays);
+      renderOverlays(exportContext, targetWidth, targetHeight, options.overlays, aspect);
     }
 
     const quality = options.quality ?? 0.92;
@@ -209,7 +210,8 @@ export class ExportEngine {
     options: ExportOptions,
     totalWidth: number,
     totalHeight: number,
-    maxSize: number
+    maxSize: number,
+    aspect: number,
   ): Promise<Blob> {
     const baseline = Math.min(128, Math.max(32, Math.ceil(Math.max(totalWidth, totalHeight) * 0.002)));
     const source = dimensionsFromRenderInput(sourceTexture);
@@ -283,7 +285,7 @@ export class ExportEngine {
           stitchCtx.drawImage(tileImg, leftOverlap, topOverlap, coreW, coreH, coreX, bands ? 0 : coreY, coreW, coreH);
         }
         if (bands) {
-          if (options.overlays) renderOverlayBand(stitchCtx, totalWidth, totalHeight, coreY, options.overlays);
+          if (options.overlays) renderOverlayBand(stitchCtx, totalWidth, totalHeight, coreY, options.overlays, aspect);
           await bands.append(stitchCanvas);
         }
         // Yield to input and to the cancel action between rows of tiles.
@@ -291,7 +293,7 @@ export class ExportEngine {
       }
       throwIfCancelled(options.signal);
       if (bands) return bands.finish();
-      if (options.overlays) renderOverlays(stitchCtx, totalWidth, totalHeight, options.overlays);
+      if (options.overlays) renderOverlays(stitchCtx, totalWidth, totalHeight, options.overlays, aspect);
       return await this.encode(stitchCanvas, options.format, quality);
     } finally { stitchCanvas.width = stitchCanvas.height = 1; }
   }

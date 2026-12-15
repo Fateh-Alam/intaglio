@@ -147,12 +147,17 @@ export function rotateMasks(masks: MaskLayer[], angle: number, aspect: number): 
       return { ...mask, params: { ...mask.params, start: rotatePhotoPoint(g.start, angle, aspect), end: rotatePhotoPoint(g.end, angle, aspect) } };
     }
     if (mask.type === "brush") {
-      return { ...mask, params: { ...mask.params,
-        selection: mask.params.selection ? {...mask.params.selection, angle: mask.params.selection.angle + angle} : undefined,
-        strokes: mask.params.strokes.map((stroke) => ({
-        ...stroke,
-        points: stroke.points.map((point) => ({ ...point, ...rotatePhotoPoint(point, angle, aspect) })),
-      })) } };
+      // A painted brush has no selection map. Keep the field absent so a
+      // rotated mask remains valid JSON in the document and its undo history.
+      const { selection, strokes, ...rest } = mask.params;
+      return { ...mask, params: {
+        ...rest,
+        ...(selection && { selection: { ...selection, angle: selection.angle + angle } }),
+        strokes: strokes.map(stroke => ({
+          ...stroke,
+          points: stroke.points.map(point => ({ ...point, ...rotatePhotoPoint(point, angle, aspect) })),
+        })),
+      } };
     }
     return mask;
   });

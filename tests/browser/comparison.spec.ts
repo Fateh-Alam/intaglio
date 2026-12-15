@@ -15,6 +15,8 @@ test("a snapshot captures the edit and stays independent of Before and later edi
   await page.getByText("Open Photograph", { exact: true }).click();
   await (await chooser).setFiles({ name: "comparison.png", mimeType: "image/png", buffer: Buffer.from(png, "base64") });
 
+  // The canvas mounts before the image has decoded and reported its bounds.
+  await expect(page.getByTestId("photo-frame")).toBeVisible();
   const pixel = (x: number) => page.locator("#main-editor-canvas canvas").evaluate((canvas: HTMLCanvasElement, x) => {
     const photo = document.querySelector('[data-testid="photo-frame"]')!.getBoundingClientRect();
     const viewport = canvas.getBoundingClientRect();

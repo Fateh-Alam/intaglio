@@ -68,8 +68,12 @@ test("halation, type and exposure additions are reachable from Photography", asy
   await expect(page.getByRole("slider", { name: "Halation", exact: true })).toHaveAttribute("aria-valuenow", "1.22");
   await browse.click();
   await results.getByRole("button", { name: "Text", exact: true }).click();
-  for (const name of ["Imprint", "Cover line", "Field note"])
+  const textTools = page.getByRole("navigation", { name: "Text workspace" });
+  for (const name of ["Imprint", "Cover line", "Field note"]) {
+    await textTools.getByRole("button", { name: "Designs" }).click();
     await page.getByRole("button", { name: new RegExp("^Apply " + name) }).click();
+    await expect(textTools.getByRole("button", { name: "Layers" })).toHaveAttribute("aria-pressed", "true");
+  }
   await page.goto("/editor?sample=1");
   await browse.click();
   await results.getByRole("button", { name: "Double Exposure", exact: true }).click();

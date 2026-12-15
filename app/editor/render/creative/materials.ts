@@ -75,12 +75,12 @@ export const materials = {
   `,
   "chevron-prism": `
     vec2 q=rot(p,a)/width;
-    float zig=abs(fract(q.y*0.62)-0.5);
-    float x=fract(q.x+zig)-0.5;
-    return glassSample(rot(vec2(x*2.0,sign(fract(q.y*0.62)-0.5)*x*0.65),-a),exp(-abs(x)*39.0)*0.5,x*0.78,1.6);
+    float row=fract(stableCell(vec2(q.y*0.62)).x)-0.5;
+    float x=fract(stableCell(vec2(q.x+abs(row))).x)-0.5;
+    return glassSample(rot(vec2(x*2.0,sign(row)*x*0.65),-a),exp(-abs(x)*39.0)*0.5,x*0.78,1.6);
   `,
   "seedy-bubbles": `
-    vec2 q=rot(p,a)/width;
+    vec2 q=stableCell(rot(p,a)/width);
     vec2 id=floor(q), h=hash2(id);
     vec2 f=fract(q)-(0.2+h*0.6);
     float r=0.10+0.22*hash(id+9.0);

@@ -4,7 +4,7 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import { IconChevronDown } from "@tabler/icons-react";
 import { readPreference, writePreference } from "./storage";
 import { isDesktopApp, syncInterfaceMenu } from "../lib/platform";
-import { ControlFeedback, type FeedbackOptions } from "./feedback";
+import { bindEditorFeedback, ControlFeedback, type FeedbackOptions } from "./feedback";
 import { flag, setFlag } from "./localPreferences";
 import { ModeMark } from "./ModeMark";
 import { Popover } from "./Popover";
@@ -33,7 +33,7 @@ export function useInterface() {
   const [feedback] = useState(() => new ControlFeedback());
   useEffect(() => {
     if (mode) void syncInterfaceMenu(mode === "tactile");
-    if (mode === "tactile") return () => feedback.dispose();
+    if (mode === "tactile") return bindEditorFeedback(feedback);
   }, [mode, feedback]);
   const choose = React.useCallback((value: InterfaceMode) => {
     if (value === "classic") feedback.dispose();

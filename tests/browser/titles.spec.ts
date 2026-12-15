@@ -61,7 +61,18 @@ test("title cards export exactly where they preview, move by dragging, and survi
   await expect(handle).toBeVisible();
   await expect(page.getByRole("button", { name: "Hide Title" })).toBeVisible();
 
-  // The export draws the title inside the bounds the on-photo handle shows, and leaves the wall alone.
+  // The unedited side excludes the entire overlay, including editing guides.
+  const overlay = page.locator("#text-overlay-container");
+  await handle.focus();
+  await page.keyboard.press("\\");
+  await expect(overlay).toBeHidden();
+  await page.keyboard.press("y");
+  await expect(overlay).toBeVisible();
+  await expect(overlay).toHaveCSS("clip-path", /inset\(.*50%\)/);
+  await page.keyboard.press("y");
+  await expect(overlay).toHaveCSS("clip-path", "none");
+
+  // The export draws the title inside the same bounds as the handle.
   const bounds = await titleBounds(page);
   const titled = await exportPng(page);
   expect(await regionDiff(page, plain, titled, bounds)).toBeGreaterThan(12);

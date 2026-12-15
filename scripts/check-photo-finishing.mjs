@@ -233,21 +233,114 @@ async function checkPhoto(name) {
   } finally { texture.dispose(); engine.dispose(); }
 }
 
+// Mount the actual editor overlay at a fractional fitted crop size. Verify
+// the canvas against the same unrounded geometry at export resolution.
+async function checkLiveOverlay() {
+  const { DEFAULT_TITLES, DEFAULT_WATERMARK, renderOverlays, ensureOverlayFonts, mountStage } = window.api;
+  const host = document.createElement("div");
+  const width = 256.1, height = width * 1369 / 2080;
+  host.style.cssText = "position:relative;width:" + width + "px;height:" + height + "px";
+  document.body.append(host);
+  const stage = mountStage(host);
+  const paint = (input, zoom = 1) => {
+    host.style.transform = "scale(" + zoom + ")";
+    stage.update({ ...input, width, height, zoom });
+    const canvas = host.querySelector("canvas");
+    canvas.style.width = canvas.style.height = "100%";
+    return canvas;
+  };
+  const settle = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  const entered = { ...DEFAULT_TITLES.layers[0], text: "No rain through the city", enabled: true,
+    size: .046, maxWidth: .24, look: "arrival", overrides: { weight: 400, tracking: .04, shadow: 0 } };
+  const input = (layers, watermark = DEFAULT_WATERMARK) => ({ text: { titles: { ...DEFAULT_TITLES, layers } }, watermark });
+  function ink(canvas) {
+    const { width, height } = canvas;
+    const data = canvas.getContext("2d").getImageData(0, 0, width, height).data;
+    let left = width, top = height, right = 0, bottom = 0;
+    for (let i = 0; i < width * height; i++) {
+      if (data[i * 4 + 3] < 80) continue;
+      left = Math.min(left, i % width); right = Math.max(right, i % width);
+      top = Math.min(top, Math.floor(i / width)); bottom = Math.max(bottom, Math.floor(i / width));
+    }
+    if (right <= left || bottom <= top) throw Error("Missing overlay");
+    return [(right - left + 1) / width, (bottom - top + 1) / height];
+  }
+  const current = input([entered]);
+  const mark = input([], { ...DEFAULT_WATERMARK, enabled: true, text: "SILVERGRAIN STUDIO", position: "center", opacity: 1 });
+  const load = document.fonts.load.bind(document.fonts);
+  let release, delayed = false;
+  const pending = new Promise(resolve => { release = resolve; });
+  try {
+    await Promise.all([ensureOverlayFonts(current), ensureOverlayFonts(mark)]);
+    // Finish a previous typeface request after a newer title is on screen.
+    document.fonts.load = (font, text) => {
+      if (!font.includes("Bebas")) return load(font, text);
+      delayed = true;
+      return pending;
+    };
+    paint(input([{ ...DEFAULT_TITLES.layers[0], enabled: true }]));
+    await settle();
+    const live = paint(current);
+    await settle();
+    const original = live.toDataURL();
+    release([]);
+    await settle();
+    if (!delayed || live.toDataURL() !== original) throw Error("A stale font request repainted an older title");
+    const report = {};
+    for (const [name, overlay] of [["title", current], ["watermark", mark]]) {
+      const target = document.createElement("canvas");
+      target.width = 2080; target.height = 1369;
+      renderOverlays(target.getContext("2d"), target.width, target.height, overlay);
+      const expected = ink(target);
+      for (const zoom of [1, 2]) {
+        const canvas = paint(overlay, zoom);
+        await settle();
+        if (canvas.width !== Math.round(width * zoom)) throw Error("Zoom did not resize the overlay");
+        const actual = ink(canvas);
+        const drift = actual.map((v, i) => Math.abs(v - expected[i]));
+        if (drift[0] > .01 || drift[1] > .012) throw Error(name + " drift " + JSON.stringify({ actual, expected }));
+        report[name + zoom] = drift;
+      }
+    }
+    return report;
+  } finally {
+    release([]);
+    document.fonts.load = load;
+    stage.unmount();
+    host.remove();
+  }
+}
+
 const bundle = await build({
+  // TitleStage imports the interface context and its mode icon stylesheet.
+  // Give esbuild a virtual output directory for these separate JS/CSS files.
+  outdir: "finishing-proof",
   stdin: {
     resolveDir: process.cwd(),
     contents: `
+      import { createElement } from "react";
+      import { createRoot } from "react-dom/client";
+      import { flushSync } from "react-dom";
+      import { TitleStage } from "./app/editor/text/TitleStage";
+      import { renderOverlays, ensureOverlayFonts } from "./app/editor/render/overlayCompositor";
+      function mountStage(host) {
+        const root = createRoot(host);
+        return {
+          update: props => flushSync(() => root.render(createElement(TitleStage, props))),
+          unmount: () => root.unmount(),
+        };
+      }
       import { ExportEngine } from "./app/editor/render/ExportEngine";
       import { loadImageTexture } from "./app/editor/render/sourceTexture";
       import { DEFAULT_SETTINGS, DEFAULT_WATERMARK, WATERMARK_POSITIONS } from "./app/editor/pageTypes";
       import { DEFAULT_TITLES } from "./app/editor/text/titleModel";
       import { layoutLayer } from "./app/editor/text/titleEngine";
       import { cropWithRatio, dragCrop, constrainStraightenedCrop, horizonCorrection } from "./app/lib/cropGeometry";
-      window.api = { ExportEngine, loadImageTexture, DEFAULT_SETTINGS, DEFAULT_WATERMARK, WATERMARK_POSITIONS,
+      window.api = { mountStage, renderOverlays, ensureOverlayFonts, ExportEngine, loadImageTexture, DEFAULT_SETTINGS, DEFAULT_WATERMARK, WATERMARK_POSITIONS,
         DEFAULT_TITLES, layoutLayer, cropWithRatio, dragCrop, constrainStraightenedCrop, horizonCorrection };
     `,
   },
-  bundle: true, write: false, format: "esm", platform: "browser",
+  bundle: true, jsx: "automatic", write: false, format: "esm", platform: "browser",
   define: { "process.env.NODE_ENV": '"production"' },
 });
 const browser = await chromium.launch({ args: ["--use-angle=metal"] });
@@ -272,7 +365,7 @@ try {
     const path = url.pathname;
     if (path === "/") return route.fulfill({ contentType: "text/html",
       body: '<!doctype html><link rel="stylesheet" href="/fonts/editor.css"><script type="module" src="/run.js"></script>' });
-    if (path === "/run.js") return route.fulfill({ contentType: "text/javascript", body: bundle.outputFiles[0].text });
+    if (path === "/run.js") return route.fulfill({ contentType: "text/javascript", body: bundle.outputFiles.find(file => file.path.endsWith(".js")).text });
     if (path === "/photo.png") return route.fulfill({ contentType: "image/png", body: photo });
     if (path === "/squoosh_png_bg.wasm") return route.fulfill({
       contentType: "application/wasm", path: "node_modules/@jsquash/png/codec/pkg/squoosh_png_bg.wasm" });
@@ -288,6 +381,7 @@ try {
   // Playwright fulfills all requests from this process. No listening socket.
   await page.goto("http://localhost/");
   await page.waitForFunction(() => window.api, null, { timeout: 5000 });
+  console.log("Live overlay size error, as share of frame", await page.evaluate(checkLiveOverlay));
   for (const [name, path] of samples) {
     photo = await sharp(path).resize(512, 512, { fit: "inside", withoutEnlargement: true }).png().toBuffer();
     const result = await page.evaluate(checkPhoto, name);

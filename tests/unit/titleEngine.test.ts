@@ -19,6 +19,20 @@ describe("title layout", () => {
     expect(large.bounds.y1).toBeCloseTo(small.bounds.y1, 5);
   });
 
+  it("keeps line breaks and credit fitting stable with pixel-rounded type measurements", () => {
+    const rounded: Measure = (text, font) => Math.round(measure(text, font));
+    for (const item of [
+      layer({ text: "No rain through the city", size: .046, maxWidth: .24, overrides: { tracking: .04 } }),
+      layer({ kind: "credits", text: "directed by JANE DOE  music by SAM ROE", size: .08, maxWidth: .5 }),
+    ]) {
+      const preview = layoutLayer(item, 256.1, 256.1 * 1369 / 2080, rounded);
+      const saved = layoutLayer(item, 2080, 1369, rounded);
+      expect(preview.lines.map(line => line.chars)).toEqual(saved.lines.map(line => line.chars));
+      expect(preview.bounds.x0).toBeCloseTo(saved.bounds.x0, 5);
+      expect(preview.bounds.y1).toBeCloseTo(saved.bounds.y1, 5);
+    }
+  });
+
   it("counts tracking between letters but not after the last one", () => {
     expect(trackedWidth("ABC", "10px x", 2, measure)).toBe(15 + 4);
   });

@@ -1,3 +1,5 @@
+import { hasInk } from "./stickers";
+
 /**
  * Titles and captions: the document model.
  *
@@ -5,8 +7,8 @@
  * looks identical on screen, in a 1080 px proof and in a 60 MP export.
  */
 
-export type FontKey = "condensed" | "sans" | "serif" | "mono" | `custom:${string}`;
-export type TextCase = "none" | "upper" | "title";
+export type FontKey = "firebird" | "book" | "display" | "plex" | "condensed" | "sans" | "serif" | "mono" | `custom:${string}`;
+export type TextCase = "none" | "lower" | "upper" | "title";
 export type TitleKind = "title" | "caption" | "dateline" | "credits" | "text";
 export type TitleAlign = "left" | "center" | "right";
 
@@ -43,7 +45,20 @@ export interface TitleLook {
   scrimColor: string;
 }
 
+export type Finish = "solid" | "firebird" | "vinyl" | "echo" | "hollow" | "gradient" | "lift" | "glitch";
+export type Cut = "none" | "seal" | "burst" | "flower" | "oval" | "ticket" | "tape" | "label" | "frame" | "heart" | "spark" | "sun" | "aperture" | "arrow" | "speech" | "postage";
 export interface LayerOverrides {
+  accent?: string;
+  shadowColor?: string;
+  glowColor?: string;
+  outlineColor?: string;
+  plateColor?: string;
+  finish?: Finish;
+  secondary?: string;
+  edge?: string;
+  depth?: number;
+  slant?: number;
+  bend?: number;
   font?: FontKey;
   weight?: number;
   italic?: boolean;
@@ -74,6 +89,17 @@ export interface TitleLayer {
   maxWidth: number;
   opacity: number;
   overrides: LayerOverrides;
+  rotation?: number;
+  fit?: boolean;
+  locked?: boolean;
+  cut?: Cut;
+  rim?: string;
+  label?: string;
+  exampleTitle?: string;
+  cues?: import("./subtitles").Cue[];
+  selectedCue?: number;
+  paper?: string;
+  border?: number;
 }
 
 export type MatteRatio = 0 | 1.85 | 2 | 2.39;
@@ -144,6 +170,12 @@ export function findLook(id: string, kind: TitleKind): TitleLook {
 }
 
 export interface ResolvedStyle {
+  finish: Finish;
+  secondary: string;
+  edge: string;
+  depth: number;
+  slant: number;
+  bend: number;
   font: FontKey;
   weight: number;
   italic: boolean;
@@ -166,6 +198,7 @@ export interface ResolvedStyle {
 export function resolveStyle(layer: TitleLayer): ResolvedStyle {
   const base = findLook(layer.look, layer.kind);
   const resolved: ResolvedStyle = {
+    finish: "solid", secondary: "#ff5325", edge: "#fff1d4", depth: .09, slant: 0, bend: 0,
     font: base.font, weight: base.weight, italic: base.italic, textCase: base.textCase, tracking: base.tracking,
     leading: base.leading, color: layer.kind === "dateline" ? base.accent : base.color, accent: base.accent,
     shadow: base.shadow, shadowColor: base.shadowColor, glow: base.glow, glowColor: base.glowColor,
@@ -202,7 +235,7 @@ export const DEFAULT_TITLES: TitleDocument = {
 };
 
 export function hasVisibleTitles(document: TitleDocument): boolean {
-  return document.matte.ratio > 0 || document.layers.some((layer) => layer.enabled && layer.text.trim().length > 0);
+  return document.matte.ratio > 0 || document.layers.some(hasInk);
 }
 
 /** Minimal shape of the legacy single-style text settings, for migration. */
@@ -313,7 +346,7 @@ export function matteFraction(aspect: number, ratio: number): number {
 }
 
 /** Cinema bars suit landscape frames; on portraits they would swallow the photo. */
-const cinemaRatio = (aspect: number): MatteRatio => (aspect >= 1.3 ? 2.39 : 0);
+const cinemaRatio = (aspect: number): MatteRatio => (aspect >= 1.3 && aspect <= 2.06 ? 2.39 : 0);
 
 type LayerPlan = Partial<Omit<TitleLayer, "id" | "kind" | "text">>;
 
@@ -324,15 +357,49 @@ function plan(document: TitleDocument, layers: Record<string, LayerPlan>, frame:
     ...document,
     ...frame,
     layers: document.layers.map((layer) => {
+      if (layer.locked) return layer;
+      if (layer.id.startsWith("director-")) return {...layer,enabled:false};
       const change = layers[layer.id];
-      if (!change) return layer.kind === "text" ? layer : { ...layer, enabled: false };
+      if (!DEFAULT_LAYERS.some(item => item.id === layer.id)) return layer;
+      if (!change) return { ...layer, label:undefined, enabled: false };
       const look = layer.kind === "caption" ? (change.look ?? layer.look) : (change.look ?? lead);
-      return { ...layer, ...change, look, enabled: true, overrides: change.overrides ?? {} };
+      return { ...layer, label:undefined, cut: "none", rotation: 0, fit: false, ...change, look, enabled: true, overrides: change.overrides ?? {} };
     }),
   };
 }
 
+const fullFrame = { matte:{ratio:0 as const,color:"#000000",opacity:1},scrim:0 };
 export const TITLE_CARDS: readonly TitleCard[] = [
+  {
+    id:"highway", name:"Highway", description:"Swept lettering in two inks",
+    apply:doc=>plan(doc,{
+      title:{x:.5,y:.205,size:.135,align:"center",fit:true,maxWidth:.78,look:"arrival",
+        overrides:{font:"firebird",textCase:"upper",tracking:.055,leading:1.07,bend:.54,slant:-9,finish:"firebird",color:"#ff5725",edge:"#fff1d4",secondary:"#9c260f",shadow:0}},
+      dateline:{x:.5,y:.88,size:.021,align:"center",look:"interstellar",overrides:{font:"mono",color:"#fff6e4",tracking:.15}}
+    },{...fullFrame,scrim:.5})
+  },
+  {
+    id:"paperback",name:"Paperback",description:"A book jacket in soft italic",
+    apply:(doc,_aspect,tone)=>plan(doc,{
+      title:{x:.5,y:.205,size:.145,align:"center",maxWidth:.85,look:"lost_in_translation",
+        overrides:{font:"book",weight:500,leading:.88,tracking:-.053,glow:0,shadow:0,color:tone && tone.top>.48?"#2d1e1e":"#ffdc94"}},
+      dateline:{x:.5,y:.91,size:.021,align:"center",look:"arrival",overrides:{color:"#fff5e4",tracking:.18}}
+    },{...fullFrame,scrim:.4})
+  },
+  {
+    id:"margin",name:"Spine",description:"Type along the binding",
+    apply:(doc,aspect)=>plan(doc,{
+      title:{x:.095,y:.5,size:.082,fit:true,align:"center",maxWidth:Math.min(1, .82/aspect),rotation:-90,look:"arrival",
+        overrides:{font:"sans",weight:900,tracking:-.06,shadow:0,color:"#ff562e",finish:"vinyl",depth:.06,secondary:"#211e1c",edge:"#fff4dd"}},
+    },fullFrame)
+  },
+  {
+    id:"edition",name:"Edition",description:"Bold split-colour masthead",
+    apply:doc=>plan(doc,{
+      title:{x:.5,y:.8,size:.13,align:"center",maxWidth:.85,look:"arrival",
+        overrides:{font:"sans",textCase:"upper",weight:900,tracking:-.07,leading:.87,finish:"gradient",color:"#fff0cf",secondary:"#ff542a",shadow:.4}}
+    },{...fullFrame,scrim:.65})
+  },
   {
     id: "opening",
     name: "Opening title",

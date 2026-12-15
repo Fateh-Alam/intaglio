@@ -1,4 +1,5 @@
 import { readPreference, writePreference } from "../../ui/storage";
+import { playEditorSound } from "../../ui/feedback";
 import { loadExportDefaults, standardExport, type ExportDefaults } from "../../ui/exportDefaults";
 import { makeExposureAsset, prepareExposure } from "../studio/exposureAsset";
 import { normalizeExposure } from "../studio/model";
@@ -57,6 +58,8 @@ import { discardDraft, listDrafts, readDraft, saveDraft, type DraftKey, type Dra
 
 const MAX_HISTORY_ENTRIES = 500;
 
+type OverlaySnapshot = NonNullable<HistoryState["overlays"]>;
+type OverlayEdit = { before: OverlaySnapshot; after: OverlaySnapshot };
 type HistoryTimeline = { entries: HistoryState[]; index: number };
 
 const cloneSettingsForHistory = (
@@ -71,15 +74,31 @@ const appendHistoryEntry = (
   state: HistoryTimeline,
   entrySettings: EditorSettings,
   actionName: string,
+  overlay?: OverlayEdit,
 ) => {
-  const entries = state.entries.slice(0, state.index + 1);
-  entries.push(createHistoryState(cloneSettingsForHistory(entrySettings), actionName));
+  // Legacy histories have no text state. Seed those entries once, at the
+  // first edit, so undo can cross a mix of photo and lettering changes.
+  let entries = state.entries.slice(0, state.index + 1);
+  if (overlay && !entries[state.index].overlays) {
+    entries = entries.map(entry => entry.overlays ? entry : { ...entry, overlays:overlay.before });
+  }
+  entries.push({ ...createHistoryState(cloneSettingsForHistory(entrySettings),actionName),
+    overlays: overlay?.after ?? entries[state.index].overlays });
   const trimmed = entries.length > MAX_HISTORY_ENTRIES ? entries.slice(entries.length - MAX_HISTORY_ENTRIES) : entries;
   return { entries: trimmed, index: trimmed.length - 1 };
 };
 
 function useEditorStateController() {
-  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [settings, setRenderedSettings] = useState(DEFAULT_SETTINGS);
+  // Pointer release flushes history before React necessarily renders the last
+  // move. Resolve edits once in event order so that flush sees the whole drag.
+  const liveSettings = useRef(settings);
+  const setSettings = useCallback((change: React.SetStateAction<EditorSettings>) => {
+    const next = typeof change === "function" ? change(liveSettings.current) : change;
+    liveSettings.current = next;
+    setRenderedSettings(next);
+  }, []);
+
   const [textOverlay, setTextOverlay] =
     useState<TextOverlaySettings>(DEFAULT_TEXT_OVERLAY);
   const [assetMetadata, setAssetMetadata] = useState<AssetMetadataSettings>(
@@ -108,6 +127,11 @@ function useEditorStateController() {
   const [gridOverlayMode, setGridOverlayMode] = useState<GridOverlayMode>("none");
   const [isAnalysisOpen, setIsAnalysisOpen] = useState(false);
   const [histogram, setHistogram] = useState<HistogramData | null>(null);
+  // The one-click sample bypasses file import. Wait for its first rendered frame.
+  const sampleReady = imageSrc === "/demo.jpg" && histogram !== null;
+  useEffect(() => {
+    if (sampleReady) playEditorSound("load");
+  }, [sampleReady]);
   const [activeTab, setActiveTab] = useState("basic");
 
   // Handle tab change with tutorial check
@@ -149,7 +173,7 @@ function useEditorStateController() {
   }, [historyState]);
   const historyTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   // Continuous edits (slider drags) are coalesced into one entry after a pause.
-  const pendingHistoryRef = useRef<{ settings: EditorSettings; label: string } | null>(null);
+  const pendingHistoryRef = useRef<{ settings: EditorSettings; label: string; overlay?: OverlayEdit } | null>(null);
 
   // Snapshots State (image)
   const [snapshots, setSnapshots] = useState<
@@ -386,15 +410,17 @@ function useEditorStateController() {
 
   const addToHistory = useCallback((newSettings: EditorSettings, actionName: string) => {
     if (historyTimeoutRef.current) clearTimeout(historyTimeoutRef.current);
+    const pending = pendingHistoryRef.current;
     pendingHistoryRef.current = null;
-    setHistoryState((state) => appendHistoryEntry(state, newSettings, actionName));
+    setHistoryState((state) => appendHistoryEntry(pending?.overlay ?
+      appendHistoryEntry(state,pending.settings,pending.label,pending.overlay) : state,newSettings,actionName));
   }, []);
 
   const flushPendingHistory = useCallback(() => {
     if (historyTimeoutRef.current) clearTimeout(historyTimeoutRef.current);
     const pending = pendingHistoryRef.current;
     pendingHistoryRef.current = null;
-    if (pending) setHistoryState((state) => appendHistoryEntry(state, pending.settings, pending.label));
+    if (pending) setHistoryState((state) => appendHistoryEntry(state, pending.settings, pending.label, pending.overlay));
   }, []);
 
   // A drag (slider, wheel, curve point) is one undo step: while a pointer is
@@ -421,11 +447,38 @@ function useEditorStateController() {
   }, [flushPendingHistory]);
 
   const scheduleHistoryEntry = useCallback((newSettings: EditorSettings, actionName: string) => {
+    if (pendingHistoryRef.current?.overlay) flushPendingHistory();
     pendingHistoryRef.current = { settings: newSettings, label: actionName };
     if (historyTimeoutRef.current) clearTimeout(historyTimeoutRef.current);
     if (pointerDownRef.current) return;
     historyTimeoutRef.current = setTimeout(flushPendingHistory, 500);
   }, [flushPendingHistory]);
+
+  // Only user edits pass through these dispatchers. Restores and new files
+  // write the base state directly and cannot create spurious undo entries.
+  const liveOverlays = useRef({text:textOverlay,watermark});
+  useLayoutEffect(() => { liveOverlays.current = {text:textOverlay,watermark}; }, [textOverlay,watermark]);
+  const editOverlays = (after:OverlaySnapshot, label:string) => {
+    const pending = pendingHistoryRef.current;
+    if (pending && pending.label !== label) flushPendingHistory();
+    const before = pendingHistoryRef.current?.overlay?.before ?? liveOverlays.current;
+    liveOverlays.current = after;
+    setTextOverlay(after.text);
+    setWatermark(after.watermark);
+    pendingHistoryRef.current = {settings,label,overlay:{before,after}};
+    if (historyTimeoutRef.current) clearTimeout(historyTimeoutRef.current);
+    if (!pointerDownRef.current) historyTimeoutRef.current = setTimeout(flushPendingHistory,500);
+  };
+  const editText:React.Dispatch<React.SetStateAction<TextOverlaySettings>> = change => {
+    const current = liveOverlays.current;
+    const text = typeof change === "function" ? change(current.text) : change;
+    if (text !== current.text) editOverlays({...current,text},"Edit text");
+  };
+  const editWatermark:React.Dispatch<React.SetStateAction<WatermarkSettings>> = change => {
+    const current = liveOverlays.current;
+    const next = typeof change === "function" ? change(current.watermark) : change;
+    if (next !== current.watermark) editOverlays({...current,watermark:next},"Edit watermark");
+  };
 
   /** Moves through history; an edit still waiting to be recorded is committed first. */
   const navigateHistory = useCallback((target: (state: HistoryTimeline) => number) => {
@@ -433,13 +486,21 @@ function useEditorStateController() {
     let state = historyRef.current;
     const pending = pendingHistoryRef.current;
     pendingHistoryRef.current = null;
-    if (pending) state = appendHistoryEntry(state, pending.settings, pending.label);
+    if (pending) state = appendHistoryEntry(state, pending.settings, pending.label, pending.overlay);
     const index = Math.max(0, Math.min(state.entries.length - 1, target(state)));
     const next = { entries: state.entries, index };
     historyRef.current = next;
     setHistoryState(next);
-    if (index !== state.index || pending) setSettings(state.entries[index].settings);
-  }, []);
+    if (index !== state.index || pending) {
+      const entry = state.entries[index];
+      setSettings(entry.settings);
+      if (entry.overlays) {
+        liveOverlays.current = entry.overlays;
+        setTextOverlay(entry.overlays.text);
+        setWatermark(entry.overlays.watermark);
+      }
+    }
+  }, [setSettings]);
 
   const handleUndo = useCallback(() => navigateHistory((state) => state.index - 1), [navigateHistory]);
   const handleRedo = useCallback(() => navigateHistory((state) => state.index + 1), [navigateHistory]);
@@ -492,7 +553,7 @@ function useEditorStateController() {
         console.error("Failed to load preset:", err);
       }
     }
-  }, []);
+  }, [setSettings]);
 
   const updateSetting = (
     key: EditorSettingKey,
@@ -525,6 +586,8 @@ function useEditorStateController() {
       scheduleHistoryEntry(next, label);
       return next;
     });
+    if ((label.startsWith("Film: ") && liveSettings.current.filmEmulation !== "none") ||
+        label.startsWith("Apply Stock: ")) playEditorSound("develop");
   };
 
   /** Commits a completed tool session as a discrete edit. */
@@ -533,6 +596,7 @@ function useEditorStateController() {
     flushPendingHistory();
     setSettings(next);
     addToHistory(next, label);
+    if (label.startsWith("Apply look") || label.startsWith("Playground: ")) playEditorSound("develop");
   };
 
   /** Applies params to one adjustment plate as one edit. */
@@ -654,6 +718,7 @@ function useEditorStateController() {
         description: [cameraMetadata.cameraMake, cameraMetadata.cameraModel].filter(Boolean).join(" "),
       });
       setWatermark(DEFAULT_WATERMARK);
+      playEditorSound("load");
       return true;
     } catch (error) {
       if (!controller.signal.aborted) {
@@ -667,7 +732,7 @@ function useEditorStateController() {
         setRawProgress(null);
       }
     }
-  }, [imageSrc, endDocumentInteraction, applyExportDefaults]);
+  }, [imageSrc, endDocumentInteraction, applyExportDefaults, setSettings]);
 
   const handleUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -764,7 +829,7 @@ function useEditorStateController() {
     const asset: AssetReference = { id: `font-${sha256.slice(0, 16)}`, kind: "font", sha256, path: `assets/fonts/${sha256}.${extension}`, mimeType: file.type || `font/${extension}`, byteLength: file.size, originalName: file.name };
     runtimeAssetsRef.current.fontFiles.set(asset.id, file);
     setDocumentAssets((current) => [...current.filter((item) => item.id !== asset.id), asset]);
-    setTextOverlay((current) => ({ ...current, customFontEnabled: true, customFontName: family }));
+    return family;
   };
 
   const hydratePortableAssets = useCallback(async (
@@ -831,13 +896,15 @@ function useEditorStateController() {
   const handleApplyRecipe = useCallback((recipeId: string, intensity: number = 1.0) => {
     const recipe = PRESETS.find(p => p.id === recipeId);
     if (!recipe) return;
-    
+    // The strength slider reapplies the selected recipe on every movement.
+    const applying = liveSettings.current.appliedRecipeId !== recipe.id;
     setSettings(prev => {
       const newSettings = applyRecipe(prev, recipe, intensity);
       scheduleHistoryEntry(newSettings, `Apply ${recipe.name}`);
       return newSettings;
     });
-  }, [scheduleHistoryEntry]);
+    if (applying) playEditorSound("develop");
+  }, [scheduleHistoryEntry, setSettings]);
 
   // Get serializable settings (exclude textures and non-JSON-safe values)
   const getSerializableSettings = useCallback(
@@ -872,11 +939,12 @@ function useEditorStateController() {
       for (const [id, blob] of runtime.lutFiles) runtimeAssetsRef.current.lutFiles.set(id, blob);
       for (const [id, blob] of runtime.fontFiles) runtimeAssetsRef.current.fontFiles.set(id, blob);
       addToHistory(mergedSettings, `Load Recipe: ${manifest.document.title}`);
+      playEditorSound("develop");
     } catch (error) {
       console.error("Failed to load Silvergrain recipe:", error);
       void showError(error instanceof Error ? error.message : `Invalid or unsupported .${FORMAT.recipeExtension} recipe.`);
     }
-  }, [settings, addToHistory, hydratePortableAssets]);
+  }, [settings, addToHistory, hydratePortableAssets, setSettings]);
 
   const handleLoadPreset = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -936,7 +1004,7 @@ function useEditorStateController() {
       // A keyboard or pointer edit may still be inside the undo coalescing window.
       const pending = pendingHistoryRef.current;
       const timeline = pending?.settings === settings
-        ? appendHistoryEntry({ entries: history, index: historyIndex }, settings, pending.label)
+        ? appendHistoryEntry({ entries: history, index: historyIndex }, settings, pending.label, pending.overlay)
         : { entries: history, index: historyIndex };
       let portableSource = sourceFile ?? runtime.sourceFile;
       if (!portableSource) {
@@ -963,10 +1031,11 @@ function useEditorStateController() {
         graph: gradeGraph,
         rawDevelop,
         cameraMetadata: sourceCameraMetadata,
-        history: timeline.entries.map((entry) => ({
+        history: timeline.entries.map((entry,i) => ({
           id: entry.id,
           timestamp: entry.timestamp,
           action: entry.action,
+          ...(entry.overlays && entry.overlays!==timeline.entries[i-1]?.overlays && {overlays:cloneJson(entry.overlays)}),
           settings: serializeEditorSettings(entry.settings),
         })),
         historyIndex: timeline.index,
@@ -1131,6 +1200,8 @@ function useEditorStateController() {
       enabled: document.overlays.watermark.enabled,
       text: document.overlays.watermark.text,
       position: document.overlays.watermark.anchor,
+      color: document.overlays.watermark.color,
+      repeat: document.overlays.watermark.repeat,
       opacity: document.overlays.watermark.opacity,
       size: document.overlays.watermark.fontSize,
     }));
@@ -1157,10 +1228,12 @@ function useEditorStateController() {
       lutTexture: restoredSettings.lutTexture,
       compareTexture: null,
     });
-    const restoredHistory = document.history.map((entry) => ({
-      ...entry,
-      settings: hydrateSavedSettings(entry.settings),
-    }));
+    // Consecutive grade changes share one serialized lettering snapshot.
+    let overlays: OverlaySnapshot | undefined;
+    const restoredHistory = document.history.map(entry => {
+      overlays = entry.overlays ?? overlays;
+      return {...entry,overlays,settings:hydrateSavedSettings(entry.settings)};
+    });
     const restoredCopies = document.virtualCopies.map((copy) => ({
       ...copy,
       settings: hydrateSavedSettings(copy.settings),
@@ -1172,7 +1245,7 @@ function useEditorStateController() {
       ? { entries: restoredHistory, index: Math.min(document.historyIndex, restoredHistory.length - 1) }
       : { entries: [createHistoryState(restoredSettings, "Restore Silvergrain Project")], index: 0 });
     setRawProgress(null);
-  }, [hydratePortableAssets, endDocumentInteraction]);
+  }, [hydratePortableAssets, endDocumentInteraction, setSettings]);
 
   const [drafts, setDrafts] = useState<DraftSummary[]>([]);
   const [draftStatus, setDraftStatus] = useState("");
@@ -1233,6 +1306,7 @@ function useEditorStateController() {
       const { manifest, runtime } = await openIntaglioContainer(file);
       if (manifest.kind !== "project") throw new Error(`Choose a .${FORMAT.archiveExtension} project file.`);
       await restoreProjectSession(manifest.document, runtime);
+      playEditorSound("load");
     } catch (error) {
       console.error("Failed to restore Silvergrain Project:", error);
       void showError("Invalid or unsupported Silvergrain project file.");
@@ -1744,9 +1818,9 @@ function useEditorStateController() {
   const editorState = {
     settings, setSettings,
     drafts, draftStatus, resumeDraft, forgetDraft, resuming,
-    textOverlay, setTextOverlay,
+    textOverlay, setTextOverlay:editText,
     assetMetadata, setAssetMetadata,
-    watermark, setWatermark,
+    watermark, setWatermark:editWatermark,
     clipboard, setClipboard,
     imageSrc, setImageSrc,
     imageName, setImageName,

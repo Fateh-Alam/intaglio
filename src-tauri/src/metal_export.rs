@@ -256,6 +256,24 @@ fn render(engine: &mut Engine, id: u32, job: Job, bytes: Vec<u8>) -> Result<Vec<
     Ok(encoded)
 }
 
+// The title canvas and the SDR exporter composite straight alpha in encoded
+// sRGB. Preserve both signed wide-gamut components and HDR headroom until
+// the profile transform. Linear-light mixing would brighten translucent ink.
+fn blend_overlay(rgb: &mut [f32; 4], ink: &[u8]) {
+    use etch_core::reference::{linear_to_srgb, srgb_to_linear};
+    let alpha = f32::from(ink[3]) / 255.0;
+    if alpha == 0.0 {
+        return;
+    }
+    let back = rgb[3] * (1.0 - alpha);
+    rgb[3] = alpha + back;
+    for k in 0..3 {
+        let base = linear_to_srgb(rgb[k].abs()).copysign(rgb[k]);
+        let mixed = (f32::from(ink[k]) / 255.0 * alpha + base * back) / rgb[3];
+        rgb[k] = srgb_to_linear(mixed.abs()).copysign(mixed);
+    }
+}
+
 // Extended linear sRGB -> Display P3 (D65) or BT.2020 PQ, 203 nit diffuse white.
 fn finish_wide(
     frame: &mut [u8],
@@ -296,20 +314,7 @@ fn finish_wide(
             std::array::from_fn(|k| half::f16::from_le_bytes([px[k * 2], px[k * 2 + 1]]).to_f32());
         if let Some(o) = overlay {
             let p = &o.as_raw()[4 * i..4 * i + 4];
-            let a = p[3] as f32 / 255.0;
-            if a > 0.0 {
-                let back = rgb[3] * (1.0 - a);
-                rgb[3] = a + back;
-                for k in 0..3 {
-                    let x = p[k] as f32 / 255.0;
-                    let linear = if x <= 0.04045 {
-                        x / 12.92
-                    } else {
-                        ((x + 0.055) / 1.055).powf(2.4)
-                    };
-                    rgb[k] = (linear * a + rgb[k] * back) / rgb[3];
-                }
-            }
+            blend_overlay(&mut rgb, p);
         }
         for k in 0..4 {
             let code = if k == 3 {
@@ -451,6 +456,52 @@ mod tests {
             let actual = image.get_pixel(x as u32, 0);
             for k in 0..3 {
                 assert!(actual[k].abs_diff(expected[k]) < 256, "pixel {x} {actual:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn overlay_preserves_coverage_and_extended_channels() {
+        let mut base = [-0.04, 0.4, 2.0, 0.5];
+        let original = base;
+        blend_overlay(&mut base, &[255, 128, 7, 0]);
+        assert_eq!(base, original);
+        blend_overlay(&mut base, &[0, 0, 255, 64]);
+        assert!(base[0] < 0.0 && base[2] > 1.0);
+        assert!((base[3] - (0.5 + 32.0 / 255.0)).abs() < 1.0e-6);
+        let mut transparent = [0.3, 0.4, 0.5, 0.0];
+        blend_overlay(&mut transparent, &[255, 0, 0, 96]);
+        assert_eq!(transparent, [1.0, 0.0, 0.0, 96.0 / 255.0]);
+    }
+
+    #[test]
+    fn translucent_titles_match_sdr_after_p3_and_pq_decode() {
+        let mut engine = pollster::block_on(Engine::new(&wgpu::Instance::default(), None)).unwrap();
+        // Half-opacity white over black and a black scrim over diffuse white.
+        let mut layer = image::RgbaImage::new(2, 1);
+        layer.put_pixel(0, 0, image::Rgba([255, 255, 255, 128]));
+        layer.put_pixel(1, 0, image::Rgba([0, 0, 0, 128]));
+        let mut bytes = Cursor::new(vec![0u8; 12]);
+        bytes.get_mut()[6..].fill(255);
+        bytes.set_position(12);
+        layer.write_to(&mut bytes, image::ImageFormat::Png).unwrap();
+        let bytes = bytes.into_inner();
+        for profile in ["srgb", "p3", "pq"] {
+            let mut test = job("image/png", profile, bytes.len() - 12);
+            test.settings = DevelopSettings::default();
+            let result = render(&mut engine, 22, test, bytes.clone()).unwrap();
+            let pixels = crate::wide::decode(&result).unwrap();
+            for (x, expected) in [128.0_f32, 127.0].into_iter().enumerate() {
+                for k in 0..3 {
+                    let code = match &pixels {
+                        crate::wide::Frame::Standard(frame) => f32::from(frame.get_pixel(x as u32, 0)[k]),
+                        crate::wide::Frame::Extended(_, _, values) => {
+                            let v = half::f16::from_bits(values[x * 4 + k]).to_f32();
+                            etch_core::reference::linear_to_srgb(v) * 255.0
+                        }
+                    };
+                    assert!((code - expected).abs() <= 1.1, "{profile} pixel {x} channel {k} = {code}");
+                }
             }
         }
     }
