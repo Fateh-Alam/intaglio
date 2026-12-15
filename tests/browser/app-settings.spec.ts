@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import icons from "../../src-tauri/app-icons.json";
+import { version } from "../../package.json";
 
 async function mockMac(page: Page, mode: "classic" | "tactile" = "classic") {
   await page.addInitScript(interfaceMode => {
@@ -308,7 +309,10 @@ test.describe("Mac workspace", () => {
     await expect(desk.locator("a")).toHaveCount(0);
     await desk.getByRole("button", { name: "What’s new" }).click();
     const notes = page.getByRole("dialog", { name: "What’s new" });
-    await expect(notes.locator(".sg-mac-note").first()).toContainText(/Silvergrain|Firebird/);
+    const latest = notes.locator(".sg-mac-note").first();
+    await expect(latest.locator(".sg-mac-note-version")).toHaveText(version);
+    await expect(latest.locator("li").first()).toBeVisible();
+    await expect(latest.locator("li").first()).toHaveText(/\S/);
     await expect(notes.locator("img")).toHaveCount(12);
     await notes.getByRole("button", { name: "Done" }).click();
     await desk.getByRole("button", { name: "Guide", exact: true }).click();

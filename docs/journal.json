@@ -12,7 +12,8 @@
         "Delete and Backspace now remove selected lettering, captions and stickers. The Delete button works for title cards too. Locked items stay put and typing still edits individual letters.",
         "Open Studio on the web for Motion Prints and custom film stocks. Settings remembers your choices in this browser.",
         "In Glitch, Film Vault mounts saved recipes in numbered slides with colours from the photo. Revisit a previous roll in Playground or Shift-click the die for a Darkroom print.",
-        "Hold the compare button in Contact Sheet to check a look against the current edit. Listen to the import, develop, save and export cues in Settings."
+        "Hold the compare button in Contact Sheet to check a look against the current edit. Listen to the import, develop, save and export cues in Settings.",
+        "On Mac, What’s new opens with the notes for your installed version. A new check confirms the version number and the first visible change."
       ],
       "commits": []
     },
