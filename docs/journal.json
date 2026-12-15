@@ -2,6 +2,25 @@
   "drafts": [],
   "entries": [
     {
+      "id": "mac-rc-13",
+      "date": "2026-12-16",
+      "kind": "Release",
+      "area": "Mac",
+      "version": "1.0.0-rc.13",
+      "title": "Silvergrain for Mac with editable lettering and Contact Sheet",
+      "summary": "Choose Check for Updates to install the new Text workspace, film comparisons and preview improvements.",
+      "details": [
+        "Create a sticker or film poster, or time a subtitle to a video. Save the layers in your project.",
+        "Star films and recipes in Film Vault, compare five looks beside the current frame in Contact Sheet, or roll the die in Playground.",
+        "Photo previews keep finer detail at different zoom levels. This build also improves text placement, glow and wide-colour exports.",
+        "The public updater returned the signed archive byte for byte. The disk image and archive matched the published checksums. Disposable installations passed at both the Etch and Silvergrain paths.",
+        "The Apple silicon build requires macOS 13 or later and uses an ad hoc Mac signature without Apple notarization."
+      ],
+      "commits": [
+        "ab71f8ab5999"
+      ]
+    },
+    {
       "id": "text-stickers-and-directors-mode",
       "date": "2026-12-15",
       "kind": "Added",

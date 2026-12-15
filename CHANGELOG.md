@@ -12,6 +12,20 @@ Dates follow development in Asia/Karachi. Only entries with a GitHub release lin
 
 ## December 2026
 
+### 2026-12-16 · Silvergrain for Mac with editable lettering and Contact Sheet
+
+**Mac · Release** · [v1.0.0-rc.13](https://github.com/Fateh-Alam/intaglio/releases/tag/v1.0.0-rc.13)
+
+Choose Check for Updates to install the new Text workspace, film comparisons and preview improvements.
+
+- Create a sticker or film poster, or time a subtitle to a video. Save the layers in your project.
+- Star films and recipes in Film Vault, compare five looks beside the current frame in Contact Sheet, or roll the die in Playground.
+- Photo previews keep finer detail at different zoom levels. This build also improves text placement, glow and wide-colour exports.
+- The public updater returned the signed archive byte for byte. The disk image and archive matched the published checksums. Disposable installations passed at both the Etch and Silvergrain paths.
+- The Apple silicon build requires macOS 13 or later and uses an ad hoc Mac signature without Apple notarization.
+
+Source · [ab71f8a](https://github.com/Fateh-Alam/intaglio/commit/ab71f8ab5999)
+
 ### 2026-12-15 · Type a sticker, set a poster or time a subtitle
 
 **Editing · Added**
