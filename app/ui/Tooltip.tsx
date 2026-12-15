@@ -59,7 +59,7 @@ export function Tooltip({ content, shortcut, side = "bottom", delay = 450, class
       {position && typeof document !== "undefined" && createPortal(
         <div
           role="tooltip"
-          className="pointer-events-none fixed z-[1000] max-w-[260px] rounded-[8px] px-2.5 py-1.5 text-[11.5px] leading-snug text-[var(--ui-text)] ui-glass animate-in fade-in zoom-in-95 duration-150"
+          className="pointer-events-none select-none fixed z-[1000] max-w-[260px] rounded-[8px] px-2.5 py-1.5 text-[11.5px] leading-snug text-[var(--ui-text)] ui-glass animate-in fade-in zoom-in-95 duration-150"
           style={{ left: position.x, top: position.y, transform }}
         >
           <span>{content}</span>

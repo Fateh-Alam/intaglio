@@ -426,8 +426,10 @@ export default function EditorPage() {
     <EditorProvider>
       <ShellProvider>
         <FeedbackContext.Provider value={ui.feedback}>
-          <EditorLayout ui={ui} />
-          {DESKTOP_BUILD && <UpdaterProgress />}
+          <div className="sg-editor">
+            <EditorLayout ui={ui} />
+            {DESKTOP_BUILD && <UpdaterProgress />}
+          </div>
         </FeedbackContext.Provider>
       </ShellProvider>
     </EditorProvider>

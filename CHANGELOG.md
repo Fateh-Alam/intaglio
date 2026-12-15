@@ -8,6 +8,12 @@ Dates follow development in Asia/Karachi. Only entries with a GitHub release lin
 
 <!-- Generated from docs/journal.json by pnpm changelog. -->
 
+## Unreleased
+
+Separate work in progress. These drafts are omitted from the website.
+
+- **Reset a slider without highlighting its label.** Dragging or double-clicking controls in Glitch and Deadass no longer selects interface text. You can still select and copy values, lettering and guide text. Browser tests cover the Temperature reset and value field in both layouts.
+
 [December 2026](#december-2026) · [November 2026](#november-2026) · [October 2026](#october-2026) · [July 2026](#july-2026) · [June 2026](#june-2026) · [December 2025](#december-2025)
 
 ## December 2026

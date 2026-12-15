@@ -1,5 +1,11 @@
 {
-  "drafts": [],
+  "drafts": [
+    {
+      "id": "editor-control-selection",
+      "title": "Reset a slider without highlighting its label",
+      "summary": "Dragging or double-clicking controls in Glitch and Deadass no longer selects interface text. You can still select and copy values, lettering and guide text. Browser tests cover the Temperature reset and value field in both layouts."
+    }
+  ],
   "entries": [
     {
       "id": "text-layer-controls-and-web-studio",

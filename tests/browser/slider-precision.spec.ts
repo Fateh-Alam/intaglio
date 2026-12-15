@@ -46,6 +46,20 @@ for (const mode of ["classic", "tactile"]) {
     await page.getByRole("textbox", { name: "Temperature value" }).fill("−12,5");
     await page.keyboard.press("Enter");
     await expect(temperature).toHaveAttribute("aria-valuenow", "-0.125");
+
+    const label = page.getByText("Temperature", { exact: true });
+    await label.dblclick();
+    await expect(temperature).toHaveAttribute("aria-valuenow", "0");
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
+    await label.dragTo(label, { sourcePosition: { x: 2, y: 6 }, targetPosition: { x: 50, y: 6 } });
+    expect(await page.evaluate(() => window.getSelection()?.toString())).toBe("");
+
+    await temperature.press("Enter");
+    const value = page.getByRole("textbox", { name: "Temperature value" });
+    await value.fill("12");
+    await value.dblclick();
+    expect(await value.evaluate((input: HTMLInputElement) =>
+      input.value.slice(input.selectionStart!, input.selectionEnd!))).toBe("12");
   });
 }
 

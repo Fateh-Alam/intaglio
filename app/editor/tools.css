@@ -1,4 +1,21 @@
 /* Silvergrain — task surfaces. Keep the regular workspace independent. */
+
+/* Keep drags and double-clicks on controls from selecting their labels.
+   Fields and reading material still support native selection and copying. */
+.sg-editor,
+.sg-editor :where(button, label, summary) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.sg-editor :where(
+  input, textarea, [contenteditable]:not([contenteditable="false"]),
+  .sg-reading, article.sg-reference-paper, .sg-mac-note ul, .type-ink code
+) {
+  -webkit-user-select: text;
+  user-select: text;
+}
+
 [data-personality] .sg-task-title {
   color: var(--ui-text);
   font-size: 30px;
