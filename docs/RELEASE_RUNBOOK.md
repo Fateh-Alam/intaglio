@@ -64,7 +64,7 @@ ETCH_CHECK_FEED=local cargo test --locked --manifest-path src-tauri/Cargo.toml -
 ETCH_CHECK_FEED=live cargo test --locked --manifest-path src-tauri/Cargo.toml --lib verify_release_download_without_installing -- --ignored
 ```
 
-The local check substitutes loopback URLs for the GitHub URLs. The live check uses the production endpoint unchanged. Both use the Tauri updater with the installed rc.2 version and production public key. They check that the offered version, archive URL, signed version, signature and bytes match the local build. Installation and restart are separate checks.
+The local check substitutes loopback URLs for the GitHub URLs. The live check uses the production endpoint unchanged. Both checks use the Tauri updater with a simulated rc.12 installation and the production public key. The disposable installation test checks both the Etch and Silvergrain application paths. They check that the offered version, archive URL, signed version, signature and bytes match the local build. Installation and restart are separate checks.
 
 
 ### App identity and Dock artwork

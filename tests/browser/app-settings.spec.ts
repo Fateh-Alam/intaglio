@@ -182,6 +182,9 @@ test.describe("Mac workspace", () => {
     await search.fill("ripple");
     await search.press("Enter");
     await expect(page.getByRole("heading", { name: "Ripple", exact: true })).toBeVisible();
+    // While search still has focus, Escape clears the query. Navigation
+    // hands focus to the article on the next animation frame.
+    await expect(page.getByRole("article", { name: "Ripple", exact: true })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.evaluate(() => dispatchEvent(new CustomEvent("mock-menu", { detail: "show-shortcuts" })));
