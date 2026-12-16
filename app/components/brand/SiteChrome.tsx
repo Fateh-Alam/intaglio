@@ -68,6 +68,7 @@ export function SiteFooter() {
         <nav aria-label="Footer">
           <Link href="/editor">Open the darkroom ↗</Link>
           <Link href="/#library">Film library</Link>
+          <Link href="/recipes">Community recipes</Link>
           <Link href="/presets">Recipes</Link>
           <Link href="/guide">Guide</Link>
           <Link href="/changelog">Journal</Link>

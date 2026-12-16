@@ -12,6 +12,8 @@ Dates follow development in Asia/Karachi. Only entries with a GitHub release lin
 
 Separate work in progress. These drafts are omitted from the website.
 
+- **Paint with history and give your edit a box.** After Hours brings Time Brush and its full-screen Darkroom, Blind Date, Recipe Press and the eight-page Pocket Zine to both editors. Save a collectible cover, print a one-cut A4 sheet or carry the box design in a recipe or project. A fresh print celebrates a successful export. First Light on Mac opens with a new scored clay sequence. New lessons and browser tests cover the workflows.
+- **Publish and remix on the Recipe Shelf.** Preview a public edition on Firebird, give it a byline and choose whether to publish. The website and editor can apply the look, download it as a .slvr or remix it with a link to the original. The new Worker stores validated settings and cover choices without photographs. Downloaded editions preserve local framing, masks and other photo layers. Tests cover publication, private fields, quotas and removal keys.
 - **Reset a slider without highlighting its label.** Dragging or double-clicking controls in Glitch and Deadass no longer selects interface text. You can still select and copy values, lettering and guide text. Browser tests cover the Temperature reset and value field in both layouts.
 
 [December 2026](#december-2026) · [November 2026](#november-2026) · [October 2026](#october-2026) · [July 2026](#july-2026) · [June 2026](#june-2026) · [December 2025](#december-2025)

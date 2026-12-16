@@ -95,6 +95,12 @@ const vocabulary: Record<string, string> = {
   ranges: "isolate select change one color",
   video: "movie moving animate animation loop mp4",
   watermark: "logo name credit copyright",
+  "time-brush": "paint back earlier edit full screen distraction free history darkroom",
+  "blind-date": "compare film stocks tournament mystery",
+  "recipe-press": "make box packaging collectible cover artwork",
+  "pocket-zine": "photo book booklet print layout eight pages",
+  "publish-edition": "publish public share recipe privacy unpublish removal key anonymous take down delete",
+  "recipe-shelf": "community gallery remix download artist credit",
   texture: "vintage retro analog analogue",
 };
 const index = entries.map(item => ({

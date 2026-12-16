@@ -1,4 +1,6 @@
 import { readPreference, writePreference } from "../../ui/storage";
+import { applyEdition, readBox, type RecipeBox } from "../../lib/editions";
+import { celebrate } from "../after/saveArtwork";
 import { playEditorSound } from "../../ui/feedback";
 import { removeTitleLayer, resolveTitles } from "../text/titleModel";
 import { loadExportDefaults, standardExport, type ExportDefaults } from "../../ui/exportDefaults";
@@ -110,6 +112,7 @@ function useEditorStateController() {
   const [clipboard, setClipboard] =
     useState<SerializableEditorSettings | null>(null);
   const [imageSrc, setImageSrc] = useState<string | null>(null);
+  const [recipeBox, setRecipeBox] = useState<RecipeBox>();
   const [sourceFile, setSourceFile] = useState<File | Blob | null>(null);
   const [documentAssets, setDocumentAssets] = useState<AssetReference[]>([]);
   const [gradeGraph, setGradeGraph] = useState<GradeGraph>(() => createDefaultGradeGraph());
@@ -711,6 +714,7 @@ function useEditorStateController() {
         });
         setTextOverlay(DEFAULT_TEXT_OVERLAY);
       }
+      setRecipeBox(undefined);
       setRawDevelop(rawDevelopment);
       setImageSrc(prevSrc => {
         if (prevSrc && prevSrc.startsWith('blob:')) {
@@ -825,14 +829,15 @@ function useEditorStateController() {
       .catch(() => void showError("Failed to read LUT file"));
   };
 
-  const importSecondExposure = async (file: File) => {
+  const importSecondExposure = async (file: File, timeBrush = false) => {
     const runtime = runtimeAssetsRef.current;
     const { asset, blob } = await makeExposureAsset(file);
     if (runtime !== runtimeAssetsRef.current) return;
     runtime.exposureFiles ??= new Map();
     runtime.exposureFiles.set(asset.id, blob);
     setDocumentAssets((assets) => [...assets.filter((entry) => entry.id !== asset.id), asset]);
-    updateSettings({ secondExposure: normalizeExposure({ assetId: asset.id, name: file.name }) }, "Add Second Exposure");
+    if (timeBrush) commitSettings({ secondExposure: normalizeExposure({ assetId: asset.id, name: file.name, opacity: 1 }) }, "Time Brush");
+    else updateSettings({ secondExposure: normalizeExposure({ assetId: asset.id, name: file.name }) }, "Add Second Exposure");
   };
 
   const handleFontUpload = async (file: File) => {
@@ -938,6 +943,16 @@ function useEditorStateController() {
       if (!isRecipeFilename(file.name)) throw new Error(`Choose a V2 recipe file (.${FORMAT.recipeExtension}, .etchlook or .int).`);
       const { manifest, runtime } = await openIntaglioContainer(file);
       if (manifest.kind !== "recipe") throw new Error(`Choose a .${FORMAT.recipeExtension} recipe, not a project file.`);
+      if (manifest.document.publicEdition === true) {
+        if (destination !== runtimeAssetsRef.current) return;
+        const edition = applyEdition(liveSettings.current, manifest.document.editorSettingsSnapshot);
+        flushPendingHistory();
+        setSettings(edition);
+        setRecipeBox(readBox(manifest.document.recipeBox));
+        addToHistory(edition, `Apply look · ${manifest.document.title}`);
+        playEditorSound("develop");
+        return;
+      }
       compileGradeGraph(manifest.document.graph);
       const recipeSettings = await hydratePortableAssets(hydrateEditorSettings(manifest.document.editorSettingsSnapshot), manifest.document.assets, runtime);
       if (destination !== runtimeAssetsRef.current) return;
@@ -948,6 +963,7 @@ function useEditorStateController() {
         compareTexture: settings.compareTexture,
       };
       setSettings(mergedSettings);
+      setRecipeBox(readBox(manifest.document.recipeBox));
       setGradeGraph(manifest.document.graph);
       // A previous version or undo step may still refer to the exposure.
       const incoming = manifest.document.assets.filter(asset => asset.kind === "lut" || asset.kind === "font");
@@ -963,7 +979,7 @@ function useEditorStateController() {
       console.error("Failed to load Silvergrain recipe:", error);
       void showError(error instanceof Error ? error.message : `Invalid or unsupported .${FORMAT.recipeExtension} recipe.`);
     }
-  }, [settings, addToHistory, hydratePortableAssets, setSettings]);
+  }, [settings, addToHistory, hydratePortableAssets, setSettings, flushPendingHistory]);
 
   const handleLoadPreset = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -1066,6 +1082,7 @@ function useEditorStateController() {
         })),
         activeVirtualCopyId,
       });
+      if (recipeBox) document.recipeBox = recipeBox;
       const photoFiles = await capturePhotoTools(document, photoSessions);
       // Keep an immutable media list for an in-flight save. Resetting the
       // next edit may drop files that this checkpoint still references.
@@ -1076,6 +1093,7 @@ function useEditorStateController() {
     exportProfile,
     exportQuality,
     exportScale,
+    recipeBox,
     assetMetadata,
     documentAssets,
     photoSessions,
@@ -1105,7 +1123,7 @@ function useEditorStateController() {
     }
   }, [captureProject, imageName]);
 
-  const handleSaveRecipe = useCallback(async (recipe: { name: string; description: string; settings: Partial<SerializableEditorSettings> }) => {
+  const handleSaveRecipe = useCallback(async (recipe: { name: string; description: string; settings: Partial<SerializableEditorSettings>; box?: RecipeBox }) => {
     try {
       const recipeSettings = hydrateEditorSettings(recipe.settings);
       recipeSettings.secondExposure = null;
@@ -1131,6 +1149,7 @@ function useEditorStateController() {
         graph: gradeGraph,
         rawDevelop,
       });
+      if (recipe.box) document.recipeBox=recipe.box;
       const archive = await createIntaglioContainer("recipe", document, runtimeAssetsRef.current);
       await triggerContainerDownload(archive, `${toFileStem(recipe.name || "recipe")}.${FORMAT.recipeExtension}`);
     } catch (error) {
@@ -1179,6 +1198,7 @@ function useEditorStateController() {
     setRawDevelop(document.rawDevelop);
     setSourceCameraMetadata(source.cameraMetadata);
     setImageName(source.originalName || "Restored Archive");
+    setRecipeBox(readBox(document.recipeBox));
     setImageInfo({ width: source.width, height: source.height, fileType: source.mimeType, fileSize: source.byteLength });
     setSettings(restoredSettings);
     setSnapshots((current) => {
@@ -1528,7 +1548,10 @@ function useEditorStateController() {
       const { blob, filename } = await renderExportFile(maxEdge);
       const saved = await saveFile(blob, filename);
       // Cancelling the Save sheet keeps the export settings open.
-      if (saved) setIsExportModalOpen(false);
+      if (saved) {
+        setIsExportModalOpen(false);
+        celebrate(blob, filename);
+      }
     } catch (error) {
       console.error("Failed to export via GPU RenderGraph:", error);
       void showError(error instanceof Error ? `Export failed: ${error.message}` : "Export failed.");
@@ -1841,7 +1864,7 @@ function useEditorStateController() {
     watermark, setWatermark:editWatermark,
     clipboard, setClipboard,
     imageSrc, setImageSrc,
-    imageName, setImageName,
+    imageName, setImageName, recipeBox, setRecipeBox,
     imageInfo, setImageInfo,
     documentAssets, setDocumentAssets, importSecondExposure,
     histogram, setHistogram,

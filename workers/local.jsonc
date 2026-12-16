@@ -1,0 +1,21 @@
+{
+  "name": "silvergrain-editions-local",
+  "main": "editions.mjs",
+  "compatibility_date": "2026-07-08",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "EDITIONS",
+        "class_name": "Editions"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "recipe-editions-v1",
+      "new_sqlite_classes": [
+        "Editions"
+      ]
+    }
+  ]
+}

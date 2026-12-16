@@ -46,6 +46,9 @@ import { TaskBar } from "./shell/TaskBar";
 import "./personality.css";
 import "./tools.css";
 
+import { Celebration } from "./after/Celebration";
+import { editionId } from "../lib/editions";
+const AfterHours = dynamic(()=>import("./after/AfterHours"),{ssr:false});
 const WhatsNew = dynamic(() => import("./components/WhatsNew"), { ssr: false });
 const AppSettings = dynamic(() => import("../ui/AppSettings"), { ssr: false });
 const EditorGuide = dynamic(() => import("../guide/EditorGuide"), { ssr: false });
@@ -253,7 +256,19 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
     })];
   const availableCommands = imageSrc ? commands : commands.filter(command =>
     ["Help", "Interface", "Silvergrain"].includes(command.section) || ["open-image", "load-project-session"].includes(command.id));
-  const blocked = Boolean(shell.contactSheetOpen || settingsOpen || news || isShortcutHelpOpen || intro || guide || trial || (reader && !reader.pinned));
+  const [linkedEdition, setLinkedEdition] = React.useState<string>();
+  const { after, setAfter } = shell;
+  React.useEffect(()=>{
+    if (!imageSrc) return;
+    const url = new URL(location.href);
+    const id=url.searchParams.get("edition") ?? url.searchParams.get("remix");
+    if(!editionId(id) && !url.searchParams.has("press"))return;
+    if(editionId(id))setLinkedEdition(id);
+    setAfter(editionId(id)?"shelf":"press");
+    for(const key of ["edition","remix","press"])url.searchParams.delete(key);
+    window.history.replaceState(window.history.state,"",url.href);
+  },[imageSrc, setAfter]);
+  const blocked = Boolean(after || shell.contactSheetOpen || settingsOpen || news || isShortcutHelpOpen || intro || guide || trial || (reader && !reader.pinned));
   useShellShortcuts(Boolean(imageSrc) && !blocked && !isCommandBarOpen);
   const browsingEffects = shell.leftOpen && shell.leftTab === "effects" && !shell.panelsHidden;
   useDesktopBridge({
@@ -366,6 +381,8 @@ function EditorLayout({ui}: {ui: ReturnType<typeof useInterface>}) {
       <ShortcutHelp isOpen={isShortcutHelpOpen} onClose={() => setIsShortcutHelpOpen(false)} commands={commands} />
       <ExportModal />
       <ProofSheetModal />
+      <Celebration/>
+      {after && <AfterHours key={imageSrc} linkedEdition={linkedEdition} clearLink={()=>setLinkedEdition(undefined)}/>}
       {shell.contactSheetOpen && <ContactSheet key={imageSrc} />}
       <BatchExportModal />
       <EditorModals />

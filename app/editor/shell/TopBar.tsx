@@ -100,6 +100,7 @@ export function TopBar({ onOpenStudio, onGuide, onSettings }: { onOpenStudio?: (
               {clipboard && <MenuAction label="Paste edit settings" onSelect={() => { handlePasteSettings(); close(); }} />}
               <Separator />
               <MenuAction label="Settings…" shortcut="⌘," onSelect={() => { close(); onSettings(); }} />
+              <MenuAction label="After Hours…" onSelect={() => { shell.setPreview(null); shell.setAfter("time"); close(); }} />
               <MenuAction label="Contact Sheet…" onSelect={() => { shell.setContactSheetOpen(true); close(); }} />
               <MenuAction label="Proof sheet…" onSelect={() => { setIsProofSheetOpen(true); close(); }} />
               <MenuAction label="Batch export…" onSelect={() => { setIsBatchExportOpen(true); close(); }} />

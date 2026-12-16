@@ -29,6 +29,27 @@ describe("Silvergrain guide", () => {
     expect(byId.get("studio-exposure")).toMatchObject({ mac: false, where: "Effects → Double Exposure" });
   });
 
+  it("teaches After Hours through the same searchable path in both editors", () => {
+    const path = paths.find(p => p.id === "after-hours")!;
+    const topics = [
+      ["time-brush", "Darkroom", "Time Machine", "Double Exposure", "active creative effect", "Save PNG"],
+      ["blind-date", "Blind Date", "Undo pick", "Put it on the box", "Deal four more"],
+      ["recipe-press", "Recipe Press", "Save artwork", "Save recipe", ".slvr"],
+      ["pocket-zine", "Pocket Zine", "A4", "Save PDF", "Save fold-out"],
+      ["publish-edition", "Private removal key", "permission", "Firebird", "Remove with key", "Confirm removal"],
+      ["recipe-shelf", "Recipe Shelf", "Remix in Recipe Press", "Use this look", "Save .slvr"],
+    ];
+    expect(path.ids).toEqual(topics.map(([id]) => id));
+    for (const [id, query, ...steps] of topics) {
+      const lesson = byId.get(id)!;
+      expect(lesson.mac).toBeFalsy();
+      expect(findEntries(query, "Lessons").map(page => page.id)).toContain(id);
+      for (const step of steps) expect(JSON.stringify(lesson)).toContain(step);
+    }
+    expect(findEntries("brush", "Lessons")[0].id).toBe("brush");
+    expect(byId.get("tour")?.mac).toBe(true);
+  });
+
   it("covers each library item and offers instructions for every effect", () => {
     const collections = [EFFECTS, FILM_EMULATIONS.filter(film => film.id !== "none"), PRESETS, STUDIO_LOOKS];
     for (const [i, catalog] of collections.entries()) {

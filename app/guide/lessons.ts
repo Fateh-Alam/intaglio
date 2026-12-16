@@ -30,6 +30,7 @@ const grade = chapter("Advanced color");
 const words = chapter("Text & layout");
 const help = chapter("Help");
 const project = chapter("Projects");
+const after = chapter("After Hours");
 const files = chapter("Save & share");
 
 export const lessons: Lesson[] = [
@@ -63,7 +64,7 @@ export const lessons: Lesson[] = [
     ], "If a shortcut types a letter, finish editing the text field and click outside it first. Press / in the editor for shortcut help."),
   { ...begin("tour", "Watch First Light and choose an interface", "Mac start screen → Replay First Light",
     "Follow the Firebird from a dark wheel to a signed print. You can watch it all in one go. The website opens straight into the editor.", [
-      "Choose Play film. The iris opens on the wheel. Watch the tread as exposure changes, then follow the same detail through the color and masking tools.",
+      "Choose Play film. A ball of clay scatters into 2,000 grains of Firebird. Watch the wheel as the print gives way to the live photo, then follow it through the color and masking tools.",
       "Press Space to pause and read the tool notes. Open Chapters to find a particular effect, film stock or preset. Close the list to return to the film.",
       "Watch how the recipe carries the grade while the project holds the original, masks and history. Use Skip film at any time to go to the interface choice.",
       "Try the same exposure in Glitch and Deadass. Glitch adds sculpted controls and feedback. Deadass keeps the layout quiet. Both use the same editing tools and rendering engine. On Mac, press ⌘, and choose either interface in Settings.",
@@ -94,7 +95,7 @@ export const lessons: Lesson[] = [
       "Check the save message. If local saving fails, leave the tab open, save a project to disk and verify it before freeing space. Do not clear browser storage to fix a missing edit."
     ], "Test your backup by opening the project. A JPEG will reopen as one finished picture, without separate sliders and masks."),
   begin("offline", "Work privately and offline", "Browser or Mac app",
-    "The editing work happens on your device. A visit to the website still downloads the app. Your edits do not automatically travel between a browser, another computer and the Mac app.", [
+    "The editing work happens on your device. A visit to the website still downloads the app. Your edits do not automatically travel between devices. The Recipe Shelf needs a connection. Publishing a recipe shares the global look and box design with others.", [
       "While online, load the editor, wait for the app to finish loading and open the sample. If your browser offers Install or Add to Dock, you can use it for a separate app window.",
       "Save a .silvergrain project to a local folder. Before a trip, go offline and reopen the editor and your file. Check that you can export a small copy before relying on the setup.",
       "If the page is unavailable, reconnect and load the editor fully again. Private browsing, storage cleanup or an incomplete first load can remove files needed offline.",
@@ -388,6 +389,61 @@ export const lessons: Lesson[] = [
       id === "exposure" ? "Check Blend area if a mask was removed. Choose Whole photo or a valid mask. Remove second photo returns to the base image." :
       "Remove custom response to compare with the underlying edit. Save a second stock name to keep both versions.",
   })),
+  after("time-brush", "Time Brush and the Darkroom", "File → After Hours → Time Brush",
+    "Keep the colors of the car from an earlier edit and the sky from the latest one. The Time Machine strip lets you look back before you decide where to paint.", [
+      "Open a photo. Finish or cancel any crop and let RAW development finish. If a second photo is missing, reconnect it. Choose File → After Hours.",
+      "Press and drag along Time Machine to see past edits. Release on the color you want. Use the arrows or the longer history slider to go further back. A fresh photo offers three practice looks.",
+      "Choose Brush and paint across the car. The old colors line up with today’s crop. The current lettering stays on top. Use Erase to uncover the current edit, or press and hold the compare button to hide all the paint.",
+      "Press F to enter the Darkroom. Move the pointer to wake the controls. Switch between Brush and Erase with B and E, resize with [ and ], and press F or Escape to leave.",
+      "Choose Save PNG for a finished picture, or Recipe Press to use the painted print as artwork. Apply Time Brush puts the paint on a transparent layer in Double Exposure. Undo removes that layer."
+    ], "Restore moves the whole edit back to a real history step. To borrow only the color of the car, release on the frame and paint instead.", [
+      ["Missing Apply button", "An existing second exposure or an active creative effect prevents adding the paint layer. You can still save a PNG or send the print to Recipe Press."],
+      ["What survives", "Save as Project after applying to keep the new layer. Individual brush strokes are temporary. Save PNG includes the current lettering and caps the long edge at 4,096 pixels, or 2,048 with touch controls."],
+    ]),
+  after("blind-date", "Blind Date with four films", "File → After Hours → Blind Date",
+    "Pick a favorite film without seeing the names. Try judging each pair by the same detail, such as the shadow under Firebird’s wheel.", [
+      "Open a photo, choose File → After Hours and select Blind Date. Wait for four film prints to develop.",
+      "Click a print or press A or B. Choose once for each pair, then choose between the two winners. Use Undo pick during the contest to revisit a choice.",
+      "Read the winning stock’s name. Choose Deal four more to try another group. Closing before you apply leaves the editor alone.",
+      "Choose Apply film and close to use the winner. Put it on the box also applies the winner and opens Recipe Press. Undo in the editor reverses the film change."
+    ], "If the comparison is unavailable, open Grade. Enable Film, raise its strength above zero and clear any stock or amount override on that step."),
+  after("recipe-press", "Recipe Press and collectible boxes", "File → After Hours → Recipe Press",
+    "Give your look a box you can turn in your hands. A PNG keeps the cover. A .slvr file lets you use the look on another photograph.", [
+      "Finish a look and open Recipe Press. To use a Time Brush print on the box, choose Recipe Press inside the brush controls.",
+      "Type an Edition title of up to 24 characters. Pick a Paper & ink pair, then compare Iris, Cutout and Bloom. Drag the box to rotate it, or tap to see the next side.",
+      "Choose Save artwork for a PNG of the cover. Check the photo and lettering before sharing that file. Choose Pocket Zine to carry the title and ink into a book.",
+      "Choose Save recipe for a local .slvr. Open another photograph and use File → Apply .slvr look. For precise control over which settings travel, use File → Save look as .slvr."
+    ], "The recipe carries the underlying edit. Time Brush artwork travels on the cover and in the zine. Save a project to keep an applied paint layer with your photograph.", [
+      ["Local file or public edition", "A local recipe can carry details such as text and reusable fonts. Publish opens a separate review with a Firebird cover. Nothing goes on the Recipe Shelf until you confirm."],
+    ]),
+  after("pocket-zine", "Pocket Zine from one sheet", "File → After Hours → Pocket Zine",
+    "One photograph becomes an eight-page book. Look for changes in framing and color as you turn the pages. All eight pages fit on one side of an A4 sheet.", [
+      "Name your edition in Recipe Press, choose an ink and open Pocket Zine. Use the arrows in Book to check the cover, spreads and back.",
+      "Switch to Print layout. Some pages face upside down so they read upright after folding. Save PDF for a one-page document or Save fold-out for a PNG.",
+      "Print the PDF single-sided on A4 landscape. In a browser you can also choose Print A4 sheet. Keep all the edges in view and use one copy for a test fold.",
+      "Bring the long edges together and crease. Open the sheet. Fold across into quarters and open it again. Cut only the dashed middle line, keeping both ends of the sheet joined.",
+      "Fold along the long crease again with the pictures outside. Push the short ends together until the slit opens into a diamond. Bring the pages together and wrap the cover around them."
+    ], "Check the page order with the front cover facing you. A page upside down at this stage usually means one fold went the wrong way."),
+  after("publish-edition", "Publish a recipe for others to remix", "File → After Hours → Recipe Press → Publish",
+    "An edition is a public recipe with a collectible box. Anyone who finds it on the Recipe Shelf can use, download and remix it. You can review everything before deciding.", [
+      "Choose Publish in Recipe Press. Turn the public preview. Everyone sees the look on Firebird, so your own photograph stays on your device.",
+      "Check the title, artist name and design. These are public. Leave the artist name blank to use Anonymous. Open What’s in the recipe? to check the shared settings.",
+      "If you have permission to share the look and allow reuse and remixing, tick the permission box. Choose Publish to Silvergrain. To keep it private, go back and use Save recipe instead.",
+      "After publication, save the Private removal key somewhere safe. Keep it separate from the public link. Choose Copy link to share the edition.",
+      "To take it down, open the edition and choose Unpublish. On another device, choose Remove with key and enter your saved key. Select Confirm removal."
+    ], "Removal takes this box off the shelf. People keep their existing downloads and remixes. Anyone with the key can remove your edition.", [
+      ["Shared settings", "The whole-photo look includes color, curves, film, optics and up to 24 enabled effects that apply to the entire picture. A remix links to the earlier edition."],
+      ["Kept on this device", "The original, metadata, crop, masks, lettering, custom glyphs, LUT files, grading graph and extra exposures stay out of the public edition. The preview can differ from your local artwork."],
+      ["Going offline", "Publishing and browsing the shelf need a connection. Local edits and recipe files still work. Keep a backup of each key before clearing app or browser data."],
+    ]),
+  after("recipe-shelf", "Recipe Shelf and remixes", "File → After Hours → Recipe Shelf",
+    "Try someone’s look on your own photo, change it and give your edition a new box. A remix keeps a link back to the edition that inspired it.", [
+      "Open a shared link or browse Recipe Shelf. Turn a box and compare the Firebird cover, film and exposure. See the original edition follows a remix back to its source.",
+      "On the website, choose Use on my photo and open a picture, or Remix on Firebird for the sample. The editor shows the edition so you can decide whether to apply it.",
+      "In the editor, choose Use this look. It replaces whole-photo settings and global effects while keeping your crop, masks and lettering. Try adjusting Exposure for your own light. Undo reverses a change.",
+      "For a new edition, choose Remix in Recipe Press. This applies the look and brings its box into Recipe Press. Give it a new title and design. Review the remix credit in Publish before sharing.",
+      "To work offline or move the look to another device, choose Save .slvr. Transfer that file, open your photo and choose File → Apply .slvr look. Use Copy link when you want someone to visit the edition itself."
+    ], "Use the shelf’s remix action to carry the original credit into a new box. A downloaded .slvr lets you apply the look separately. Choose Report on an edition that needs review."),
   files("proof", "Choose between five variations", "File → Proof sheet",
     "A proof sheet shows the same photograph with five variations of one control. It is useful when you keep moving a slider back and forth.", [
       "To compare different films and recipes instead, open File → Contact Sheet. Frame 00 keeps your current edit. Use the menus below the other frames to swap looks. Stocks appear at full strength. Select a frame and press and hold the compare button to see your current edit in its place. Release to see the treatment again. Choose Apply look, or press Escape to keep your edit.",

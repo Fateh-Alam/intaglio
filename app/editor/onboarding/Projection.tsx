@@ -17,7 +17,7 @@ import { STUDIO_LOOKS } from "../effects/studioLooks";
 import { EFFECTS } from "../effects/catalog";
 import type { EditorSettings } from "../../types/editor";
 import { reels } from "./program";
-import { PLAYBACK_RATE } from "./tempo";
+import { PLAYBACK_RATE, START } from "./tempo";
 import { CurveStudy, PaintMarker } from "./CurveStudy";
 import { SelectionFilm } from "./SelectionFilm";
 import { Packet, PixelRelief, Paper } from "./Studies";
@@ -27,7 +27,7 @@ export type Frame=typeof sequence[number];
 export const LEAD=10000, BEAT=5000;
 export const END=LEAD+BEAT*sequence.length;
 export function duration(ms:number) {
-  const wall = ms / (1000 * PLAYBACK_RATE);
+  const wall = (ms - START) / (1000 * PLAYBACK_RATE);
   const seconds = ms === END ? Math.round(wall) : Math.floor(wall);
   return Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2,"0");
 }
@@ -44,11 +44,11 @@ const extras:Frame[]=[
 ];
 const opening: Frame = {
   id: "opening", title: "Opening", reel: "First Light",
-  text: "Follow the Firebird from the first stop to the final print.", features: [],
+  text: "A ball of clay breaks into 2,000 grains of Firebird. Follow the photograph from the first stop to the final print.", features: ["Clay title", "Silver", "Amber"],
 };
 const sections = ["Chapters", "Film stocks", "Effects", "Presets", "Studio looks"];
 const chapters = [opening, ...sequence];
-const startOf = (shot: Frame) => shot === opening ? 0 : LEAD + sequence.indexOf(shot) * BEAT;
+const startOf = (shot: Frame) => shot === opening ? START : LEAD + sequence.indexOf(shot) * BEAT;
 const groupOf = (shot: Frame) => shot.reel === "Effects" || shot.reel === "Studio looks" ? shot.text : shot.reel;
 const swatches = new Map(FILM_EMULATIONS.map(stock => ["stock:" + stock.id, stock.swatch]));
 

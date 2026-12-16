@@ -1,6 +1,16 @@
 {
   "drafts": [
     {
+      "id": "silvergrain-after-hours",
+      "title": "Paint with history and give your edit a box",
+      "summary": "After Hours brings Time Brush and its full-screen Darkroom, Blind Date, Recipe Press and the eight-page Pocket Zine to both editors. Save a collectible cover, print a one-cut A4 sheet or carry the box design in a recipe or project. A fresh print celebrates a successful export. First Light on Mac opens with a new scored clay sequence. New lessons and browser tests cover the workflows."
+    },
+    {
+      "id": "silvergrain-recipe-shelf",
+      "title": "Publish and remix on the Recipe Shelf",
+      "summary": "Preview a public edition on Firebird, give it a byline and choose whether to publish. The website and editor can apply the look, download it as a .slvr or remix it with a link to the original. The new Worker stores validated settings and cover choices without photographs. Downloaded editions preserve local framing, masks and other photo layers. Tests cover publication, private fields, quotas and removal keys."
+    },
+    {
       "id": "editor-control-selection",
       "title": "Reset a slider without highlighting its label",
       "summary": "Dragging or double-clicking controls in Glitch and Deadass no longer selects interface text. You can still select and copy values, lettering and guide text. Browser tests cover the Temperature reset and value field in both layouts."

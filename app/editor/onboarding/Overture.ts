@@ -1,6 +1,6 @@
 import { reels } from "./program";
 import { shutterRhythm } from "./score";
-import { PLAYBACK_RATE } from "./tempo";
+import { PLAYBACK_RATE, TITLE_SECONDS } from "./tempo";
 
 const shots = reels.flatMap(reel => reel.shots.map(shot => ({ id: shot.id, reel: reel.id })));
 
@@ -88,6 +88,7 @@ type Note = {
   noise?: { to: number; endPan: number };
   // Strike an elastic surface slightly sharp, then settle at concert pitch.
   bend?: number;
+  slide?: { to: number; timbre: OscillatorType };
 };
 
 // Short contacts, friction and resonances share the score's clock. Drawing
@@ -345,15 +346,56 @@ function arrange() {
   return notes.sort((a, b) => a.at - b.at);
 }
 
+// Every contact follows the same clock as the clay. Frequencies slide on
+// an exponential pitch scale. A seek reconstructs both pitch and envelope.
+function clayScore() {
+  const notes: Note[] = [];
+  function slide(at: number, pitch: number, to: number, length: number, level: number,
+    timbre: OscillatorType = "sine", pan = 0) {
+    const attack = Math.min(length / 7, .016);
+    notes.push({ at: at - TITLE_SECONDS, pitch, pan, level: level * 1.9, attack, hold: 0,
+      tail: length - attack, slide: { to, timbre } });
+  }
+  function chord(at: number, pitches: number[], length: number, level: number) {
+    pitches.forEach((pitch, i) => slide(at + i * .042, pitch, pitch * .999, length, level,
+      "sine", -.28 + i * .13));
+  }
+  chord(.01, [130.81,329.63,392,587.33], 2.12, .03);
+  slide(.55,920,496,.07,.039);
+  slide(.61,790,300,.09,.042);
+  slide(1.07,320,89,.19,.085);
+  slide(1.22,178,887,.53,.059,"triangle");
+  slide(2.03,132,40,.62,.14);
+  slide(2.05,634,70,.23,.068,"triangle");
+  for (let k = 0; k < 42; k++) {
+    const pitch = [392,783.99,1174,659,987,1568,523][k%7];
+    slide(2.08+.035*k, pitch*1.1, pitch*.65, .046+(k%4)*.023, .022, "sine", .58*Math.sin(2.3*k));
+  }
+  chord(2.09,[98,196,293.67,440],1.86,.035);
+  slide(3.53,170,703,1.25,.034);
+  chord(4.51,[87.31,174.61,293.66,349.23,523.25],2.02,.039);
+  [293.66,392,440,523.25,659.26,784].forEach((pitch, j) => {
+    slide(5.4+j*.21,pitch,pitch,1,.041);
+    slide(5.4+j*.21,1070,306,.042,.026,"triangle");
+  });
+  chord(6.8,[98,246.94,293.66,440],1.27,.04);
+  slide(7.88,180,45,.19,.134);
+  slide(7.91,1421,360,.096,.038,"triangle");
+  slide(8.42,333,98,.15,.09);
+  slide(8.46,1200,640,.064,.05);
+  chord(8.73,[130.81,261.63,392,523.25,659.26,987.77],1.22,.045);
+  return notes.sort((a, b) => a.at - b.at);
+}
+
 // Convert once at the transport boundary. All attacks and decays move with
 // the camera. Pitches and the audio device's lookahead remain in real time.
-const score = arrange().map(note => ({
+const score = clayScore().concat(arrange().map(note => ({
   ...note,
   at: note.at / PLAYBACK_RATE,
   attack: note.attack / PLAYBACK_RATE,
   hold: note.hold / PLAYBACK_RATE,
   tail: note.tail / PLAYBACK_RATE,
-}));
+})));
 
 // One deterministic grain source for all sounds on this transport. Every
 // contact has its own offset, resonant band, envelope and stereo movement.
@@ -400,7 +442,12 @@ function sound(context: AudioContext, output: AudioNode, note: Note, origin: num
   } else {
     const oscillator = context.createOscillator();
     const settle = at + 0.068 / PLAYBACK_RATE;
-    if (note.bend && now < settle) {
+    if (note.slide) {
+      const travel = (now - at) / (end - at);
+      oscillator.type = note.slide.timbre;
+      oscillator.frequency.setValueAtTime(note.pitch * (note.slide.to / note.pitch) ** travel, now);
+      oscillator.frequency.exponentialRampToValueAtTime(note.slide.to, end);
+    } else if (note.bend && now < settle) {
       const remaining = (settle - now) / (settle - at);
       oscillator.frequency.setValueAtTime(note.pitch * note.bend ** remaining, now);
       oscillator.frequency.exponentialRampToValueAtTime(note.pitch, settle);
@@ -414,6 +461,15 @@ function sound(context: AudioContext, output: AudioNode, note: Note, origin: num
   }
 
   const gain = envelope.gain;
+  if (note.slide) {
+    const floor = .00001;
+    const phase = now < peak ? (now-at)/note.attack : 1 - (now-peak)/note.tail;
+    gain.setValueAtTime(floor * (note.level / floor) ** phase, now);
+    if (now < peak) gain.exponentialRampToValueAtTime(note.level, peak);
+    gain.exponentialRampToValueAtTime(floor, end);
+    source.stop(end);
+    return;
+  }
   const fraction = now < peak ? (now - at) / note.attack : 0.001 ** (Math.max(0, now - release) / note.tail);
   gain.setValueAtTime(note.level * fraction, now);
   if (now < peak) gain.linearRampToValueAtTime(note.level, peak);
@@ -456,7 +512,7 @@ export class Overture {
           if (this.context === context) this.dispose();
         });
       }
-      const origin = context.currentTime - Math.max(0, offsetSeconds) / PLAYBACK_RATE;
+      const origin = context.currentTime - offsetSeconds / PLAYBACK_RATE;
       const master = this.master = context.createGain();
       master.gain.setValueAtTime(0, context.currentTime);
       master.gain.linearRampToValueAtTime(0.64, context.currentTime + 0.18);

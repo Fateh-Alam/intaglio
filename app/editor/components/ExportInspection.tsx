@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { IconArrowLeft, IconDownload, IconZoomIn } from "@tabler/icons-react";
+import { celebrate } from "../after/saveArtwork";
 import { saveFile } from "../../lib/platform";
 import { useEditorState, type EditorContextValue } from "../hooks/useEditorState";
 import styles from "./ExportInspection.module.css";
@@ -55,7 +56,10 @@ export function ExportInspection({ back }: { back: () => void }) {
     setSaving(true);
     setError("");
     try {
-      if (await saveFile(file.blob, file.filename)) setIsExportModalOpen(false);
+      if (await saveFile(file.blob, file.filename)) {
+        setIsExportModalOpen(false);
+        celebrate(file.blob, file.filename);
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not save the file.");
     } finally { setSaving(false); }

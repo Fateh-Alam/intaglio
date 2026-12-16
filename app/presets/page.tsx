@@ -259,6 +259,7 @@ export default function PresetsPage() {
             </p>
           </div>
 
+          <a className="mt-6 inline-flex rounded-xl bg-[#ff6640] px-5 py-3 font-semibold text-black" href="/recipes">Open the community Recipe Shelf ↗</a>
           {/* Search, import & tag filters */}
           <div className="mt-10 rounded-xs bg-white/[0.025] p-4 ring-1 ring-inset ring-white/[0.06] sm:p-5">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_auto] sm:items-center">

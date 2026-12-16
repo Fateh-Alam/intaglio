@@ -17,6 +17,7 @@ export function HistoryTab() {
 
   return (
     <div className="sg-history flex h-full flex-col" onPointerLeave={() => shell.setPreview(null)}>
+      <button className="sg-vault-compare ui-focus mx-2 my-1" onClick={()=>{shell.setPreview(null);shell.setAfter("time")}}>Time Machine · Paint from history</button>
       <ol className="ui-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-3" aria-label="Edit history">
         {entries.map(({ entry, index }) => {
           const current = index === historyIndex;

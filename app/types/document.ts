@@ -241,6 +241,10 @@ export interface DocumentVirtualCopy {
 }
 
 export interface IntaglioDocumentV2 {
+  /** Local sleeve and public parent ID. No image bytes or removal credentials. */
+  recipeBox?: import("../lib/editions").RecipeBox;
+  /** Shelf downloads contain a global grade. Preserve photo-specific editor state on import. */
+  publicEdition?: true;
   schemaVersion: 2;
   id: string;
   title: string;

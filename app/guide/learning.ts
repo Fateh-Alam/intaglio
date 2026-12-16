@@ -11,6 +11,7 @@ export const paths = [
   { id: "poster", name: "Print with two inks", ids: ["effects", "studio-looks", "dither", "type", "print"] },
   { id: "lights", name: "Neon after dark", ids: ["glow", "wheels", "night", "effect-ripple", "video"] },
   { id: "collection", name: "Finish a photo set", ids: ["recipes", "proof", "reference", "series", "batch"] },
+  { id: "after-hours", name: "After Hours · Make an edition", ids: ["time-brush", "blind-date", "recipe-press", "pocket-zine", "publish-edition", "recipe-shelf"] },
   { id: "grading", name: "Build a color grade", ids: ["curves", "wheels", "scopes", "graph", "match", "author"] },
 ];
 
@@ -82,6 +83,12 @@ export const questions: Record<string, [string, string]> = {
   ranges: ["Why did the blue cup across the room light up in the overlay?", "Color range finds similar colors anywhere. Narrow the range or subtract the cup with a brush."],
   combine: ["You need just the bright parts inside an oval. How do you keep both restrictions?", "Start with a radial selection and intersect it with a luminance range for the bright areas. Only the overlap remains."],
   films: ["How would you weaken the film color while keeping your own brightness adjustment?", "Reduce the film’s Amount under Edit → Look. Choose None to remove the stock entirely and keep the other edits."],
+  "time-brush": ["You only want the old sky. What happens if you choose Restore?", "The whole editor returns to that history step. To keep today’s foreground, select the earlier frame in Time Machine and brush over the sky."],
+  "blind-date": ["You want another four prints before you change the photo. What do you choose?", "Deal four more. ‘Apply film and close’ and ‘Put it on the box’ both apply the winner to your photo."],
+  "recipe-press": ["Which file would let a friend try the look on a different photo?", "Save recipe creates a .slvr. The artwork PNG shows the cover with your photograph. Review any text and included assets before sending a local file."],
+  "pocket-zine": ["Why leave the ends of the middle crease uncut?", "Those ends hold the pages together. The short slit opens into a diamond as you push the ends toward each other."],
+  "publish-edition": ["Which part of the publication receipt should you share?", "Share only the public link. Store the private removal key separately. Someone with the key could take the edition down."],
+  "recipe-shelf": ["How do you keep the connection to the artist whose look you started from?", "Choose Remix in Recipe Press on their edition. Check the credit on the publishing screen before you share your own version."],
   recipes: ["Why can a recipe that worked indoors look too warm outside?", "The recipe carries several choices into different light. Check Temperature against a neutral surface and adjust it for the new frame."],
   effects: ["How could you tell which layer is hiding an earlier effect?", "Switch the uppermost suspect off with its eye, then check the others one at a time. Lower the responsible layer’s Opacity to let earlier detail show through."],
   "studio-looks": ["How do you find the source of a heavy texture in a Studio look?", "Select one layer at a time and reduce its Opacity to zero. Restore it before trying the next so only one thing changes."],

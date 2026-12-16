@@ -1,0 +1,28 @@
+.sg-bx-stage {
+  position:absolute; inset:0;
+  touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none;
+  -webkit-tap-highlight-color:transparent; outline:none;
+}
+.sg-bx-stage:active { cursor:grabbing }
+.sg-bx-stage:focus-visible { outline:2px solid currentColor; outline-offset:-5px; border-radius:12px }
+.sg-bx-volume, .sg-bx-face, .sg-bx-cast {
+  position:absolute; left:50%; top:50%; pointer-events:none;
+}
+.sg-bx-volume { width:0; height:0;  }
+.sg-bx-face {
+  will-change:transform;
+  border-radius:1.2px; overflow:hidden;
+}
+.sg-bx-face canvas { display:block; width:100%; height:100%; max-width:none; max-height:none }
+.sg-bx-face::before,.sg-bx-face::after {
+  content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+}
+.sg-bx-face::before {
+  background:linear-gradient(118deg,transparent 0%,rgba(255,252,226,.13) 27%,transparent 52%,rgba(38,18,0,.065) 91%) var(--bx-shine,50%) center / 230% 100%;
+  box-shadow: inset 1px 1px 1px #fff8,inset -1px -1px 1px #2014023b,
+    inset 2px 0 1px #fff3,inset -3px 0 2px #240c041d;
+}
+.sg-bx-face::after { background:#170e08; opacity:var(--bx-shade,0) }
+.sg-bx-cast { border-radius:50%; transform:translate(-50%,-50%); }
+.sg-bx-host {position:absolute;inset:0}
+.sg-bx-host[data-compact] .sg-bx-stage {touch-action:pan-y}

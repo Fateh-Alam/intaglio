@@ -149,6 +149,10 @@ export function LooksTab() {
           />
           {inVault && <span className="sg-vault-count" role="status">{vault.saved.size} saved</span>}
         </label>
+        <button type="button" className="sg-vault-compare ui-focus" onClick={() => {
+          shell.setPreview(null);
+          shell.setAfter(collection==="films"?"blind":inVault?"shelf":"press");
+        }}>{collection==="films"?"Blind Date · Compare films":inVault?"Community Recipe Shelf":"Recipe Press · Make a box"}</button>
         {inVault && <button type="button" className="sg-vault-compare ui-focus" onClick={() => {
           shell.setPreview(null);
           shell.setContactSheetOpen(true);

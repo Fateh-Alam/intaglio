@@ -21,6 +21,17 @@ const panels: Record<string, string> = {
   "Light & color": "Edit", Masks: "Masks", "Advanced color": "Grade", "Text & layout": "Text",
 };
 
+// The shortcut opens a tool only. No stroke, vote, file or publication
+// happens until the photographer chooses an action in After Hours.
+const afterHours: Record<string, [string, string]> = {
+  "time-brush": ["Time Brush", "after-time"],
+  "blind-date": ["Blind Date", "after-blind"],
+  "recipe-press": ["Recipe Press", "after-press"],
+  "pocket-zine": ["Pocket Zine", "after-zine"],
+  "publish-edition": ["Recipe Press", "after-press"],
+  "recipe-shelf": ["Recipe Shelf", "after-shelf"],
+};
+
 // Each step can move between tools. Empty strings leave the current view alone.
 const projectSteps: Record<string, string[]> = {
   "first-edit": ["Edit", "Edit", "Looks", "", ""],
@@ -48,8 +59,9 @@ export default function EditorGuide({ state, change, commands, startPractice }: 
   const last = step === lesson.steps.length;
   const close = () => change(null);
   const shell = useShell();
-  const label = toolFor(lesson, step);
-  const command = label && !shell.cropDraft && commands.find(c => c.id === "panel-" + label.toLowerCase());
+  const after = afterHours[lesson.id];
+  const label = after?.[0] ?? toolFor(lesson, step);
+  const command = label && !shell.cropDraft && commands.find(c => c.id === (after?.[1] ?? "panel-" + label.toLowerCase()));
 
   useEffect(() => {
     const el = dialog.current;
@@ -66,7 +78,7 @@ export default function EditorGuide({ state, change, commands, startPractice }: 
     <p aria-live="polite">{last ? lesson.check : lesson.steps[step]}</p>
     <div>
       {command && !last && <button className="sg-open-tool" onClick={() => {
-        shell.setPanelsHidden(false);
+        if (!after) shell.setPanelsHidden(false);
         command.run();
       }}>Open {label}</button>}
       <button aria-label="Previous step" disabled={!step} onClick={() => setStep(step - 1)}><IconChevronLeft size={17} /></button>

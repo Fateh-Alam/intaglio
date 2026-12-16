@@ -46,13 +46,14 @@ export function createProofRequest(source: ProofSource, key: ProofKey) {
 type ProofRequest = {
   source: ProofSource;
   key: ProofKey | "looks";
+  edge?: number;
   candidates: { current: boolean; settings: ProofSource["settings"] }[];
   issue: string | null;
 };
 
-function proofSize(width: number, height: number, detail: boolean): Pick<ExportOptions, "width" | "height" | "tileInfo"> {
+function proofSize(width: number, height: number, detail: boolean, edge=600): Pick<ExportOptions, "width" | "height" | "tileInfo"> {
   if (!detail) {
-    const scale = Math.min(1, 600 / Math.max(width, height));
+    const scale = Math.min(1, edge / Math.max(width, height));
     return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
   }
   const tileWidth = Math.min(width, 512);
@@ -85,7 +86,7 @@ export function renderProofs(
     try {
       const size = dimensionsFromRenderInput(texture);
       const cropped = cropSize(size.width, size.height, settings.crop);
-      const dimensions = proofSize(cropped.width, cropped.height, key === "grain");
+      const dimensions = proofSize(cropped.width, cropped.height, key === "grain", request.edge);
       const current = candidates.findIndex(candidate => candidate.current);
       const order = candidates.map((_, index) => index).sort((a, b) => Math.abs(a - current) - Math.abs(b - current));
       for (const index of order) {

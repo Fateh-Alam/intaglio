@@ -1,6 +1,22 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "main": ".open-next/worker.js",
+  "main": "workers/silvergrain.mjs",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "EDITIONS",
+        "class_name": "Editions"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "recipe-editions-v1",
+      "new_sqlite_classes": [
+        "Editions"
+      ]
+    }
+  ],
   "name": "silvergrain",
   "compatibility_date": "2026-07-08",
   "compatibility_flags": [

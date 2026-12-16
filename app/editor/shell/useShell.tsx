@@ -17,7 +17,10 @@ export const SURROUND_COLORS: Record<Surround, string> = {
   medium: "#3a3a3c",
 };
 
+export type AfterTab = "time" | "blind" | "press" | "zine" | "shelf";
 interface ShellState {
+  after: AfterTab | null;
+  setAfter: (tab: AfterTab | null) => void;
   viewToolsOpen: boolean;
   setViewToolsOpen: (open: boolean) => void;
   leftOpen: boolean;
@@ -115,6 +118,7 @@ export function ShellProvider({ children }: { children: React.ReactNode }) {
     readPreference<HistogramPosition | null>(HISTOGRAM_POSITION_KEY, null, isHistogramPosition));
   const [selectedTitleId, setSelectedTitleId] = useState<string | null>(null);
   const [showSafeGuides, setShowSafeGuides] = useState(false);
+  const [after, setAfter] = useState<AfterTab | null>(null);
   const [contactSheetOpen, setContactSheetOpen] = useState(false);
   const [videoExportOpen, setVideoExportOpen] = useState(false);
 
@@ -188,10 +192,10 @@ export function ShellProvider({ children }: { children: React.ReactNode }) {
     setSelectedTitleId,
     showSafeGuides,
     setShowSafeGuides,
-      contactSheetOpen, setContactSheetOpen,
+      after, setAfter, contactSheetOpen, setContactSheetOpen,
       videoExportOpen,
     setVideoExportOpen,
-  }), [viewToolsOpen, leftOpen, leftTab, focusEffectsSearch, rightMode, cropDraft, panelsHidden, extended, focusPeaking, showClipping, surround, compare, splitPosition, preview, selectedComponentId, showMaskOverlay, picking, histogramVisible, histogramDetached, histogramPosition, selectedTitleId, showSafeGuides, contactSheetOpen, videoExportOpen]);
+  }), [viewToolsOpen, leftOpen, leftTab, focusEffectsSearch, rightMode, cropDraft, panelsHidden, extended, focusPeaking, showClipping, surround, compare, splitPosition, preview, selectedComponentId, showMaskOverlay, picking, histogramVisible, histogramDetached, histogramPosition, selectedTitleId, showSafeGuides, after, contactSheetOpen, videoExportOpen]);
 
   return <ShellContext.Provider value={value}>{children}</ShellContext.Provider>;
 }

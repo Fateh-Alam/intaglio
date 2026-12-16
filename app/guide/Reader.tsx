@@ -42,7 +42,7 @@ async function downloadGuide() {
 function Practice({ lesson, practice, page, fresh }: { fresh?: boolean; lesson: Lesson; page: string; practice?: ReaderProps["practice"] }) {
   const { sample } = useAppLinks();
   if (lesson.mac && process.env.NEXT_PUBLIC_ETCH_TARGET !== "desktop") {
-    return <p className="sg-note">{lesson.id === "mac" ? "Use the File menu in Silvergrain for Mac." : "Open Studio in Silvergrain for Mac."} You can read all the steps here.</p>;
+    return <p className="sg-note">{lesson.id === "mac" ? "Use the File menu in Silvergrain for Mac." : "First Light plays in the Mac app only."} You can read all the steps here.</p>;
   }
   return practice ? <button className="sg-do" onClick={() => practice(page)}>{fresh ? "Practice on Firebird" : "Follow on this photo"} <IconArrowRight size={17} /></button>
     : <a className="sg-do" href={sample + encodeURIComponent(page)}>Try with sample <IconArrowRight size={17} /></a>;

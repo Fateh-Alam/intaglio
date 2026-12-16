@@ -218,3 +218,16 @@
 .op .op-looks button[aria-pressed=true] i{background:#211719;filter:none}
 .op[data-presentation=tactile] .op-looks button[aria-pressed=true] i{filter:none;background:#26191a}
 .op .op-compare{z-index:5}
+
+/* The clay title shares the camera's viewport and the film controls. Only
+   the spinning barrel crosses in front as playback starts. */
+.op .op-clay{
+ position:absolute;inset:0;z-index:12;overflow:hidden;pointer-events:none;
+ background:#17181b;
+}
+.op .op-clay canvas{
+ position:absolute;left:50%;top:50%;width:min(100vw,160dvh);height:auto;
+ max-width:none
+}
+.op .op-clay h1{position:absolute;left:50%;top:50%;translate:-50% -50%;white-space:nowrap}
+.op[data-title]:not([data-travel]) .op-clay canvas{width:min(100vw,120dvh)}

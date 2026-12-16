@@ -147,12 +147,12 @@ export const reels: Reel[] = [
       {
         id: "film", title: "Try a stock",
         text: "Each stock mixes the red, green and blue channels differently. Watch the same light pass through three stocks. Use the stock’s slider to blend it in.",
-        features: ["Film stocks", "Recipes", "Search by mood or use", "Hover preview", "Film amount", "Grain & halation", "Film border", "Border opacity", "Photo tools · Film negative"],
+        features: ["Film stocks", "Recipes", "Search by mood or use", "Hover preview", "Film amount", "Grain & halation", "Film border", "Border opacity", "Photo tools · Film negative", "Film Vault"],
       },
       {
         id: "recipe", title: "Film recipes",
         text: "Blockbuster mixes a stock with contrast, halation, grain and a vignette. Recipe strength brings the settings in together. Each control stays editable.",
-        features: ["Presets", "Blockbuster", "Teal and orange", "Recipe strength", "Individual adjustments", "Favourites", "Save a look"],
+        features: ["Presets", "Blockbuster", "Teal and orange", "Recipe strength", "Individual adjustments", "Favourites", "Save a look", "Playground"],
       },
       {
         id: "tone", title: "Film response",
@@ -236,18 +236,18 @@ export const reels: Reel[] = [
     shots: [
       {
         id: "proofs", title: "Proof sheet",
-        text: "Compare up to five variations of one setting and commit only the frame you pick.",
-        features: ["Exposure", "Contrast", "Temperature", "Grain centre detail", "Halation", "Full proof sheet", "Apply variation"],
+        text: "Compare five variations of one setting. In Blind Date, pick between pairs of prints and reveal the winning look.",
+        features: ["Exposure", "Contrast", "Temperature", "Grain centre detail", "Halation", "Full proof sheet", "Apply variation", "Contact Sheet", "Blind Date"],
       },
       {
         id: "history", title: "Versions and snapshots",
-        text: "Keep an editable version before a bold change and compare the result with a snapshot.",
-        features: ["Undo and redo", "Jump through history", "Clear history", "Virtual copies", "Preview, rename and restore", "Take snapshot", "Compare with current", "Copy and paste settings"],
+        text: "Keep a snapshot before a bold change. In Time Brush, scrub through your edits and paint part of an earlier version back in.",
+        features: ["Undo and redo", "Jump through history", "Clear history", "Virtual copies", "Preview, rename and restore", "Take snapshot", "Compare with current", "Copy and paste settings", "Time Brush", "Darkroom"],
       },
       {
         id: "portable", title: "Save a recipe",
-        text: "Choose File → Save look as .slvr and pick the settings to carry. Apply the recipe to another open photograph. The source and second exposure stay behind.",
-        features: ["Apply .slvr look", "Selected settings", "Grade graph", "Reusable LUTs and fonts", "Undo on import", "Older .etchlook and .int files"],
+        text: "Save a .slvr to reuse selected settings. In Recipe Press, design a box and publish the look for others to remix. The public cover uses Firebird.",
+        features: ["Apply .slvr look", "Selected settings", "Grade graph", "Reusable LUTs and fonts", "Undo on import", "Older .etchlook and .int files", "Recipe Press", "Publish and remix"],
       },
       {
         id: "archive", title: "Save as Project",
@@ -281,8 +281,8 @@ export const reels: Reel[] = [
       },
       {
         id: "export", title: "Export a photograph",
-        text: "Run export checks, inspect the encoded photo at 100% and save that exact file. Export Carousel pairs the original and edit with a contact sheet.",
-        features: ["Preview export", "Save this file", "JPEG, lossless PNG, WebP", "PNG colour and range", "8 bit · sRGB", "16 bit · Display P3, HDR (Rec. 2020 PQ)", "Portfolio, web, client proofs", "Archive Lossless", "Scale 0.5× to 4×", "Quality · 2048 px copy"],
+        text: "Inspect your export at 100%. Save a carousel with the original and edit, or fold one sheet of A4 into an eight-page Pocket Zine.",
+        features: ["Preview export", "Save this file", "JPEG, lossless PNG, WebP", "PNG colour and range", "8 bit · sRGB", "16 bit · Display P3, HDR (Rec. 2020 PQ)", "Portfolio, web, client proofs", "Archive Lossless", "Scale 0.5× to 4×", "Quality · 2048 px copy", "Pocket Zine"],
       },
       {
         id: "local", title: "No AI",

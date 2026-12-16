@@ -29,6 +29,7 @@ test.describe("Web editor", () => {
       await expect(button(page, "Interface · Deadass")).toBeVisible();
       await expect(page.locator('dialog[aria-label="First Light"], dialog[data-scene], .sg-trial, .fl-root')).toHaveCount(0);
       await expect(page.getByTestId("first-light-engine")).toHaveCount(0);
+      await expect(page.locator(".op-clay")).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Replay First Light", includeHidden: true })).toHaveCount(0);
       expect(await stored(page, seen)).toBeNull();
       expect(await stored(page, preference)).toBeNull();
@@ -81,9 +82,53 @@ test.describe("Desktop First Light", () => {
     await expect(exposure(page)).toHaveAttribute("aria-valuenow", "0.65");
   });
 
+  test("the opening develops Firebird with a seekable ten-second title", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const intro = await open(page);
+    const clay = intro.locator(".op-clay canvas");
+    await expect(clay).toBeAttached();
+    const engine = intro.getByTestId("first-light-engine");
+    const initial = await engine.elementHandle();
+    await button(intro, "Play film").click();
+    await expect(clay).toBeVisible();
+    await button(intro, "Pause film").click();
+    const seek = async (ms: number) => {
+      const control = intro.getByRole("slider", {name:"Film position"});
+      await control.evaluate((el, ms) => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, String(ms));
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      }, ms);
+    };
+    const frame = () => clay.evaluate((canvas: HTMLCanvasElement) => {
+      const thumbnail = document.createElement("canvas");
+      thumbnail.width = 72;
+      thumbnail.height = 45;
+      thumbnail.getContext("2d")!.drawImage(canvas, 0,0,72,45);
+      return thumbnail.toDataURL();
+    });
+    await seek(-7900);
+    const burst = await frame();
+    await seek(-1200);
+    const endCard = await frame();
+    expect(endCard).not.toEqual(burst);
+    await seek(-7900);
+    expect(await frame()).toEqual(burst);
+    await seek(-300);
+    await button(intro, "Resume film").click();
+    await expect(clay).toHaveCount(0);
+    await expect(intro.locator(".fl-type")).toHaveAttribute("data-cue","first");
+    expect(await engine.evaluate((el,start) => el === start, initial)).toBe(true);
+    await button(intro,"Skip film").click();
+    await button(intro,"Replay film").click();
+    await expect(clay).toBeVisible();
+    await button(intro,"Skip film").click();
+    await expect(clay).toHaveCount(0);
+    await expect(button(intro,"Glitch")).toBeVisible();
+  });
+
   test("the new clock and replayable stamp keep the same editable print", async ({ page }) => {
     const intro = await open(page);
-    await expect(button(intro, "Play film")).toContainText("3:51");
+    await expect(button(intro, "Play film")).toContainText("4:01");
     await button(intro, "Play film").click();
     await button(intro, "Pause film").click();
     const playhead = intro.getByRole("slider", { name: "Film position" });
@@ -93,7 +138,7 @@ test.describe("Desktop First Light", () => {
       setter.call(input, String(Number(input.max) - 700));
       input.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    await expect(playhead).toHaveAttribute("aria-valuetext", "3:50");
+    await expect(playhead).toHaveAttribute("aria-valuetext", "4:00");
     await button(intro, "Resume film").click();
     const stamp = button(intro, "Celebrate again");
     await expect(stamp).toBeVisible();
@@ -233,7 +278,7 @@ test.describe("Feature reels", () => {
       }
       return light > 32 * 40 * 10 ? spread / (32 * 40) : -1;
     });
-    await expect(intro.locator(".fl-type")).toHaveAttribute("data-cue", "silver");
+    await expect(intro.locator(".fl-type")).toHaveAttribute("data-cue", "silver", { timeout: 23_000 });
     await expect.poll(async () => {
       const value = await chroma();
       return value >= 0 && value < 6;

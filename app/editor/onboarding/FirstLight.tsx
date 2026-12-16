@@ -12,7 +12,8 @@ import { DevSlider } from "../../ui/DevSlider";
 import { EV, formatSliderValue } from "../../ui/sliderValues";
 import { PrintStudio } from "./PrintStudio";
 import { Aperture } from "./Aperture";
-import { PLAYBACK_RATE } from "./tempo";
+import { PLAYBACK_RATE, START } from "./tempo";
+import { ClayTitle } from "./ClayTitle";
 import { PaperBurst } from "./PaperBurst";
 import { Negative } from "./Negative";
 import { transition } from "./Emulsion";
@@ -39,6 +40,8 @@ type Scene = "opening"|"light"|"colour"|"style";
 // next visible frame and can stall the entire camera on slower renderers.
 const originalFrame = negativeSettings(0,"clean");
 const CUT=5000;
+const openingNegative = negativeSettings(-.87, "clean");
+const progressAt = (ms:number) => (ms - START) / (END - START);
 const ease=(n:number)=> { const t=Math.max(0,Math.min(1,n));return t*t*(3-2*t); };
 
 export default function FirstLight({exit, linkPhrase, hasPhoto}:Props) {
@@ -58,12 +61,12 @@ export default function FirstLight({exit, linkPhrase, hasPhoto}:Props) {
   const [keepsake,setKeepsake]=useState<Keepsake|null>(null);
   const [entry,setEntry]=useState(false);
   const press=useRef<number|undefined>(undefined);
-  const [time,setTime]=useState(0);
+  const [time,setTime]=useState(START);
   const [reward,setReward]=useState(false);
   const [peel,setPeel]=useState(false);
   const [stamp,setStamp]=useState(0);
   const [hoverTime,setHoverTime]=useState<number|null>(null);
-  const clock=useRef(0);
+  const clock=useRef(START);
   const [seek,setSeek]=useState(0);
   const [preroll,setPreroll]=useState(true);
   const wasPlaying=useRef(false);
@@ -72,6 +75,7 @@ export default function FirstLight({exit, linkPhrase, hasPhoto}:Props) {
   const [still,setStill]=useState(()=>flag("reduceMotion") || matchMedia("(prefers-reduced-motion: reduce)").matches);
   const playing=scene==="light"||scene==="colour";
   const final=scene==="style";
+  const title=playing&&time<0&&!extra;
   const opening=scene==="opening";
   const plain=final&&mode==="classic";
   const style=final?mode:undefined;
@@ -132,7 +136,7 @@ export default function FirstLight({exit, linkPhrase, hasPhoto}:Props) {
   useEffect(()=>{
     if(!playing||paused)return;
     const start=performance.now()-clock.current/PLAYBACK_RATE;
-    let pending=0, lastBeat=-1;
+    let pending=0, lastBeat=-Infinity;
     const frame=(now:number)=>{
       const t=(now-start)*PLAYBACK_RATE;
       if(t>=END){
@@ -141,6 +145,7 @@ export default function FirstLight({exit, linkPhrase, hasPhoto}:Props) {
         if(sound)score.play("style");
         return;
       }
+      if(sound&&clock.current<0&&t>=0)score.play("open");
       if(clock.current<CUT&&t>=CUT){
         setScene("colour");
         if(sound)score.play("colour");
@@ -148,7 +153,7 @@ export default function FirstLight({exit, linkPhrase, hasPhoto}:Props) {
       // Sample an absolute frame number. Waiting for a fresh 16.67ms
       // after each update throws away every other slightly early vsync.
       const beat=Math.floor((now-start)*.06+.08);
-      if(t>=clock.current&&(beat>lastBeat||clock.current<CUT&&t>=CUT)){
+      if(t>=clock.current&&(beat>lastBeat||clock.current<0&&t>=0||clock.current<CUT&&t>=CUT)){
         lastBeat=beat;
         clock.current=t;setTime(t);
       }
@@ -160,10 +165,10 @@ export default function FirstLight({exit, linkPhrase, hasPhoto}:Props) {
 
   function play(){
     setPreroll(true);
-    setSeek(s=>s+1);clock.current=0;setExtra(null);setIndex(false);
-    setTime(0);setPeel(false);setReward(false);setPaused(false);setOriginal(false);setScene("light");
+    setSeek(s=>s+1);clock.current=START;setExtra(null);setIndex(false);
+    setTime(START);setPeel(false);setReward(false);setPaused(false);setOriginal(false);setScene("light");
     setEv(.65);setLook("amber");
-    if(sound){score.play("open");music.start(0);}
+    if(sound)music.start(START/1000);
     dialog.current?.focus();
   }
   function stop(){
@@ -174,10 +179,10 @@ export default function FirstLight({exit, linkPhrase, hasPhoto}:Props) {
   }
   function jump(ms:number,hold=false){
     setPreroll(false);
-    const next=Math.max(0,Math.min(END,ms));
+    const next=Math.max(START,Math.min(END,ms));
     if(next===END){skip();return;}
     setIndex(false);setExtra(null);
-    if(!next&&!hold){play();return;}
+    if(next===START&&!hold){play();return;}
     setSeek(s=>s+1);
     clock.current=next;
     setScene(next<CUT?"light":"colour");
@@ -200,7 +205,7 @@ export default function FirstLight({exit, linkPhrase, hasPhoto}:Props) {
     setPeel(false);
     setExtra(null);setIndex(false);music.dispose();
     if(sound)score.play("style");
-    setTime(END);setScene("style");setPaused(false);
+    clock.current=END;setTime(END);setScene("style");setPaused(false);
     dialog.current?.focus();
   }
   function toggleSound(){
@@ -218,7 +223,9 @@ export default function FirstLight({exit, linkPhrase, hasPhoto}:Props) {
     e.stopPropagation();
     if(!index&&!keepsake&&!entry&&playing&&!(e.target instanceof HTMLInputElement)){
       if(e.key==="ArrowRight"||e.key==="ArrowLeft"){
-        e.preventDefault();jump((Math.floor(time/BEAT)+(e.key==="ArrowRight"?1:-1))*BEAT,paused);return;
+        e.preventDefault();
+        const interval = time<0||(time<BEAT&&e.key==="ArrowLeft") ? -START/2 : BEAT;
+        jump((Math.floor(time/interval)+(e.key==="ArrowRight"?1:-1))*interval,paused);return;
       }
       if(e.key===" "){e.preventDefault();if(!e.repeat)stop();return;}
     }
@@ -238,7 +245,9 @@ export default function FirstLight({exit, linkPhrase, hasPhoto}:Props) {
     shotId&&["portable","archive","engine"].includes(shotId)?originalFrame:
     shotId?shotSettings(shotId,fraction):undefined,[shotId,fraction]);
   const travel=playing&&!paused&&!still;
-  const seconds=time/1000;
+  const seconds=Math.max(0,time/1000);
+  const titleTime=(time-START)/(1000*PLAYBACK_RATE);
+  const releasing=travel&&title&&titleTime<1.28;
   const cue=current?.id??(time<CUT?"first":previewLook);
   const progressInShot=current?fraction:time<CUT?time/CUT:time<7750?(time-CUT)/2750:(time-7750)/2250;
   // Developing the three proof textures already happens on the strip.
@@ -264,9 +273,9 @@ export default function FirstLight({exit, linkPhrase, hasPhoto}:Props) {
     };
   },[travel]);
   const wide=!travel&&current&&["workspace","object","depth","grunge","local","monochrome","glow","grain","fx:ascii-studio","fx:risograph","exposure","video"].includes(current.id);
-  const progress={  "--relief":current?.id==="engine"?Math.max(0,1-fraction*3):1,"--played":(100*time/END)+"%", "--zoom":still||current?1:1.62-.62*ease(time/6100),
+  const progress={  "--relief":current?.id==="engine"?Math.max(0,1-fraction*3):1,"--played":(100*progressAt(time))+"%", "--zoom":still||current?1:1.62-.62*ease(time/6100),
     "--drift":travel||still||current?"0%":(-8+8*ease(time/6100))+"%" } as CSSProperties;
-  return <dialog ref={dialog} aria-label="First Light" className="op" data-scene={scene} data-travel={travel||undefined} data-release={travel&&time<1280||undefined} data-theatre={travel&&!visible||undefined}
+  return <dialog ref={dialog} aria-label="First Light" className="op" data-scene={scene} data-travel={travel||undefined} data-title={title||undefined} data-release={releasing||undefined} data-theatre={travel&&!visible||undefined}
     data-extra={extra?true:undefined} data-frame={current?.id} data-wide={wide||undefined} data-presentation={style} data-paused={paused||undefined} style={progress}
     onKeyDown={keys} onCancel={e=>e.preventDefault()}>
     <div className="op-stage">
@@ -282,13 +291,13 @@ export default function FirstLight({exit, linkPhrase, hasPhoto}:Props) {
           <button type="button" onClick={skip}>Skip film <IconChevronRight size={16}/></button>}
       </header>
 
-      <div className="op-scene" data-release={travel&&time<1280||undefined}>
-        {travel?<Table time={seconds} frame={current}/>:null}
-        <div key="negative" className="op-photo" aria-hidden={opening} style={travel?camera(seconds):undefined}>
-          <Negative mix={travel?transition(cue,progressInShot):undefined} shot={behindRibbon?firstStock:values} ev={previewEV} look={previewLook} original={original} setEv={final?setEv:undefined}/>
+      <div className="op-scene" data-release={releasing||undefined}>
+        {travel&&(!title||titleTime>8)?<Table time={seconds} frame={current}/>:null}
+        <div key="negative" className="op-photo" aria-hidden={opening||title} style={travel?camera(seconds):undefined}>
+          <Negative mix={travel&&!title?transition(cue,progressInShot):undefined} shot={opening||title?openingNegative:behindRibbon?firstStock:values} ev={previewEV} look={previewLook} original={original} setEv={final?setEv:undefined}/>
           {current&&(!travel||!["proofs","history","batch","raw","draft","layout","titles","watermark","video","motion","workspace","geometry","export","curves"].includes(current.id))&&
             <Illustration key={current.id} id={current.id} t={fraction}/>}
-          {travel&&<OnNegative id={cue} time={seconds} t={progressInShot} values={values??{}}/>}
+          {travel&&!title&&<OnNegative id={cue} time={seconds} t={progressInShot} values={values??{}}/>}
           {final&&peel&&!original&&<div className="fl-peel" aria-hidden onAnimationEnd={()=>setPeel(false)}>
             <PrintStudio id="export" t={1}/>
           </div>}
@@ -318,11 +327,12 @@ export default function FirstLight({exit, linkPhrase, hasPhoto}:Props) {
             <i><IconPlayerPlayFilled size={19}/></i>Play film<span className="op-length">{duration(END)}</span>
           </button>
         </div>}
-        {time<1300&&!final&&<Aperture depart={!opening}/>}
+        {(opening||title)&&<ClayTitle seconds={titleTime} still={still} hidden={opening}/>}
+        {(opening||releasing)&&<Aperture depart={!opening}/>}
         {!final&&!still&&(preroll||seconds>=119)&&seconds<150&&
           <Ribbon time={seconds} paused={!travel||seconds<124.35}/>}
-        {travel&&<Super time={seconds} frame={current} values={values??{}} ev={previewEV}/>}
-        {playing&&!travel&&<div className="op-film">
+        {travel&&!title&&<Super time={seconds} frame={current} values={values??{}} ev={previewEV}/>}
+        {playing&&!travel&&!title&&<div className="op-film">
           <div className="op-negative" data-look={previewLook}/>
           <div className="op-cut" key={"cut-"+(current?.id??previewLook)}/>
           {current&&values?<Caption values={values} expanded={paused} shot={current} key={"caption-"+current.id}/>:scene==="light"?<div className="op-caption" key="light">
@@ -363,12 +373,12 @@ export default function FirstLight({exit, linkPhrase, hasPhoto}:Props) {
         {playing?<><button onClick={stop} aria-label={paused?"Resume film":"Pause film"}>
           {paused?<IconPlayerPlayFilled size={17}/>:<IconPlayerPauseFilled size={17}/>}<span>{paused?"Resume":current?"Pause for tools":"Pause"}</span></button>
           {extra?<button onClick={chapters}>Explore the catalogue</button>:<div className="op-progress" onPointerLeave={()=>setHoverTime(null)}
-            onPointerMove={e=>{const r=e.currentTarget.getBoundingClientRect();setHoverTime(END*Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)));}}>
-            {hoverTime!==null&&<span className="op-seek" style={{left:"clamp(6rem, "+100*hoverTime/END+"%, 100% - 6rem)"}}>
+            onPointerMove={e=>{const r=e.currentTarget.getBoundingClientRect();setHoverTime(START+(END-START)*Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)));}}>
+            {hoverTime!==null&&<span className="op-seek" style={{left:"clamp(6rem, "+100*progressAt(hoverTime)+"%, 100% - 6rem)"}}>
               {hoverTime<LEAD?"Opening":sequence[Math.min(sequence.length-1,Math.floor((hoverTime-LEAD)/BEAT))].title} <time>{duration(hoverTime)}</time>
             </span>}
-            <i style={{transform:"scaleX("+time/END+")"}}/>{sequence.map((s,i)=>s.reel!==sequence[i-1]?.reel?<b key={s.reel} style={{left:100*(LEAD+i*BEAT)/END+"%"}}/>:null)}
-            <input type="range" aria-label="Film position" min={0} max={END} value={Math.round(time)} step={100}
+            <i style={{transform:"scaleX("+progressAt(time)+")"}}/>{sequence.map((s,i)=>s.reel!==sequence[i-1]?.reel?<b key={s.reel} style={{left:100*progressAt(LEAD+i*BEAT)+"%"}}/>:null)}
+            <input type="range" aria-label="Film position" min={START} max={END} value={Math.round(time)} step={100}
               aria-valuetext={duration(time)} onChange={e=>jump(e.currentTarget.valueAsNumber,true)}
               onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);scrubbing.current=true;wasPlaying.current=!paused;}}
               onLostPointerCapture={()=>{if(scrubbing.current&&wasPlaying.current&&clock.current<END)jump(clock.current);scrubbing.current=false;}}

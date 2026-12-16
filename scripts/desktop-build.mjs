@@ -42,6 +42,9 @@ if (candidate || process.argv.includes("--preview")) {
         preview.bundle?.createUpdaterArtifacts !== false) {
       throw new Error("The test bundle must stay separate from production updates and file associations.");
     }
+  } else if (process.argv.includes("--after-hours")) {
+    preview.productName = "Silvergrain After Hours";
+    preview.identifier = "com.fatehalam.silvergrain.afterhours";
   } else if (process.argv.includes("--lab")) {
     preview.productName = "Silvergrain Lab Preview";
     preview.identifier = "com.fatehalam.silvergrain.lab";
