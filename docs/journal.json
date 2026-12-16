@@ -2,6 +2,25 @@
   "drafts": [],
   "entries": [
     {
+      "id": "mac-rc-14",
+      "date": "2026-12-16",
+      "kind": "Release",
+      "area": "Mac",
+      "version": "1.0.0-rc.14",
+      "title": "Silvergrain After Hours is ready for Mac",
+      "summary": "Choose Silvergrain → Check for Updates to install After Hours. Open a photo and choose File → After Hours to paint with history, play Blind Date or make a collectible recipe.",
+      "details": [
+        "Give the winner a box in Recipe Press. Print an eight-page Pocket Zine or share the look with a friend. Your photograph stays on your device.",
+        "While the website shows its launch poster, open a link in the Mac app through Recipe Shelf → Open a shared recipe. To remix the look, choose Remix in Recipe Press.",
+        "The Mac app published and removed a test edition on the live service. The web editor opened it, saved its .slvr and started a remix.",
+        "The rc.13 updater verified the published archive. A disposable copy of rc.13 upgraded successfully at the legacy Etch path, and installation also passed under the Silvergrain name.",
+        "This Apple silicon build requires macOS 13 or later. It uses a Silvergrain update signature and an ad hoc Mac signature without Apple notarisation."
+      ],
+      "commits": [
+        "400bcd12f8e8"
+      ]
+    },
+    {
       "id": "silvergrain-after-hours",
       "title": "Paint with history and give your edit a box",
       "summary": "After Hours brings Time Brush and its full-screen Darkroom, Blind Date, Recipe Press and the eight-page Pocket Zine to both editors. Save a collectible cover, print a one-cut A4 sheet or carry the box design in a recipe or project. A fresh print celebrates a successful export. First Light on Mac opens with a new scored clay sequence. New lessons and browser tests cover the workflows.",

@@ -12,6 +12,20 @@ Dates follow development in Asia/Karachi. Only entries with a GitHub release lin
 
 ## December 2026
 
+### 2026-12-16 · Silvergrain After Hours is ready for Mac
+
+**Mac · Release** · [v1.0.0-rc.14](https://github.com/Fateh-Alam/intaglio/releases/tag/v1.0.0-rc.14)
+
+Choose Silvergrain → Check for Updates to install After Hours. Open a photo and choose File → After Hours to paint with history, play Blind Date or make a collectible recipe.
+
+- Give the winner a box in Recipe Press. Print an eight-page Pocket Zine or share the look with a friend. Your photograph stays on your device.
+- While the website shows its launch poster, open a link in the Mac app through Recipe Shelf → Open a shared recipe. To remix the look, choose Remix in Recipe Press.
+- The Mac app published and removed a test edition on the live service. The web editor opened it, saved its .slvr and started a remix.
+- The rc.13 updater verified the published archive. A disposable copy of rc.13 upgraded successfully at the legacy Etch path, and installation also passed under the Silvergrain name.
+- This Apple silicon build requires macOS 13 or later. It uses a Silvergrain update signature and an ad hoc Mac signature without Apple notarisation.
+
+Source · [400bcd1](https://github.com/Fateh-Alam/intaglio/commit/400bcd12f8e8)
+
 ### 2026-12-16 · Paint with history and give your edit a box
 
 **Studio · Added**
