@@ -16,6 +16,8 @@ For a production release, run `node scripts/seal-keepsake.mjs --from-sealed /pat
 
 Run `pnpm exec wrangler dev --config prelaunch/wrangler.jsonc --host 127.0.0.1` from the repository root to preview. The loopback host keeps the production HTTPS upgrade out of local HTTP tests. Publish just the teaser with `pnpm exec wrangler deploy --config prelaunch/wrangler.jsonc`.
 
+The only public application endpoint served through the prelaunch route is the exact HTTPS path `/api/editions` on the canonical host. The SITE service binding forwards it to the Silvergrain Worker so that the Mac app can publish, load, report and withdraw editions. Recipe links can be pasted into the app during prelaunch. The website’s Recipe Shelf page still goes to the poster.
+
 The root serves the title frame. Page requests to other paths receive an uncached temporary redirect. Both service-worker update URLs serve a network-first bridge for previously installed browsers. It retains browser storage and can read the existing offline caches during an outage. Tabs already editing may still fetch build chunks and RAW codecs. Removing the route also restores both original service-worker update URLs.
 
 The live route takes precedence over the application's custom domain. [Cloudflare route matching](https://developers.cloudflare.com/workers/configuration/routing/routes/)

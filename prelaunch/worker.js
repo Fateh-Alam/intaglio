@@ -8,6 +8,12 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const { pathname } = url;
+    // The Mac editor needs the shelf during prelaunch. Only the JSON endpoint
+    // uses the service binding. Page requests continue to the launch poster.
+    if (url.origin === origin && pathname === "/api/editions" &&
+        ["GET", "POST", "DELETE", "OPTIONS"].includes(request.method)) {
+      return env.SITE.fetch(request);
+    }
     const head = request.method === "HEAD";
     if (!head && request.method !== "GET") {
       return new Response(null, { status: 405, headers: { ...fresh, Allow: "GET, HEAD" } });

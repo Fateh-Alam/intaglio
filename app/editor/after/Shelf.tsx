@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { IconArrowLeft,IconArrowRight,IconDownload,IconLink } from "@tabler/icons-react";
-import { applyEdition, publicLook, type Edition, type Submission } from "../../lib/editions";
+import { applyEdition, editionId, publicLook, type Edition, type Submission } from "../../lib/editions";
 import { FILM_EMULATIONS } from "../../lib/filmEmulations";
 import { DEFAULT_SETTINGS } from "../pageTypes";
 import { Box } from "./Box";
@@ -29,13 +29,37 @@ function Artwork({draft}:{draft:Submission}){
   </div>
 }
 
+function OpenEdition({select}:{select:(id:string)=>void}) {
+  const [link,setLink]=useState("");
+  const [invalid,setInvalid]=useState(false);
+  return <details className="shelf-open">
+    <summary>Open a shared recipe</summary>
+    <form onSubmit={event=>{
+      event.preventDefault();
+      let candidate=link.trim();
+      if(!editionId(candidate)){
+        try{
+          const url=new URL(candidate);
+          candidate=url.pathname.replace(/\/$/,"")==="/recipes"?url.searchParams.get("id")??"":"";
+        } catch { candidate=""; }
+      }
+      // Extract an ID only. Never navigate to or fetch the pasted URL.
+      if(editionId(candidate))select(candidate);else setInvalid(true);
+    }}>
+      <label>Recipe link or ID<input value={link} maxLength={512} autoComplete="off" onChange={e=>{setLink(e.target.value);setInvalid(false)}}/></label>
+      <button type="submit" disabled={!link.trim()}>Open edition</button>
+      {invalid && <p role="alert">Paste a link from Recipe Shelf or the 32-character edition ID.</p>}
+    </form>
+  </details>
+}
+
 function Share({edition}:{edition:Edition}) {
   const [copied,setCopied]=useState("");
   const url=publicLink(edition.id);
   return <div><button type="button" onClick={async()=>{
     try{await navigator.clipboard.writeText(url);setCopied("Link copied")}catch{setCopied(url)}
   }}><IconLink size={16}/>Copy link</button>
-  {copied && <p role="status" className="shelf-link">{copied}</p>}</div>
+  {copied && <p role="status" className="shelf-link">{copied} · Paste it into Recipe Shelf → Open a shared recipe.</p>}</div>
 }
 
 export function Publish({draft,back,show,onBusy}:{draft:Submission;back:()=>void;show:(id:string)=>void;onBusy:(busy:boolean)=>void}) {
@@ -55,7 +79,7 @@ export function Publish({draft,back,show,onBusy}:{draft:Submission;back:()=>void
     </div>
     <div className="sg-edition-details">
       <AfterHeading name={saved?"On the shelf":"Publish recipe"}/>
-      {saved?<><p>{localShelf()?"Anyone using this Mac’s local link":"Anyone with the link"} can download and remix <strong>{saved.edition.design.title}</strong>.</p>
+      {saved?<><p>{localShelf()?"Anyone using this Mac’s local link can":"Anyone with Silvergrain can use your link in Recipe Shelf to"} download and remix <strong>{saved.edition.design.title}</strong>.</p>
         <Share edition={saved.edition}/>
         <label>Private removal key<input readOnly onFocus={e=>e.target.select()} value={saved.key}/></label>
         <p>Keep this key if you change devices or clear local storage. It lets you take this edition down.</p>
@@ -105,6 +129,7 @@ function Details({item,choose,select,reload}:{item:Edition;choose?:(item:Edition
   };
   return <div className="sg-edition-details">
     <div><h2>{item.design.title}</h2><p>by <strong>{item.author}</strong> · {new Date(item.published).toLocaleDateString()}</p></div>
+    {choose && <OpenEdition select={select}/>}
     {item.parent && <Credit id={item.parent} select={select}/>}
     <p>{stock(item.look)} · {papers[item.design.paper].name} paper<br/>Exposure {Number(item.look.brightness).toFixed(2)} EV · {item.look.creativeEffects?.length??0} effects</p>
     {choose ? <>
@@ -137,7 +162,7 @@ const starter:Submission={
   look:publicLook({...DEFAULT_SETTINGS,filmEmulation:"cinestill_800t",temperature:-.34,
     halation:.37,contrast:.16,grain:.14,vibrance:.22}),
 };
-function Starter({create}:{create?:()=>void}) {
+function Starter({create,select}:{create?:()=>void;select:(id:string)=>void}) {
   const [failed,setFailed]=useState(false);
   return <section className="sg-shelf">
     <Artwork draft={starter}/>
@@ -146,6 +171,7 @@ function Starter({create}:{create?:()=>void}) {
       <p>Tungsten 800T cools the shadows. A little halation warms up the bright edges. Turn the box to see the print.</p>
       <button onClick={()=>void downloadEdition(starter).catch(()=>setFailed(true))}><IconDownload size={16}/>Save sample .slvr</button>
       {failed&&<p role="alert">Couldn’t save this sample. Try again.</p>}
+      {create && <OpenEdition select={select}/>}
       <p>The community shelf is empty. Make the first edition with a look of your own.</p>
       {create?<button className="shelf-action" onClick={create}>Open Recipe Press</button>:<a className="shelf-action" href="/editor?sample=1&press=1">Make an edition on Firebird</a>}
     </div>
@@ -171,11 +197,12 @@ export function Shelf({id,choose,create}:{id?:string;choose?:(item:Edition,remix
   },[cursor]);
   if(data?.cursor!==cursor)return <div className="shelf-empty" role="status">Opening the shelf…</div>;
   const item=data.items[selected];
-  if(!item && !data.error)return <Starter create={create}/>;
+  if(!item && !data.error)return <Starter create={create} select={id=>{setSelected(0);setCursor({id,trail:[]})}}/>;
   if(!item)return <div className="shelf-empty">
     <h2>Shelf unavailable</h2>
     <p>{data.error}</p>
     {data.error&&<button onClick={refresh}>{cursor.id?"Browse all editions":"Try again"}</button>}
+    {create && <OpenEdition select={id=>{setSelected(0);setCursor({id,trail:[]})}}/>}
     {create?<button onClick={create}>Open Recipe Press</button>:<a href="/editor?sample=1&press=1">Make an edition on Firebird</a>}
   </div>;
   return <section className="sg-shelf">

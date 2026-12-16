@@ -30,7 +30,7 @@ const INDEX: ReadonlyArray<{ title: string; items: string[] }> = [
 
 const PRINCIPLES: ReadonlyArray<[string, string]> = [
   ["No AI. Ever.", "Every pixel comes from classical image processing. Nothing is guessed or generated, so the same edit always gives the same photograph."],
-  ["Nothing leaves.", "Your photographs are developed on your own device. They are never uploaded, and there is no account to make."],
+  ["Your photos stay here.", "Your photographs are developed on your own device. They are never uploaded, and there is no account to make."],
   ["Every control is honest.", `If a slider is on screen, it changes pixels. Automated tests exercise ${CONTROLS_TESTED} controls and compare the preview with exported files.`],
   ["Yours, offline.", "Install it once and it opens without a connection. Projects and recipes are plain files you keep."],
 ];

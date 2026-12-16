@@ -6,5 +6,6 @@
   "workers_dev": false,
   "preview_urls": false,
   "routes": [{ "pattern": "silvergrain.fatehalam.com/*", "zone_name": "fatehalam.com" }],
+  "services": [{ "binding": "SITE", "service": "silvergrain" }],
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true }
 }

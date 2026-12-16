@@ -8,17 +8,44 @@ Dates follow development in Asia/Karachi. Only entries with a GitHub release lin
 
 <!-- Generated from docs/journal.json by pnpm changelog. -->
 
-## Unreleased
-
-Separate work in progress. These drafts are omitted from the website.
-
-- **Paint with history and give your edit a box.** After Hours brings Time Brush and its full-screen Darkroom, Blind Date, Recipe Press and the eight-page Pocket Zine to both editors. Save a collectible cover, print a one-cut A4 sheet or carry the box design in a recipe or project. A fresh print celebrates a successful export. First Light on Mac opens with a new scored clay sequence. New lessons and browser tests cover the workflows.
-- **Publish and remix on the Recipe Shelf.** Preview a public edition on Firebird, give it a byline and choose whether to publish. The website and editor can apply the look, download it as a .slvr or remix it with a link to the original. The new Worker stores validated settings and cover choices without photographs. Downloaded editions preserve local framing, masks and other photo layers. Tests cover publication, private fields, quotas and removal keys.
-- **Reset a slider without highlighting its label.** Dragging or double-clicking controls in Glitch and Deadass no longer selects interface text. You can still select and copy values, lettering and guide text. Browser tests cover the Temperature reset and value field in both layouts.
-
 [December 2026](#december-2026) · [November 2026](#november-2026) · [October 2026](#october-2026) · [July 2026](#july-2026) · [June 2026](#june-2026) · [December 2025](#december-2025)
 
 ## December 2026
+
+### 2026-12-16 · Paint with history and give your edit a box
+
+**Studio · Added**
+
+After Hours brings Time Brush and its full-screen Darkroom, Blind Date, Recipe Press and the eight-page Pocket Zine to both editors. Save a collectible cover, print a one-cut A4 sheet or carry the box design in a recipe or project. A fresh print celebrates a successful export. First Light on Mac opens with a new scored clay sequence. New lessons and browser tests cover the workflows.
+
+- In File → After Hours, scrub through earlier edits or paint them into the current picture. Press F in Time Brush for the Darkroom.
+- Play Blind Date with four film stocks. Turn the winner into a box and fold an eight-page Pocket Zine from one sheet of A4.
+- Publish a look from Recipe Press. Friends can paste the link into Recipe Shelf in the Mac app while the public website shows the launch poster.
+- First Light opens with a new score and clay titles on Mac. Delete removes selected lettering and stickers. Undo brings them back.
+
+Source · [61d8c2d](https://github.com/Fateh-Alam/intaglio/commit/61d8c2dd0974)
+
+### 2026-12-16 · Publish and remix on the Recipe Shelf
+
+**Web · Added**
+
+Preview a public edition on Firebird, give it a byline and choose whether to publish. The website and editor can apply the look, download it as a .slvr or remix it with a link to the original. The new Worker stores validated settings and cover choices without photographs. Downloaded editions preserve local framing, masks and other photo layers. Tests cover publication, private fields, quotas and removal keys.
+
+- A public edition contains the design, byline and global look. Firebird stands in for your photograph on the cover.
+- Save the private removal key to withdraw an edition. Existing downloads and remixes survive removal.
+- The prelaunch site forwards only the Recipe Shelf API to the editor. The public pages retain their launch poster. The updater checks use a simulated rc.13 installation.
+
+Source · [61d8c2d](https://github.com/Fateh-Alam/intaglio/commit/61d8c2dd0974)
+
+### 2026-12-16 · Reset a slider without highlighting its label
+
+**Editing · Fixed**
+
+Dragging or double-clicking controls in Glitch and Deadass no longer selects interface text. You can still select and copy values, lettering and guide text. Browser tests cover the Temperature reset and value field in both layouts.
+
+- Double-click Temperature to reset the slider. Values, lettering and guide text stay selectable in both Glitch and Deadass.
+
+Source · [6fd1e34](https://github.com/Fateh-Alam/intaglio/commit/6fd1e3498c6b)
 
 ### 2026-12-16 · Select a sticker, press Delete and get it back with Undo
 

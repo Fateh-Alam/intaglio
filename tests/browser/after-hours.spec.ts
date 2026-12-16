@@ -105,6 +105,15 @@ test("local Worker shares between independent sessions and credits a remix",asyn
     await click(second,"View edition");
     await click(second,"See the original edition");
     await expect(second.getByRole("heading",{name:"First box"})).toBeVisible();
+    const shelf=second.locator(".ah-dialog .sg-shelf");
+    await shelf.getByText("Open a shared recipe",{exact:true}).click();
+    const link=shelf.getByLabel("Recipe link or ID");
+    await link.fill("https://example.org/not-a-recipe");
+    await click(second,"Open edition");
+    await expect(shelf.getByRole("alert")).toContainText("edition ID");
+    await link.fill("https://silvergrain.fatehalam.com/recipes?id="+child.id);
+    await click(second,"Open edition");
+    await expect(shelf.getByRole("heading",{name:"New light"})).toBeVisible();
   }finally{
     for(const {id,key} of ids.reverse()){
       const res=await sessions[0].request.delete(service+"?id="+id,{headers:{Authorization:"Bearer "+key}});
