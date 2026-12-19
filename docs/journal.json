@@ -2,6 +2,25 @@
   "drafts": [],
   "entries": [
     {
+      "id": "mac-rc-15",
+      "date": "2026-12-19",
+      "kind": "Release",
+      "area": "Mac",
+      "version": "1.0.0-rc.15",
+      "title": "Silvergrain rc.15 is here",
+      "summary": "Choose Silvergrain → Check for Updates. Save larger edits, try a recipe on Firebird and turn a box over to find its maker’s mark.",
+      "details": [
+        "A project keeps the original, adjustments and layers together. If local recovery fails, use Save as Project and check that your copy finished saving before moving on.",
+        "Large JPEGs with empty padding use less memory in the preview and during export. Silvergrain still saves every byte of the original.",
+        "The Mac app published and withdrew a test recipe. The web editor downloaded a .slvr without the photograph and opened a credited remix.",
+        "The updater verified the published archive. Separate copies of rc.13 and rc.14 upgraded at the original Etch and Silvergrain locations.",
+        "This Apple silicon release requires macOS 13 or later. It has an ad hoc app signature and a signed update, without Apple notarisation."
+      ],
+      "commits": [
+        "084baaa790fd"
+      ]
+    },
+    {
       "id": "silvergrain-project-handoff",
       "date": "2026-12-19",
       "kind": "Changed",

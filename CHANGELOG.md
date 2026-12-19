@@ -12,6 +12,20 @@ Dates follow development in Asia/Karachi. Only entries with a GitHub release lin
 
 ## December 2026
 
+### 2026-12-19 · Silvergrain rc.15 is here
+
+**Mac · Release** · [v1.0.0-rc.15](https://github.com/Fateh-Alam/intaglio/releases/tag/v1.0.0-rc.15)
+
+Choose Silvergrain → Check for Updates. Save larger edits, try a recipe on Firebird and turn a box over to find its maker’s mark.
+
+- A project keeps the original, adjustments and layers together. If local recovery fails, use Save as Project and check that your copy finished saving before moving on.
+- Large JPEGs with empty padding use less memory in the preview and during export. Silvergrain still saves every byte of the original.
+- The Mac app published and withdrew a test recipe. The web editor downloaded a .slvr without the photograph and opened a credited remix.
+- The updater verified the published archive. Separate copies of rc.13 and rc.14 upgraded at the original Etch and Silvergrain locations.
+- This Apple silicon release requires macOS 13 or later. It has an ad hoc app signature and a signed update, without Apple notarisation.
+
+Source · [084baaa](https://github.com/Fateh-Alam/intaglio/commit/084baaa790fd)
+
 ### 2026-12-19 · Take a whole edit with you
 
 **Files · Changed**
