@@ -87,10 +87,11 @@ test("Firebird box, live proof, lesson and Mac download are reachable on a narro
   await expect(box.locator(".sg-bx-face").last()).toBeVisible();
   await box.press("ArrowDown");
   for (const name of ["Paper", "Cover"]) {
-    const choice = press.getByRole("group", { name, exact: true }).getByRole("button", { pressed: false }).first();
+    const group = press.getByRole("group", { name, exact: true });
+    const choice = group.getByRole("button", { pressed: false }).first();
     const selected = await choice.getAttribute("aria-label") ?? (await choice.innerText()).trim();
     await choice.click();
-    await expect(press.getByRole("button", { name: selected, exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(group.getByRole("button", { name: selected, exact: true })).toHaveAttribute("aria-pressed", "true");
   }
   const search = page.getByRole("searchbox", { name: "Search effects" });
   await search.fill("grunge");

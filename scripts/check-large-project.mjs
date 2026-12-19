@@ -185,8 +185,12 @@ async function start(page, offline) {
 }
 async function verifyReopened(page, label) {
   await expect(ev(page)).toHaveAttribute("aria-valuenow", "0.5", { timeout: wait });
+  // Exercise the settled recovery path independently of any concurrent write.
+  // A quota failure must still report a failed checkpoint rather than time out.
+  await page.getByText(/^(Saved on this device|Local save failed)/).first().waitFor({ state: "attached", timeout: wait });
+  if (await page.getByText(/^Local save failed/).count()) errors.push(label + " checkpoint failed");
   await page.locator('[data-task=text]').click();
-  await expect(page.locator(".type-move").first()).toHaveAccessibleName(/NEAR LIMIT/, { timeout: 20000 });
+  await expect(page.getByRole("textbox", { name: "Layer text", exact: true })).toHaveValue("NEAR LIMIT", { timeout: wait });
   await page.locator('[data-task=effects]').click();
   await button(page, "Double Exposure").click();
   await page.getByText("Aurora.jpg", { exact: true }).waitFor();

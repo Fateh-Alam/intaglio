@@ -56,6 +56,7 @@ import {
 
 
 import { HistoryState } from "../../components/HistoryPanel";
+import { decoderInput } from "../../lib/decoderInput";
 import { askConfirm, isDesktopApp, pickDesktopFile, saveFile, showError } from "../../lib/platform";
 
 import { discardDraft, listDrafts, readDraft, saveDraft, type DraftKey, type DraftSummary } from "../../lib/editDrafts";
@@ -687,7 +688,8 @@ function useEditorStateController() {
         rawDevelopment = developed.rawDevelop;
         rawWorkingBuffer = { width: developed.width, height: developed.height, pixels: developed.pixels16 };
       } else {
-        const probeUrl = URL.createObjectURL(file);
+        displayFile = await decoderInput(file, controller.signal);
+        const probeUrl = URL.createObjectURL(displayFile);
         try {
           nextImageInfo = await getImageFileInfo(probeUrl, file);
         } finally {

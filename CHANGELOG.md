@@ -19,6 +19,7 @@ Dates follow development in Asia/Karachi. Only entries with a GitHub release lin
 Open a project from Finder or a compatible installed web editor. Larger projects travel in smaller pieces, and a failed ZIP save leaves your batch ready to try again.
 
 - Silvergrain reads the project directory and verifies each asset before replacing your photo. The Mac stages large saves alongside their destination and checks the destination again before replacing it.
+- Very large JPEGs with empty space after the picture use less memory in the preview and during export. Projects still keep every byte of the original.
 - Opening a project from the operating system asks before replacing an active edit. If local recovery fails, save a project first. Cancelling RAW development leaves the current picture in place.
 - Duplicate batch names follow the order you chose. Cancelling a folder export keeps finished files. Cancelling a ZIP before saving leaves the pictures ready to try again.
 - Compare a published recipe with Firebird, review the credit and remix terms before sharing, and choose a reason when reporting an edition.

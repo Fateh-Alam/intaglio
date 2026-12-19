@@ -1,5 +1,6 @@
 "use client";
 
+import { decoderInput } from "../../lib/decoderInput";
 import React, { useEffect } from "react";
 import * as THREE from "three";
 import { IconDownload, IconFiles, IconPlayerStop, IconRefresh, IconX } from "@tabler/icons-react";
@@ -30,8 +31,8 @@ export function batchRawSettings(state: RawDevelopState): RawDevelopState {
   };
 }
 
-const loadTexture = async (blob: Blob): Promise<{ texture: THREE.Texture; url: string }> => {
-  const url = URL.createObjectURL(blob);
+const loadTexture = async (blob: Blob, signal: AbortSignal): Promise<{ texture: THREE.Texture; url: string }> => {
+  const url = URL.createObjectURL(await decoderInput(blob, signal));
   try {
     return { texture: await loadImageTexture(url), url };
   } catch (error) {
@@ -128,7 +129,7 @@ export function BatchExportModal(): React.ReactElement | null {
           if (rawSource) {
             texture = await loadExportSource("",rawSource);
           } else {
-            const loaded = await loadTexture(item.file);
+            const loaded = await loadTexture(item.file, controller.signal);
             texture = loaded.texture;
             objectUrl = loaded.url;
           }

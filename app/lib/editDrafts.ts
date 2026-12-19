@@ -1,3 +1,4 @@
+import { decoderInput } from "./decoderInput";
 import type { IntaglioDocumentV2, RuntimeAssetStore, AssetReference } from "../types/document";
 import type { TextOverlaySettings } from "../components/CinematicTextOverlay";
 import type { WatermarkSettings } from "../types/editor";
@@ -158,7 +159,7 @@ export async function readDraft(id: string) {
   };
   await completed(tx);
   if (!row.result || !runtime.sourceFile || missing) throw new Error("This local edit is incomplete.");
-  runtime.sourceUrl = URL.createObjectURL(runtime.sourceFile);
+  runtime.sourceUrl = URL.createObjectURL(await decoderInput(runtime.sourceFile));
   return { draft: row.result, runtime };
 }
 

@@ -1,3 +1,4 @@
+import { decoderInput } from "./decoderInput";
 import { strToU8 } from "fflate";
 import {
   INTAGLIO_APP_ID,
@@ -259,7 +260,7 @@ export async function openIntaglioContainer(file: Blob): Promise<{ manifest: Int
     else if (asset.kind === "exposure") runtime.exposureFiles!.set(asset.id, blob);
     else runtime.comparisonFiles.set(asset.id, blob);
   }
-  if (runtime.sourceFile) runtime.sourceUrl = URL.createObjectURL(runtime.sourceFile);
+  if (runtime.sourceFile) runtime.sourceUrl = URL.createObjectURL(await decoderInput(runtime.sourceFile));
   return { manifest, runtime };
 }
 
