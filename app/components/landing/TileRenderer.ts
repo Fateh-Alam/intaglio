@@ -17,9 +17,11 @@ export class TileRenderer {
   private readonly canvas = document.createElement("canvas");
   private queue: Array<{ settings: Partial<EditorSettings>; resolve: (url: string | null) => void }> = [];
   private running = false;
+  private unavailable = false;
   disposed = false;
 
   render(settings: Partial<EditorSettings>): Promise<string | null> {
+    if (this.disposed || this.unavailable) return Promise.resolve(null);
     return new Promise((resolve) => { this.queue.push({ settings, resolve }); void this.pump(); });
   }
 
@@ -47,9 +49,15 @@ export class TileRenderer {
       while (this.queue.length && !this.disposed) {
         const job = this.queue.shift()!;
         try {
+          if (this.unavailable) { job.resolve(null); continue; }
           if (!this.renderer) {
             this.canvas.width = this.width; this.canvas.height = this.height;
-            this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, alpha: false, preserveDrawingBuffer: true });
+            // Check once per sheet. Without WebGL, keep every lesson available
+            // without trying to initialise a context for each thumbnail.
+            const options: WebGLContextAttributes = { antialias: false, alpha: false, preserveDrawingBuffer: true };
+            const context = this.canvas.getContext("webgl2", options);
+            if (!context || !(context instanceof WebGL2RenderingContext)) { this.unavailable = true; job.resolve(null); continue; }
+            this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, context, antialias: false, alpha: false, preserveDrawingBuffer: true });
             this.renderer.outputColorSpace = THREE.SRGBColorSpace;
             this.renderer.setSize(this.width, this.height, false);
             this.engine = new IntaglioRenderer();
@@ -72,5 +80,8 @@ export class TileRenderer {
     void this.texture?.then((texture) => texture.dispose()).catch(() => {});
     this.engine?.dispose();
     this.renderer?.dispose();
+    // Each popup owns its off-screen canvas. Retire this context promptly so
+    // repeated comparisons cannot evict the visible landing-page renderer.
+    this.renderer?.forceContextLoss();
   }
 }

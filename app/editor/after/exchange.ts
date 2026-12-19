@@ -49,7 +49,9 @@ export async function withdraw(id:string,key:string) {
   await api("?id="+id,{method:"DELETE",headers:{Authorization:"Bearer "+key}});
   try{localStorage.removeItem(ownership(id))}catch{}
 }
-export const flagEdition=(id:string)=>api("?id="+id,{method:"POST"});
+export type ReportReason="other"|"spam"|"rights"|"abuse";
+export const flagEdition=(id:string,reason:ReportReason="other")=>
+  api("?id="+encodeURIComponent(id)+"&reason="+encodeURIComponent(reason),{method:"POST"});
 
 export async function downloadEdition(input:Submission) {
   const document=await createIntaglioDocument({

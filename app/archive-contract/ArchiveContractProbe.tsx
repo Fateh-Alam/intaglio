@@ -3,21 +3,15 @@
 import { useEffect, useState } from "react";
 import { DEFAULT_TEXT_OVERLAY } from "../components/CinematicTextOverlay";
 import { DEFAULT_ASSET_METADATA, DEFAULT_SETTINGS, DEFAULT_WATERMARK } from "../editor/pageTypes";
-import { createIntaglioContainer, preflightContainerStorage, releaseContainerOutput } from "../lib/intaglioContainer";
+import { createIntaglioContainer, openIntaglioContainer, preflightContainerStorage, releaseContainerOutput } from "../lib/intaglioContainer";
 import { createIntaglioDocument, createRuntimeAssetStore } from "../lib/intaglioDocument";
 
 const SOURCE_BYTES = 65 * 1024 * 1024;
 
 async function runProbe(): Promise<Record<string, unknown>> {
   const storage = await preflightContainerStorage(SOURCE_BYTES + 5 * 1024 * 1024);
-  if (!storage.usesOpfs) throw new Error("OPFS is unavailable in this browser context.");
-  const chunks: ArrayBuffer[] = [];
-  for (let offset = 0; offset < SOURCE_BYTES; offset += 1024 * 1024) {
-    const chunk = new Uint8Array(Math.min(1024 * 1024, SOURCE_BYTES - offset));
-    chunk.fill((offset / (1024 * 1024)) & 0xff);
-    chunks.push(chunk.buffer);
-  }
-  const source = new Blob(chunks, { type: "application/octet-stream" });
+  const mb = new Blob([new Uint8Array(1024 * 1024).fill(0x53)]);
+  const source = new File(Array.from({ length: SOURCE_BYTES / mb.size }, () => mb), "source.bin", { type: "application/octet-stream" });
   const document = await createIntaglioDocument({
     title: "OPFS archive contract",
     sourceFile: source,
@@ -37,7 +31,14 @@ async function runProbe(): Promise<Record<string, unknown>> {
   const archive = await createIntaglioContainer("project", document, runtime);
   try {
     const signature = Array.from(new Uint8Array(await archive.slice(0, 4).arrayBuffer()), (byte) => byte.toString(16).padStart(2, "0")).join("");
-    return { sourceBytes: source.size, archiveBytes: archive.size, diskBackedFile: archive instanceof File, signature, usesOpfs: storage.usesOpfs };
+    const reopened = await openIntaglioContainer(archive);
+    const restored = reopened.runtime.sourceFile;
+    if (!restored || restored.size !== source.size ||
+        (await restored.slice(0, 1).arrayBuffer()).byteLength !== 1 ||
+        new Uint8Array(await restored.slice(-1).arrayBuffer())[0] !== 0x53)
+      throw new Error("The original did not survive project restoration.");
+    if (reopened.runtime.sourceUrl) URL.revokeObjectURL(reopened.runtime.sourceUrl);
+    return { restoredBytes: restored.size, sourceBytes: source.size, archiveBytes: archive.size, diskBackedFile: archive instanceof File, signature, usesOpfs: storage.usesOpfs };
   } finally {
     await releaseContainerOutput(archive);
   }

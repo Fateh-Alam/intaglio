@@ -71,6 +71,12 @@ export async function saveDraft(key: DraftKey, snapshot: EditSnapshot, runtime: 
   const destination = current ? key : { id: crypto.randomUUID(), revision: 0 };
   const oldAssets = new Map((current ? old?.document.assets ?? [] : []).map(asset => [asset.id, asset.sha256]));
   const media = new Map<string, MediaBytes>();
+  // A private WebKit store may refuse File/Blob values. The byte fallback
+  // keeps every new buffer alive until commit, so bound their combined size
+  // before reading anything. The previous complete revision remains usable.
+  const changedBytes = snapshot.document.assets.reduce((sum, asset) =>
+    sum + (oldAssets.get(asset.id) === asset.sha256 ? 0 : asset.byteLength), 0);
+  if (changedBytes > 64 * 1024 * 1024) throw new Error("Use Save as Project for this edit in private browsing.");
   for (const asset of snapshot.document.assets) {
     if (oldAssets.get(asset.id) === asset.sha256) continue;
     const blob = asset.kind === "source" ? runtime.sourceFile : mediaMap(runtime, asset)?.get(asset.id);

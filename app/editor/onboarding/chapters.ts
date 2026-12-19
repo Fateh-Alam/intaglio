@@ -69,8 +69,8 @@ export function buildChapters({ studio }: { studio: boolean }): IntroChapter[] {
     {
       id: "light", number: "01", label: "Light", destination: "develop",
       title: "Shape the light itself.",
-      body: "Exposure, contrast, highlights, shadows, whites and blacks work in linear light, the way a sensor counted the photons. Nothing clips that you did not ask to clip.",
-      gesture: "Move across the photograph: sideways for exposure, up and down for contrast.",
+      body: "Lift the shadows under the car while keeping detail in the pale wall. Exposure moves the whole frame. Highlights and shadows let you work on either end.",
+      gesture: "Move sideways for exposure, up and down for contrast.",
       capabilities: ["Exposure ±5 EV", "Contrast", "Highlights", "Shadows", "Whites", "Blacks", "Protect highlights", "Live histogram", "RAW development", "Sensor exposure", "Develop RAW"],
       frame: (t, pointer) => {
         const exposure = pointer.live ? (pointer.x - 0.5) * 2.6 : 0.9 * wave(t, 0.55);
@@ -86,8 +86,8 @@ export function buildChapters({ studio }: { studio: boolean }): IntroChapter[] {
     {
       id: "color", number: "02", label: "Color", destination: "color",
       title: "Every hue has a lever.",
-      body: "White balance, vibrance and an eight-band color mixer move in a perceptual color space, so turning a hue never drags its brightness with it.",
-      gesture: "The photograph is a color pad: sideways for temperature, up and down for tint.",
+      body: "Use white balance to warm the wall. Then move just the greens with the eight-band colour mixer. It gives you separate controls for hue, saturation and lightness.",
+      gesture: "Move sideways for temperature, up and down for tint.",
       capabilities: ["Temperature", "Tint", "Vibrance", "Saturation", "8-band color mixer", "Perceptual OKLCh math", "Skin protection"],
       frame: (t, pointer) => {
         const temperature = pointer.live ? (pointer.x - 0.5) * 2 : 0.75 * wave(t, 0.45);
@@ -172,7 +172,7 @@ export function buildChapters({ studio }: { studio: boolean }): IntroChapter[] {
       id: "effects", number: "07", label: "Effects", destination: "effects",
       title: `${EFFECTS.length} ways to remake a frame.`,
       body: "ASCII, halftone, dither, risograph, LEGO, glass, glitch and more, each tunable, stackable and confined to a mask if you like. Here, one sits inside a lens.",
-      gesture: "Move the lens. Click to change the effect.",
+      gesture: "Move the lens across the photograph. Scroll to change the effect.",
       capabilities: [`${EFFECTS.length} creative effects`, "Photography styles", "Fine tune", "Stackable", "Masked effects", "Custom palettes", "Animated phase", "Video export"],
       frame: (t, pointer) => {
         const at = wander(t, pointer, 2.1);
@@ -219,7 +219,7 @@ export function buildChapters({ studio }: { studio: boolean }): IntroChapter[] {
   chapters.push({
     id: "deliver", number: studio ? "10" : "09", label: "Deliver", destination: "export",
     title: "All of it, on this device.",
-    body: "Every frame you just watched was rendered here, live, by the same engine that exports your photographs. Nothing was uploaded, and it all works offline.",
+    body: "Silvergrain processes your photographs on this device. Save a .silvergrain project to keep the original and edits together, or a .slvr recipe to reuse the look.",
     gesture: "Begin with your own photograph, or the one you just met.",
     capabilities: ["JPEG · PNG · WebP", "Preview export", "Save this file", "Batch export", ".silvergrain projects", ".slvr recipes", "Snapshots and versions", "Works offline", "No account"],
     frame: (t) => ({

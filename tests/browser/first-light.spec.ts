@@ -164,7 +164,8 @@ test.describe("Desktop First Light", () => {
     await sound.click();
     await expect(sound).toHaveAttribute("aria-pressed", "false");
     await button(intro, "Play film").click();
-    const progress = () => intro.evaluate(node => parseFloat(getComputedStyle(node).getPropertyValue("--played")));
+    const progress = () => intro.locator(".op-progress > i").evaluate(node =>
+      new DOMMatrixReadOnly(getComputedStyle(node).transform).a);
     await expect.poll(progress).toBeGreaterThan(0);
     await button(intro, "Pause film").click();
     await expect(intro).toHaveAttribute("data-paused", "true");

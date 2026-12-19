@@ -12,6 +12,19 @@ Dates follow development in Asia/Karachi. Only entries with a GitHub release lin
 
 ## December 2026
 
+### 2026-12-19 · Take a whole edit with you
+
+**Files · Changed**
+
+Open a project from Finder or a compatible installed web editor. Larger projects travel in smaller pieces, and a failed ZIP save leaves your batch ready to try again.
+
+- Silvergrain reads the project directory and verifies each asset before replacing your photo. The Mac stages large saves alongside their destination and checks the destination again before replacing it.
+- Opening a project from the operating system asks before replacing an active edit. If local recovery fails, save a project first. Cancelling RAW development leaves the current picture in place.
+- Duplicate batch names follow the order you chose. Cancelling a folder export keeps finished files. Cancelling a ZIP before saving leaves the pictures ready to try again.
+- Compare a published recipe with Firebird, review the credit and remix terms before sharing, and choose a reason when reporting an edition.
+- Tilt a box up or focus it and press the up arrow to find one of six little marks underneath.
+- The website adds a hands-on recipe box, comparisons and direct links to the Mac download. Both interfaces show the selected tool more clearly. First Light on Mac times its frames against the display.
+
 ### 2026-12-16 · Silvergrain After Hours is ready for Mac
 
 **Mac · Release** · [v1.0.0-rc.14](https://github.com/Fateh-Alam/intaglio/releases/tag/v1.0.0-rc.14)

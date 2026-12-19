@@ -15,7 +15,8 @@ import "./dark-slide.css";
 const mainLinks = [
   { href: "/#library", name: "Library" },
   { href: "/#everything", name: "Tools" },
-  { href: "/#principles", name: "Principles" },
+  { href: "/recipes", name: "Shelf" },
+  { href: "/#mac", name: "Mac" },
   { href: "/presets", name: "Recipes" },
   { href: "/guide", name: "Guide" },
   { href: "/changelog", name: "Journal" },
@@ -60,17 +61,20 @@ export function SiteHeader({ current = "/" }: { current?: string }) {
 }
 
 export function SiteFooter() {
+  const links = useAppLinks();
   return (
     <footer className="sg-last-frame" id="footer" aria-label="Silvergrain">
       <ContactPrint />
       <div className="sg-tail">
         <div className="sg-tail-identity"><ColophonFooterMark size={32} /><SilvergrainWordmark /></div>
         <nav aria-label="Footer">
-          <Link href="/editor">Open the darkroom ↗</Link>
+          <Link href={links.editor}>Open the darkroom ↗</Link>
           <Link href="/#library">Film library</Link>
+          <Link href="/#mac">Mac download</Link>
+          <Link href="/#principles">Principles</Link>
           <Link href="/recipes">Community recipes</Link>
           <Link href="/presets">Recipes</Link>
-          <Link href="/guide">Guide</Link>
+          <Link href={links.guide}>Guide</Link>
           <Link href="/changelog">Journal</Link>
           <a href="#top">Back to top ↑</a>
         </nav>

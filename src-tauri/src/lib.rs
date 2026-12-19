@@ -8,6 +8,7 @@ mod export_files;
 #[cfg(target_os = "macos")]
 mod batch_export;
 mod atomic_save;
+mod project_io;
 mod menu;
 #[cfg(target_os = "macos")]
 mod navigation;
@@ -63,22 +64,31 @@ async fn save_file(app: AppHandle, window: WebviewWindow, request: Request<'_>) 
         .map(suggested_file_name)
         .unwrap_or_else(|| "Untitled".to_owned());
 
-    let mut dialog = app.dialog().file().set_parent(&window).set_file_name(&name);
-    if let Some(extension) = Path::new(&name).extension().and_then(|ext| ext.to_str()) {
+    let Some(path) = save_destination(&app, &window, &name)? else { return Ok(false) };
+    atomic_save::save(&path, bytes).map_err(|error| format!("Could not save {}: {error}", path.display()))?;
+    remember_saved_project(&app, &path);
+    Ok(true)
+}
+
+fn save_destination(app: &AppHandle, window: &WebviewWindow, name: &str) -> Result<Option<std::path::PathBuf>, String> {
+    let mut dialog = app.dialog().file().set_parent(window).set_file_name(name);
+    if let Some(extension) = Path::new(name).extension().and_then(|ext| ext.to_str()) {
         dialog = dialog.add_filter(extension.to_uppercase(), &[extension]);
     }
     let Some(choice) = dialog.blocking_save_file() else {
-        return Ok(false);
+        return Ok(None);
     };
     let path = choice.into_path().map_err(|error| error.to_string())?;
-    atomic_save::save(&path, bytes).map_err(|error| format!("Could not save {}: {error}", path.display()))?;
+    Ok(Some(path))
+}
+
+fn remember_saved_project(app: &AppHandle, path: &Path) {
     // Saved projects belong in Open Recent; exported images don't.
     if path.extension().is_some_and(|extension| {
         opened_files::PROJECT_EXTENSIONS.iter().any(|ext| extension.eq_ignore_ascii_case(ext))
     }) {
-        recent::remember(&app, &path);
+        recent::remember(app, path);
     }
-    Ok(true)
 }
 
 #[cfg(target_os = "macos")]
@@ -183,6 +193,7 @@ pub fn run() {
     }
     let app = builder
         .manage(opened_files::OpenedFiles::default())
+        .manage(project_io::Transfers::default())
         .manage(native_viewport_state())
         .manage(updates::Tracker::default())
         .on_window_event(|window, event| {
@@ -232,12 +243,17 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             app_icon::set_app_icon,
             save_file,
+            project_io::save_begin,
+            project_io::save_append,
+            project_io::save_finish,
+            project_io::save_cancel,
             #[cfg(target_os = "macos")]
             save_video,
             show_message,
             ask_confirm,
             opened_files::take_opened_files,
             opened_files::read_opened_file,
+            opened_files::read_opened_chunk,
             opened_files::pick_file,
             #[cfg(target_os = "macos")]
             batch_export::batch_export_begin,

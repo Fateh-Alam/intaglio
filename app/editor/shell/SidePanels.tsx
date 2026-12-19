@@ -35,7 +35,7 @@ export function LeftPanel({ studio, onPhotoDestination }: { studio: React.ReactN
         {tactile ? <h2 className="sg-heading flex-1">{LEFT_TABS.find(t => t.id === shell.leftTab)?.label ?? "Studio"}</h2> : shell.leftTab === "studio" ? <div className="flex flex-1 items-center justify-between gap-2 pl-1">
           <span className="text-[13px] font-semibold">Creative Studio</span>
           <button type="button" className="ui-focus rounded px-2 py-1 text-xs text-[var(--ui-text-2)] hover:bg-white/10" onClick={() => shell.setLeftTab("effects")}>Effects</button>
-        </div> : <Segmented appearance="tabs" label="Editor library tabs" className="flex-1 [&>button]:basis-auto [&>button]:px-1"
+        </div> : <Segmented appearance="tabs" label="Editor library tabs" className="sg-panel-tabs flex-1 [&>button]:basis-auto [&>button]:px-1"
           value={shell.leftTab} onChange={(tab) => { shell.setPreview(null); shell.setLeftTab(tab); }} options={LEFT_TABS} />}
         <IconButton label="Close panel" shortcut="L" size="sm" onClick={() => { shell.setPreview(null); shell.setLeftOpen(false); }}>
           <IconX size={14} />
@@ -69,7 +69,7 @@ export function RightPanel(focus: DevelopFocusProps = {}) {
   return (
     <div className="flex h-full flex-col">
       <div className="sg-tools px-3 pt-1.5">
-        <Segmented appearance="tabs" label="Editor tools" className="w-full" value={shell.rightMode} onChange={changeMode} options={RIGHT_MODES} />
+        <Segmented appearance="tabs" label="Editor tools" className="sg-panel-tabs w-full" value={shell.rightMode} onChange={changeMode} options={RIGHT_MODES} />
 
       </div>
       <div className="min-h-0 flex-1">

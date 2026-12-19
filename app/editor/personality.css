@@ -414,3 +414,55 @@ html[data-etch-metal] [data-personality] .sg-tasks {background:var(--ink)}
   [data-personality] .sg-photo-dialog h2 {font-size:18px}
   [data-personality] .sg-photo-dialog h2 svg {display:none}
 }
+
+/* Glitch. Coloured enamel inside the selected tool's recessed line work.
+   Keep the label width fixed during selection so its neighbours stay put. */
+[data-personality] .sg-task[data-task] {
+  --sg-inlay: var(--ink);
+  font-weight: 620;
+}
+[data-personality] .sg-task[data-task=develop] circle { fill: var(--sg-inlay); }
+[data-personality] .sg-task[aria-pressed=true] {
+  --sg-inlay: var(--pop);
+  background: linear-gradient(172deg,#fffaf0 0%,var(--bone) 58%,color-mix(in srgb,var(--bone),#342b32 17%));
+  box-shadow: var(--rim),inset 0 -3px 1px #3f27300d,0 2px 1px #080918,0 6px 8px -3px #0009;
+}
+[data-personality] .sg-task[aria-pressed=true] svg { filter: drop-shadow(0 1px 0 #ffffffdc); }
+[data-personality] .sg-task[aria-pressed=true] .sg-pigment { fill: var(--sg-inlay); }
+[data-personality] .sg-task[aria-pressed=true] .sg-hatch { stroke: #aa1738; }
+[data-personality][data-neutral] .sg-task[aria-pressed=true] .sg-hatch { stroke: #444; }
+[data-personality][data-neutral] .sg-task[aria-pressed=true] {
+  --sg-inlay: #888; background: linear-gradient(#eee,#ccc);
+}
+[data-personality] .sg-task:focus-visible, [data-personality] .sg-view-toggle:focus-visible {
+  outline: 2px solid var(--pop); outline-offset: 3px;
+}
+[data-personality] .sg-inspector button.sg-value:focus-visible {
+  outline: 2px solid var(--ui-accent); outline-offset: -1px;
+}
+[data-personality] .sg-task:active { box-shadow: inset 0 2px 4px #08071950; }
+
+/* Deadass. One stationary registration line per selected panel. Keep
+   changed values visible without tinting the photograph or moving a track. */
+main.ui-root:not([data-personality]) .sg-panel-tabs [role=radio] {
+  border-radius: 3px 3px 0 0;
+}
+main.ui-root:not([data-personality]) .sg-panel-tabs [aria-checked=true] {
+  background: color-mix(in srgb, var(--ui-text) 7%, transparent);
+  box-shadow: inset 0 -2px var(--ui-accent);
+}
+main.ui-root:not([data-personality]) .sg-panel-tabs [role=radio]>span[aria-hidden] { display: none; }
+main.ui-root:not([data-personality]) .sg-panel-tabs [role=radio]:focus-visible,
+main.ui-root:not([data-personality]) .sg-inspector .sg-value:focus-visible {
+  outline: 2px solid var(--ui-accent); outline-offset: -2px;
+}
+main.ui-root:not([data-personality]) .sg-inspector .sg-slider[data-modified] button.sg-value:not(:disabled) {
+  font-weight: 600; background: color-mix(in srgb, var(--ui-text) 7%, transparent);
+}
+main.ui-root:not([data-personality]) .sg-inspector .sg-slider:is([data-held],:focus-within) button.sg-value {
+  color: var(--ui-text); background: color-mix(in srgb, var(--ui-text) 13%, transparent);
+}
+main.ui-root:not([data-personality]) .sg-inspector .sg-track:not([aria-disabled]) { cursor: ew-resize; }
+@media (forced-colors: active) {
+  .sg-task[aria-pressed=true], .sg-panel-tabs [aria-checked=true] { outline: 1px solid Highlight; }
+}

@@ -4,7 +4,7 @@ import { BRAND } from "./lib/brand";
 export const dynamic = "force-static";
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const routes = ["/", "/editor", "/guide", "/presets", "/changelog"] as const;
+  const routes = ["/", "/editor", "/guide", "/recipes", "/presets", "/changelog"] as const;
   return routes.map((route) => ({
     url: `${BRAND.domain}${route === "/" ? "" : route}`,
     changeFrequency: "weekly",

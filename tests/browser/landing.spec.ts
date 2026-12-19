@@ -74,3 +74,33 @@ test("the photographic test strip can be exposed by keyboard with reduced motion
   await expect(light).toHaveValue("100");
   await expect(footer.getByRole("button", { name: "If you're who I think you are, click here." })).toBeVisible();
 });
+
+test("Firebird box, live proof, lesson and Mac download are reachable on a narrow screen", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 390, height: 840 });
+  await page.goto("/");
+  const press = page.locator("#press");
+  await press.scrollIntoViewIfNeeded();
+  await expect(press.locator(".sg-bx-stage")).toBeAttached({ timeout: 30_000 });
+  const box = press.locator(".sg-bx-stage");
+  await box.press("ArrowUp");
+  await expect(box.locator(".sg-bx-face").last()).toBeVisible();
+  await box.press("ArrowDown");
+  for (const name of ["Paper", "Cover"]) {
+    const choice = press.getByRole("group", { name, exact: true }).getByRole("button", { pressed: false }).first();
+    const selected = await choice.getAttribute("aria-label") ?? (await choice.innerText()).trim();
+    await choice.click();
+    await expect(press.getByRole("button", { name: selected, exact: true })).toHaveAttribute("aria-pressed", "true");
+  }
+  const search = page.getByRole("searchbox", { name: "Search effects" });
+  await search.fill("grunge");
+  await page.locator("#sg-effect-proofs").getByRole("button", { name: /Compare .*grunge.* with original/i }).first().click();
+  const proof = page.getByRole("dialog");
+  await expect(proof.getByRole("slider", { name: "Original photograph" })).toBeEnabled({ timeout: 30_000 });
+  await expect(proof.getByText("Read the guide")).toHaveAttribute("href", /guide.*#.+/);
+  await expect(proof.getByText("Practise on Firebird")).toHaveAttribute("href", /editor.*lesson=.+/);
+  await page.keyboard.press("Escape");
+  await expect(proof).toHaveCount(0);
+  await expect(page.locator("#mac").getByRole("link", { name: /Download for Mac/ })).toHaveAttribute("href", /\/releases\/download\/v([^/]+)\/Silvergrain_\1_aarch64\.dmg$/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});

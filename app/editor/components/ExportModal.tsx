@@ -52,7 +52,7 @@ function ExportSettings() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.key !== "Escape" || event.defaultPrevented || lock.current) return;
       if (inspecting) setInspecting(false);
       else setIsExportModalOpen(false);
     };

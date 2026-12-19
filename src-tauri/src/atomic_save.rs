@@ -2,7 +2,7 @@
 use std::{
     fs::{self, File, Metadata},
     io::{self, ErrorKind, Write},
-    path::Path,
+    path::{Path, PathBuf},
     sync::Mutex,
 };
 
@@ -46,46 +46,79 @@ fn unchanged(before: &Metadata, after: &Metadata) -> bool {
 }
 
 fn stage_and_save(path: &Path, write: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
-    let folder = path.parent().ok_or(ErrorKind::InvalidInput)?;
-    let original = destination(path)?;
-    // Staging next to the destination keeps the final rename on one volume.
-    // Dropping the temporary file cleans up a failed write or failed rename.
-    let mut staged = tempfile::Builder::new()
-        .prefix(".silvergrain-save-")
-        .tempfile_in(folder)?;
-    write(staged.as_file_mut())?;
-    staged.as_file_mut().flush()?;
-    #[cfg(unix)]
-    if let Some(meta) = &original {
-        use std::os::unix::fs::PermissionsExt;
-        staged
-            .as_file()
-            .set_permissions(fs::Permissions::from_mode(
-                meta.permissions().mode() & 0o777,
-            ))?;
-    }
-    staged.as_file().sync_all()?;
+    let mut pending = StagedSave::begin(path)?;
+    write(pending.file())?;
+    pending.commit()
+}
 
-    // Serialize only the commit, so two overlapping Save sheets cannot both
-    // replace the same version. Never clobber a new file that arrived mid-save.
-    static COMMIT: Mutex<()> = Mutex::new(());
-    let _lock = COMMIT
-        .lock()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    if let Some(before) = original {
-        if !destination(path)?.is_some_and(|after| unchanged(&before, &after)) {
-            return Err(io::Error::new(
-                ErrorKind::AlreadyExists,
-                "The destination changed during saving. Check it and save again.",
-            ));
-        }
-        staged.persist(path).map_err(|error| error.error)?;
-    } else {
-        staged
-            .persist_noclobber(path)
-            .map_err(|error| error.error)?;
+/// Both single-request and chunked saves protect the file that existed when
+/// the user picked the destination. Dropping an unfinished save aborts it.
+pub(super) struct StagedSave {
+    path: PathBuf,
+    original: Option<Metadata>,
+    staged: tempfile::NamedTempFile,
+}
+
+impl StagedSave {
+    pub(super) fn begin(path: &Path) -> io::Result<Self> {
+        let folder = path.parent().ok_or(ErrorKind::InvalidInput)?;
+        let original = destination(path)?;
+        // Staging next to the destination keeps the final rename on one volume.
+        // Dropping the temporary file cleans up a failed write or failed rename.
+        let staged = tempfile::Builder::new()
+            .prefix(".silvergrain-save-")
+            .tempfile_in(folder)?;
+        Ok(Self {
+            path: path.to_owned(),
+            original,
+            staged,
+        })
     }
-    Ok(())
+
+    pub(super) fn file(&mut self) -> &mut File {
+        self.staged.as_file_mut()
+    }
+
+    pub(super) fn commit(self) -> io::Result<()> {
+        let Self {
+            path,
+            original,
+            mut staged,
+        } = self;
+        let path = path.as_path();
+        staged.as_file_mut().flush()?;
+        #[cfg(unix)]
+        if let Some(meta) = &original {
+            use std::os::unix::fs::PermissionsExt;
+            staged
+                .as_file()
+                .set_permissions(fs::Permissions::from_mode(
+                    meta.permissions().mode() & 0o777,
+                ))?;
+        }
+        staged.as_file().sync_all()?;
+
+        // Serialize only the commit, so two overlapping Save sheets cannot both
+        // replace the same version. Never clobber a new file that arrived mid-save.
+        static COMMIT: Mutex<()> = Mutex::new(());
+        let _lock = COMMIT
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(before) = original {
+            if !destination(path)?.is_some_and(|after| unchanged(&before, &after)) {
+                return Err(io::Error::new(
+                    ErrorKind::AlreadyExists,
+                    "The destination changed during saving. Check it and save again.",
+                ));
+            }
+            staged.persist(path).map_err(|error| error.error)?;
+        } else {
+            staged
+                .persist_noclobber(path)
+                .map_err(|error| error.error)?;
+        }
+        Ok(())
+    }
 }
 
 #[cfg(test)]

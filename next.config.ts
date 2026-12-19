@@ -10,8 +10,8 @@ const isDesktop = process.env.ETCH_TARGET === "desktop";
 
 // Ship only Mac notes in the app. Never expose private Journal drafts through the reader.
 const macNotes = entries.filter(item => item.area === "Mac" && item.kind === "Release" && item.version);
-const current = entries.find(item => item.id === "silvergrain-after-hours");
-if (current && version === "1.0.0-rc.14" && !macNotes.some(item => item.version === version)) {
+const current = entries.find(item => item.id === "silvergrain-project-handoff");
+if (current && version === "1.0.0-rc.15" && !macNotes.some(item => item.version === version)) {
   macNotes.unshift({ ...current, version });
 }
 

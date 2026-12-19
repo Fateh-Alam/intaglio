@@ -10,6 +10,7 @@ import { buildChapters, STOCKS, type Pointer, type Readout } from "../../editor/
 import { GrainField, type Rect } from "../../editor/onboarding/grainField";
 import { SilvergrainWordmark } from "../brand/SilvergrainMark";
 import stamp from "../brand/edgeprint.json";
+import { useAppLinks } from "../../lib/useAppLinks";
 import { BRAND } from "../../lib/brand";
 import { EFFECTS } from "../../editor/effects/catalog";
 
@@ -52,6 +53,8 @@ const ease = (t: number) => { const k = clamp01(t); return k * k * (3 - 2 * k); 
  * scrubbed by the scroll position on the real render engine.
  */
 export function LiveFilm() {
+  const links = useAppLinks();
+  const invalidate = useRef<(() => void) | null>(null);
   const chapters = useMemo(() => buildChapters({ studio: true }), []);
   const total = LEAD + chapters.length;
   const section = useRef<HTMLElement>(null);
@@ -94,7 +97,11 @@ export function LiveFilm() {
       const element = section.current!, frame = stage.current!;
       const travel = Math.max(1, element.offsetHeight - frame.offsetHeight);
       const top = parseFloat(getComputedStyle(frame).top);
-      live.current.progress = clamp01((top - element.getBoundingClientRect().top) / travel);
+      const progress = clamp01((top - element.getBoundingClientRect().top) / travel);
+      if (progress !== live.current.progress) {
+        live.current.progress = progress;
+        invalidate.current?.();
+      }
       const next = Math.min(total - 1, Math.floor(live.current.progress * total));
       setSegment((current) => current === next ? current : next);
     };
@@ -128,6 +135,8 @@ export function LiveFilm() {
     let texture: THREE.Texture | null = null;
     let disposed = false;
     let frame = 0;
+    let remaining = 0;
+    let fallback = false;
     let lastUi = 0, fpsFrames = 0, fpsSince = performance.now();
     const started = performance.now();
     setEngineReady(false);
@@ -144,7 +153,7 @@ export function LiveFilm() {
 
     const image = new Image();
     image.decoding = "async";
-    image.src = PHOTO;
+    image.onerror = () => { if (!disposed) setEngineFailed(true); };
     image.onload = () => {
       if (disposed) return;
       if (grains) {
@@ -164,15 +173,25 @@ export function LiveFilm() {
         texture.needsUpdate = true;
         engine = new IntaglioRenderer();
         setEngineReady(true);
+        invalidate.current?.();
       } catch { setEngineFailed(true); }
     };
 
+    image.src = PHOTO;
+
+    // A chapter is scrubbed by the visitor. Let the grade settle, then
+    // stop drawing until a new scroll or pointer input changes the proof.
     const tick = () => {
-      if (disposed) return;
-      frame = requestAnimationFrame(tick);
+      frame = 0;
+      if (disposed || fallback) return;
       const now = performance.now();
       const scaled = s.progress * total;
-      s.pointer.live = now - s.lastMove < 2400;
+      if (scaled < 1 || scaled >= total) return;
+      const live = now - s.lastMove < 2400;
+      if (live !== s.pointer.live) remaining = reduced ? 1 : 60;
+      s.pointer.live = live;
+      remaining--;
+      if ((grains && scaled < LEAD) || live || remaining > 0) frame = requestAnimationFrame(tick);
 
       if (grains) {
         const u = grains.uniforms;
@@ -185,31 +204,47 @@ export function LiveFilm() {
       }
 
       // The engine only works once the photograph has developed.
-      if (renderer && engine && texture && scaled > LEAD - 0.4 && scaled < total) {
+      if (remaining >= 0 && renderer && engine && texture && scaled > LEAD - 0.4 && scaled < total) {
         const index = Math.min(chapters.length - 1, Math.max(0, Math.floor(scaled - LEAD)));
         const chapter = chapters[index];
         const local = clamp01(scaled - LEAD - index);
         const t = local * (SCRUB[chapter.id] ?? 10);
         const target = scaled < LEAD ? { settings: {}, readouts: [] } : chapter.frame(t, s.pointer);
-        s.displayed = approach(s.displayed, target.settings, s.pointer.live ? 0.22 : 0.16);
-        engine.render({ renderer, sourceTexture: texture, settings: { ...DEFAULT_SETTINGS, ...s.displayed } as EditorSettings, target: null, width: renderer.domElement.width, height: renderer.domElement.height });
+        s.displayed = reduced || remaining === 0 ? target.settings : approach(s.displayed, target.settings, s.pointer.live ? 0.22 : 0.16);
+        try {
+          engine.render({ renderer, sourceTexture: texture, settings: { ...DEFAULT_SETTINGS, ...s.displayed } as EditorSettings, target: null, width: renderer.domElement.width, height: renderer.domElement.height });
+        } catch {
+          fallback = true;
+          setEngineFailed(true);
+          setCanDevelop(false);
+          return;
+        }
         s.frames++;
         s.pixels += renderer.domElement.width * renderer.domElement.height;
         fpsFrames++;
-        if (now - lastUi > 120) {
+        if (remaining === 0 || now - lastUi > 120) {
           lastUi = now;
           setReadouts(scaled < LEAD ? [] : target.readouts);
           setCaption("caption" in target ? target.caption : undefined);
-          if (now - fpsSince > 800) {
-            setStats({ frames: s.frames, megapixels: s.pixels / 1e6, fps: Math.round((fpsFrames * 1000) / (now - fpsSince)) });
+          if (remaining === 0 || now - fpsSince > 800) {
+            setStats({ frames: s.frames, megapixels: s.pixels / 1e6, fps: now - fpsSince < 400 ? 0 : Math.round((fpsFrames * 1000) / (now - fpsSince)) });
             fpsFrames = 0; fpsSince = now;
           }
         }
       }
     };
-    frame = requestAnimationFrame(tick);
+    invalidate.current = () => {
+      if (disposed || fallback || s.progress * total < 1 || s.progress >= 1) return;
+      remaining = reduced ? 1 : 60;
+      if (frame) return;
+      fpsSince = performance.now();
+      fpsFrames = 0;
+      frame = requestAnimationFrame(tick);
+    };
+    invalidate.current();
     return () => {
       disposed = true;
+      invalidate.current = null;
       cancelAnimationFrame(frame);
       grains?.dispose();
       engine?.dispose();
@@ -222,12 +257,18 @@ export function LiveFilm() {
     const s = live.current;
     const bounds = stage.current!.getBoundingClientRect();
     s.screen = { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
-    s.lastMove = performance.now();
     if (!layout) return;
     const x = (s.screen.x - layout.photo.x) / layout.photo.width;
     const y = (s.screen.y - layout.photo.y) / layout.photo.height;
-    if (x > -0.05 && x < 1.05 && y > -0.05 && y < 1.05) { s.pointer.x = clamp01(x); s.pointer.y = clamp01(y); }
-    else s.lastMove = Math.min(s.lastMove, performance.now() - 2400);
+    if (x > -0.05 && x < 1.05 && y > -0.05 && y < 1.05) {
+      s.pointer.x = clamp01(x);
+      s.pointer.y = clamp01(y);
+      s.lastMove = performance.now();
+      invalidate.current?.();
+    } else if (s.lastMove !== -Infinity) {
+      s.lastMove = -Infinity;
+      invalidate.current?.();
+    }
   };
 
   const jump = (target: number) => {
@@ -278,10 +319,10 @@ export function LiveFilm() {
             <div className="sg-film-hero" data-hidden={segment > 0 || undefined} inert={segment > 0}>
               <h1 ref={title}><SilvergrainWordmark className="sg-opening-word" /><span className="sr-only"> — {BRAND.descriptor}</span></h1>
               <p className="sg-film-tagline">{BRAND.tagline}</p>
-              <p className="sg-film-lede">A private digital darkroom with {STOCKS.length} film stocks, {EFFECTS.length} effects, and a full set of colour and masking tools. Develop every photograph on your own device.</p>
+              <p className="sg-film-lede">A private darkroom in your browser and <a className="sg-text-link" href="#mac">on Mac</a>. Explore {STOCKS.length} film stocks and {EFFECTS.length} effects. Shape light and colour one mask at a time.</p>
               <div className="sg-film-cta">
-                <a className="sg-button sg-button-primary" href="/editor">Open the darkroom <span aria-hidden>↗</span></a>
-                <a className="sg-button" href="/editor?sample=1">Edit our sample</a>
+                <a className="sg-button sg-button-primary" href={links.editor}>Open the darkroom <span aria-hidden>↗</span></a>
+                <a className="sg-button" href={links.editor + (links.editor.includes("?") ? "&" : "?") + "sample=1"}>Edit our sample</a>
               </div>
               <button type="button" className="sg-film-cue" onClick={() => jump(1)}>Scroll to develop <span aria-hidden>↓</span></button>
             </div>
@@ -289,15 +330,15 @@ export function LiveFilm() {
             <div className="sg-film-develop" data-shown={segment === 1 || undefined} aria-hidden={segment !== 1}>
               <p className="sg-kicker">Development</p>
               <h2>Every grain finds its place.</h2>
-              <p>Dark tones arrive first, the way a print comes up in the tray. From here on, your scroll is the slider and the photograph is rendered live.</p>
+              <p>{engineFailed ? "This device is showing the original photograph. Live previews need WebGL." : "Watch the image emerge like a print in the tray. Scroll to change the grade, or use the chapter buttons to jump ahead."}</p>
             </div>
 
             {chapter && (
               <div className={`sg-film-panel ${finale ? "sg-film-finale" : ""}`} key={chapter.id}>
                 <p className="sg-kicker"><span>{chapter.number}</span>{chapter.label}{chapter.id === "studio" ? " · Mac" : ""}</p>
                 <h2>{chapter.title}</h2>
-                <p className="sg-film-body">{finale && engineFailed ? "This device is showing the original photograph. The live darkroom preview needs WebGL." : finale ? "Every frame on this page was rendered by the same engine that exports your photographs, here, on your graphics card. Nothing was uploaded." : chapter.body}</p>
-                {readouts.length > 0 && !finale && (
+                <p className="sg-film-body">{engineFailed ? "This device is showing the original photograph. The live darkroom preview needs WebGL." : chapter.body}</p>
+                {readouts.length > 0 && !engineFailed && !finale && (
                   <dl className="sg-readouts">{readouts.map((item) => <div key={item.label}><dt>{item.label}</dt><dd>{item.value}</dd></div>)}</dl>
                 )}
                 {finale && !engineFailed && (
@@ -307,13 +348,26 @@ export function LiveFilm() {
                   </dl>
                 )}
                 <ul className="sg-chips">{chapter.capabilities.map((item) => <li key={item}>{item}</li>)}</ul>
-                {!finale && <p className="sg-film-gesture">{chapter.gesture.replace("Open Studio from the toolbar once you are in.", "Available in Silvergrain for Mac.")}</p>}
+                {finale ? <a className="sg-film-gesture sg-text-link" href="#press">Explore Recipe Press ↓</a>
+                  : chapter.id === "studio" ? <a className="sg-film-gesture sg-text-link" href="#mac">Silvergrain for Mac ↓</a>
+                  : !engineFailed && <p className="sg-film-gesture">{chapter.gesture}</p>}
               </div>
             )}
           </div>
         </div>
         <canvas ref={grainCanvas} className="sg-film-grains" aria-hidden data-active={developing || undefined} />
-        <nav ref={rail} className="sg-film-rail" aria-label="Film chapters">
+        <nav ref={rail} className="sg-film-rail" aria-label="Film chapters" onKeyDown={event => {
+          if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+          const buttons = Array.from(event.currentTarget.querySelectorAll("button"));
+          const index = buttons.indexOf(event.target as HTMLButtonElement);
+          if (index < 0) return;
+          event.preventDefault();
+          const target = event.key === "Home" ? 0 : event.key === "End" ? buttons.length - 1
+            : Math.max(0, Math.min(buttons.length - 1, index + (event.key === "ArrowLeft" ? -1 : 1)));
+          buttons[target].focus({ preventScroll: true });
+          jump(target === 0 ? 0 : target + LEAD - 1);
+        }}>
           <button type="button" aria-current={segment < LEAD ? "step" : undefined} onClick={() => jump(0)}><span>00</span>Develop</button>
           {chapters.map((item, i) => (
             <button type="button" key={item.id} aria-current={segment === LEAD + i ? "step" : undefined} onClick={() => jump(LEAD + i)}><span>{item.number}</span>{item.label}</button>

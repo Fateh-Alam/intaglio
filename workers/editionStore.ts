@@ -1,10 +1,6 @@
 import { submission, editionId, type Edition } from "../app/lib/editions";
-type Field = string | number | null;
-type SQL = {exec(sql: string, ...params: Field[]):Iterable<Record<string, Field>>};
+import { authorized, changed, fail, get, initializeOperations, json, operator, readJson, removed, validReason, type SQL } from "./shelfOperations";
 const apiPath = "/api/editions";
-const headers = { "Cache-Control":"no-store", "X-Content-Type-Options":"nosniff" };
-const json = (body: unknown, status = 200) => Response.json(body, {status, headers});
-const fail = (message:string,status=400) => json({message},status);
 const secretHash = async (value:string) => {
   const bytes = await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
   return Array.from(new Uint8Array(bytes),n=>n.toString(16).padStart(2,"0")).join("");
@@ -14,26 +10,19 @@ const token = () => crypto.randomUUID().replaceAll("-","");
 export function initialize(db:SQL) {
   db.exec("CREATE TABLE IF NOT EXISTS editions (seq INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT NOT NULL UNIQUE, body TEXT NOT NULL, owner TEXT NOT NULL, reported INTEGER DEFAULT 0)");
   db.exec("CREATE TABLE IF NOT EXISTS limits (key TEXT PRIMARY KEY, expires INTEGER NOT NULL, uses INTEGER NOT NULL)");
-}
-const get=(db:SQL,sql:string,...args:Field[])=>Array.from(db.exec(sql,...args))[0];
-
-async function readJson(request:Request) {
-  if (!request.body || !request.headers.get("content-type")?.startsWith("application/json")) throw Error();
-  const reader=request.body.getReader();
-  const bytes=new Uint8Array(32768);
-  let offset=0;
-  for (;;) {
-    const part=await reader.read();
-    if (part.done) break;
-    if (offset+part.value.length>bytes.length) {await reader.cancel();throw Error()}
-    bytes.set(part.value,offset);
-    offset+=part.value.length;
-  }
-  return JSON.parse(new TextDecoder().decode(bytes.subarray(0,offset)));
+  initializeOperations(db);
 }
 
-export async function operate(db:SQL, request: Request, now=Date.now()) {
+async function quota(db:SQL,request:Request,now:number,scope:string){
+  const bucket=Math.floor(now/3600000);
+  const hash=await secretHash(scope+"-"+bucket+"-"+(request.headers.get("CF-Connecting-IP")??"local"));
+  db.exec("DELETE FROM limits WHERE expires<=?",now);
+  const limit=get(db,"INSERT INTO limits VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET uses=uses+1 RETURNING uses",hash,(bucket+1)*3600000);
+  return Number(limit.uses);
+}
+export async function operate(db:SQL, request: Request, now=Date.now(),secret?:string) {
   const url=new URL(request.url);
+  if(url.searchParams.has("operator"))return operator(db,request,secret);
   const id=url.searchParams.get("id");
   if(id!==null && !editionId(id))return fail("Invalid edition.");
   if(request.method==="GET") {
@@ -49,19 +38,25 @@ export async function operate(db:SQL, request: Request, now=Date.now()) {
   if (request.method==="DELETE") {
     const key=request.headers.get("Authorization")?.replace(/^Bearer /,"");
     if(!id || !editionId(key))return fail("The removal key is missing.",403);
+    if(await quota(db,request,now,"withdraw")>60)return fail("Please try again next hour.",429);
     const row=get(db,"DELETE FROM editions WHERE id=? AND owner=? RETURNING id",id,await secretHash(key));
+    if(row)removed(db,id);
     return row?json({removed:true}):fail("Check your removal key or refresh the shelf.",403);
   }
   if(request.method!=="POST")return fail("Method unavailable.",405);
   // The address is a transient quota input. No address appears in an edition.
-  const bucket=Math.floor(now/3600000);
-  const hash=await secretHash(bucket+"-"+(request.headers.get("CF-Connecting-IP")??"local"));
-  db.exec("DELETE FROM limits WHERE expires<=?",now);
-  const limit=get(db,"INSERT INTO limits VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET uses=uses+1 RETURNING uses",hash,(bucket+1)*3600000);
-  if(Number(limit.uses)>20)return fail("Please try again next hour.",429);
+  if(await quota(db,request,now,"write")>20)return fail("Please try again next hour.",429);
   if(id) {
-    const flagged=get(db,"UPDATE editions SET reported=1 WHERE id=? RETURNING id",id);
-    return flagged?json({reported:true}):fail("Edition missing.",404);
+    const reason=url.searchParams.get("reason")??"other";
+    if(!validReason(reason))return fail("Unknown report reason.");
+    if(!get(db,"SELECT id FROM editions WHERE id=?",id))return fail("Edition missing.",404);
+    if(await quota(db,request,now,"flag-"+id)>1)return json({reported:true});
+    const flagged=get(db,"UPDATE editions SET reported=1 WHERE id=? AND reported=0 RETURNING id",id);
+    if(flagged){
+      db.exec("INSERT INTO flags VALUES(?,?,?,?)",id,reason,now,crypto.randomUUID());
+      changed(db);
+    }
+    return json({reported:true});
   }
   let draft;
   try {
@@ -76,13 +71,15 @@ export async function operate(db:SQL, request: Request, now=Date.now()) {
     return fail("The parent edition has been withdrawn.",409);
   const edition:Edition={...draft,id:token(),published:now};
   db.exec("INSERT INTO editions(id,body,owner) VALUES(?,?,?)",edition.id,JSON.stringify(edition),owner);
+  changed(db);
   return json({edition,key},201);
 }
 
-export async function routeEditions(request:Request, handle:(request:Request)=>Promise<Response>) {
+export async function routeEditions(request:Request, handle:(request:Request)=>Promise<Response>,secret?:string) {
   const origin=request.headers.get("Origin");
   const url=new URL(request.url);
   if(url.pathname!==apiPath)return fail("Not found.",404);
+  if(url.searchParams.has("operator"))return authorized(request,secret)?handle(request):fail("Unavailable.",403);
   const local=["localhost","127.0.0.1"].includes(url.hostname);
   const allowed=!origin || origin===url.origin || origin==="tauri://localhost" ||
     (local && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin));

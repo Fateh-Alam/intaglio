@@ -27,7 +27,7 @@ export const safeFileStem = (name: string): string => name
   .normalize("NFKD")
   .replace(/[^a-zA-Z0-9_-]+/g, "-")
   .replace(/^-+|-+$/g, "")
-  .toLowerCase() || "untitled";
+  .toLowerCase().slice(0, 180) || "untitled";
 
 export function allocateBatchFilename(sourceName: string, extension: string, used: Set<string>): string {
   const stem = safeFileStem(sourceName);
@@ -41,14 +41,19 @@ export function allocateBatchFilename(sourceName: string, extension: string, use
   return candidate;
 }
 
-export async function createBatchZip(outputs: ReadonlyMap<string, Blob>, manifest: BatchManifest): Promise<Blob> {
+export async function createBatchZip(outputs: ReadonlyMap<string, Blob>, manifest: BatchManifest, signal?: AbortSignal): Promise<Blob> {
   const entries = new Map(Array.from(outputs, ([name, blob]) => [`outputs/${name}`, blob]));
   entries.set("batch-manifest.json", new Blob([JSON.stringify(manifest, null, 2)]));
-  return createFileZip(entries);
+  return createFileZip(entries, signal);
 }
 
 /** Stream already-compressed image files without allocating another full RGBA buffer. */
-export async function createFileZip(files: ReadonlyMap<string, Blob>): Promise<Blob> {
+export async function createFileZip(files: ReadonlyMap<string, Blob>, signal?: AbortSignal): Promise<Blob> {
+  // fflate emits classic ZIP, whose file offsets and entry count have fixed limits.
+  let budget = 22;
+  for (const [name, blob] of files) budget += blob.size + 92 + 2 * new TextEncoder().encode(name).length;
+  if (files.size >= 65535 || budget >= 2 ** 32 - 1)
+    throw new Error("This ZIP would exceed 4 GB. Export fewer pictures at once or use a Mac folder.");
   const chunks: BlobPart[] = [];
   let resolveDone!: () => void;
   let rejectDone!: (error: Error) => void;
@@ -60,12 +65,14 @@ export async function createFileZip(files: ReadonlyMap<string, Blob>): Promise<B
   });
   try {
     for (const [name, blob] of files) {
+      signal?.throwIfAborted();
       const entry = new ZipPassThrough(name);
       zip.add(entry);
       const reader = blob.stream().getReader();
       try {
         for (;;) {
           const { done: streamDone, value } = await reader.read();
+          signal?.throwIfAborted();
           if (streamDone) { entry.push(new Uint8Array(0), true); break; }
           entry.push(value, false);
         }

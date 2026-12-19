@@ -11,7 +11,7 @@ declare global {
 
 declare const self: ServiceWorkerGlobalScope;
 
-const APP_ROUTE = /^\/(?:$|editor(?:\/|$)|guide(?:\/|$)|presets(?:\/|$)|changelog(?:\/|$)|offline(?:\/|$))/;
+const APP_ROUTE = /^\/(?:$|editor(?:\/|$)|guide(?:\/|$)|recipes(?:\/|$)|presets(?:\/|$)|changelog(?:\/|$)|offline(?:\/|$))/;
 
 const serwist = new Serwist({
   cacheId: "etch",

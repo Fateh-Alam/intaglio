@@ -60,7 +60,8 @@ test("local Worker shares between independent sessions and credits a remix",asyn
   test.setTimeout(180_000);
   const sessions=await Promise.all([browser.newContext({baseURL}),browser.newContext({baseURL})]);
   const ids:{id:string;key:string}[]=[];
-  const service="http://127.0.0.1:3457/api/editions";
+  const service=process.env.SG_TEST_LOCAL_ORIGIN==="1" && baseURL
+    ? new URL("/api/editions",baseURL).href : "http://127.0.0.1:3457/api/editions";
   try{
     for(const context of sessions){
       await context.route("**/api/editions*",route=>route.request().url().startsWith(service)?route.continue():route.abort());

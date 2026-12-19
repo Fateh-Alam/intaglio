@@ -2,6 +2,23 @@
   "drafts": [],
   "entries": [
     {
+      "id": "silvergrain-project-handoff",
+      "date": "2026-12-19",
+      "kind": "Changed",
+      "area": "Files",
+      "title": "Take a whole edit with you",
+      "summary": "Open a project from Finder or a compatible installed web editor. Larger projects travel in smaller pieces, and a failed ZIP save leaves your batch ready to try again.",
+      "details": [
+        "Silvergrain reads the project directory and verifies each asset before replacing your photo. The Mac stages large saves alongside their destination and checks the destination again before replacing it.",
+        "Opening a project from the operating system asks before replacing an active edit. If local recovery fails, save a project first. Cancelling RAW development leaves the current picture in place.",
+        "Duplicate batch names follow the order you chose. Cancelling a folder export keeps finished files. Cancelling a ZIP before saving leaves the pictures ready to try again.",
+        "Compare a published recipe with Firebird, review the credit and remix terms before sharing, and choose a reason when reporting an edition.",
+        "Tilt a box up or focus it and press the up arrow to find one of six little marks underneath.",
+        "The website adds a hands-on recipe box, comparisons and direct links to the Mac download. Both interfaces show the selected tool more clearly. First Light on Mac times its frames against the display."
+      ],
+      "commits": []
+    },
+    {
       "id": "mac-rc-14",
       "date": "2026-12-16",
       "kind": "Release",

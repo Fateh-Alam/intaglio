@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { createStreamingZip, readZipDirectory, readZipEntry, releaseContainerOutput } from "../../app/lib/intaglioContainerZip";
 import { unzipSync, zipSync, strToU8 } from "fflate";
 import { DEFAULT_SETTINGS, DEFAULT_ASSET_METADATA, DEFAULT_WATERMARK, serializeEditorSettings } from "../../app/editor/pageTypes";
 import { DEFAULT_TEXT_OVERLAY } from "../../app/components/CinematicTextOverlay";
@@ -152,3 +153,156 @@ async function hashBlob(blob: Blob): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
+
+async function fixtureProject(source: Blob) {
+  const runtime = createRuntimeAssetStore();
+  runtime.sourceFile = source;
+  const document = await createIntaglioDocument({
+    title: "Streaming fixture", sourceName: "source.png", sourceFile: source,
+    imageInfo: { width: 2, height: 2, fileType: "image/png", fileSize: source.size },
+    settings: DEFAULT_SETTINGS, textOverlay: DEFAULT_TEXT_OVERLAY, watermark: DEFAULT_WATERMARK,
+    metadata: DEFAULT_ASSET_METADATA, exportFormat: "image/png", exportQuality: 100,
+    exportScale: 1, exportRecipeId: null,
+  });
+  return { document, runtime };
+}
+
+describe("bounded project I/O", () => {
+  it("keeps originals as MIME-typed slices, with no whole-file read on save or open", async () => {
+    const source = new Blob([new Uint8Array(1024 * 1024), "ending"], { type: "image/png" });
+    const wholeOriginal = vi.spyOn(source, "arrayBuffer");
+    const { document, runtime } = await fixtureProject(source);
+    const archive = await createIntaglioContainer("project", document, runtime);
+    const wholeArchive = vi.spyOn(archive, "arrayBuffer");
+    const slice = vi.spyOn(archive, "slice");
+    const restored = await openIntaglioContainer(archive);
+    expect(wholeOriginal).not.toHaveBeenCalled();
+    expect(wholeArchive).not.toHaveBeenCalled();
+    expect(slice.mock.calls.some(([start, end, mime]) => mime === "image/png" && end! - start! === source.size)).toBe(true);
+    expect(restored.runtime.sourceFile!.size).toBe(source.size);
+    expect(await restored.runtime.sourceFile!.slice(-6).text()).toBe("ending");
+    URL.revokeObjectURL(restored.runtime.sourceUrl!);
+  });
+
+  it("opens deflated source images across multiple compressed input blocks", async () => {
+    const bytes = new Uint8Array(600 * 1024);
+    for (let start = 0; start < bytes.length; start += 65536) crypto.getRandomValues(bytes.subarray(start, start + 65536));
+    const source = new Blob([bytes], { type: "image/png" });
+    const { document, runtime } = await fixtureProject(source);
+    const saved = await createIntaglioContainer("project", document, runtime);
+    const repacked = new Blob([zipSync(unzipSync(new Uint8Array(await saved.arrayBuffer()))).slice().buffer]);
+    const index = await readZipDirectory(repacked);
+    expect(index.get(document.source!.path)?.method).toBe(8);
+    const restored = await openIntaglioContainer(repacked);
+    expect(await hashBlob(restored.runtime.sourceFile!)).toBe(await hashBlob(source));
+    URL.revokeObjectURL(restored.runtime.sourceUrl!);
+  });
+
+  it("rejects damaged original bytes, duplicate checksums and mismatched local filenames", async () => {
+    const { document, runtime } = await fixtureProject(new Blob(["original"]));
+    const archive = await createIntaglioContainer("project", document, runtime);
+    const bytes = new Uint8Array(await archive.arrayBuffer());
+    const entries = unzipSync(bytes);
+    const checksums = entries["checksums.sha256"];
+    entries["checksums.sha256"] = new Uint8Array([...checksums, ...checksums]);
+    await expect(openIntaglioContainer(new Blob([zipSync(entries).slice().buffer]))).rejects.toMatchObject({ code: "checksums" });
+    const body = 30 + new DataView(bytes.buffer).getUint16(26, true);
+    bytes[body] ^= 1;
+    await expect(openIntaglioContainer(new Blob([bytes]))).rejects.toMatchObject({ code: "checksum" });
+    bytes[30] ^= 1;
+    await expect(openIntaglioContainer(new Blob([bytes]))).rejects.toMatchObject({ code: "invalid-zip" });
+  });
+
+  it("stops inflated output at the declared length and refuses oversized JSON before unpacking", async () => {
+    const archive = zipSync({ "manifest.json": strToU8("a".repeat(1024)) });
+    const view = new DataView(archive.buffer);
+    const central = view.getUint32(archive.length - 6, true);
+    view.setUint32(22, 1, true);
+    view.setUint32(central + 24, 1, true);
+    const file = new Blob([archive.slice().buffer]);
+    const index = await readZipDirectory(file);
+    await expect(readZipEntry(file, index.get("manifest.json")!)).rejects.toMatchObject({ code: "invalid-zip" });
+    view.setUint32(central + 24, 64 * 1024 * 1024 + 1, true);
+    await expect(openIntaglioContainer(new Blob([archive.slice().buffer]))).rejects.toMatchObject({ code: "metadata-size" });
+  });
+
+  it("rejects a missing or changed original before producing an unreadable save", async () => {
+    const { document, runtime } = await fixtureProject(new Blob(["original"]));
+    await expect(createIntaglioContainer("project", { ...document, source: null }, runtime)).rejects.toMatchObject({ code: "project-source" });
+    await expect(createIntaglioContainer("project", { ...document, assets: [] }, runtime)).rejects.toMatchObject({ code: "project-source" });
+    runtime.sourceFile = new Blob(["truncated"]);
+    await expect(createIntaglioContainer("project", document, runtime)).rejects.toMatchObject({ code: "asset" });
+  });
+
+  it("keeps secure downloads available without OPFS or the WebKit writable stream API", async () => {
+    vi.stubGlobal("window", { isSecureContext: true });
+    vi.stubGlobal("FileSystemFileHandle", class {});
+    const required = 1018 * 1024 * 1024;
+    try {
+      for (const storage of [{}, { getDirectory: async () => ({}), estimate: async () => ({ quota: 0 }) }]) {
+        vi.stubGlobal("navigator", { storage });
+        await expect(preflightContainerStorage(required)).resolves.toMatchObject({ requiredBytes: required, usesOpfs: false });
+      }
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it("keeps real OPFS quota failures visible", async () => {
+    vi.stubGlobal("FileSystemFileHandle", class { createWritable() {} });
+    const required = 1018 * 1024 * 1024;
+    try {
+      vi.stubGlobal("navigator", { storage: { getDirectory: async () => ({}), estimate: async () => ({ quota: required - 1 }) } });
+      await expect(preflightContainerStorage(required)).rejects.toMatchObject({ code: "insufficient-storage" });
+      vi.stubGlobal("navigator", { storage: { getDirectory: async () => { throw new DOMException("Full", "QuotaExceededError"); } } });
+      await expect(preflightContainerStorage(required)).rejects.toMatchObject({ code: "insufficient-storage" });
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it("waits for the disk and aborts on write failure without reading the next source block", async () => {
+    const source = new Blob([new Uint8Array(1024 * 1024 + 1)]);
+    const reads = vi.spyOn(source, "slice");
+    const writer = { write: vi.fn().mockRejectedValue(new Error("Disk full")), abort: vi.fn(), close: vi.fn() };
+    const directory = { getFileHandle: async () => ({ createWritable: async () => writer }), removeEntry: vi.fn() };
+    vi.stubGlobal("navigator", { storage: { getDirectory: async () => directory } });
+    try {
+      await expect(createStreamingZip([{ path: "source", source, compress: false }], "application/zip", true)).rejects.toThrow("Disk full");
+      expect(reads).toHaveBeenCalledTimes(1);
+      expect(writer.abort).toHaveBeenCalledOnce();
+      expect(writer.close).not.toHaveBeenCalled();
+      expect(directory.removeEntry).toHaveBeenCalledOnce();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it("never falls back to a memory-sized archive if temporary file creation fails", async () => {
+    const source = new Blob(["original"]);
+    const reads = vi.spyOn(source, "slice");
+    const directory = { getFileHandle: async () => ({ createWritable: async () => { throw new Error("Denied"); } }), removeEntry: vi.fn() };
+    vi.stubGlobal("navigator", { storage: { getDirectory: async () => directory } });
+    try {
+      await expect(createStreamingZip([{ path: "source", source, compress: false }], "application/zip", true)).rejects.toMatchObject({ code: "storage-unavailable" });
+      expect(reads).not.toHaveBeenCalled();
+      expect(directory.removeEntry).toHaveBeenCalledOnce();
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it("closes an OPFS file before reading it, then removes it exactly once after use", async () => {
+    const chunks: BlobPart[] = [];
+    const writer = { write: async (chunk: Uint8Array<ArrayBuffer>) => { chunks.push(chunk); }, close: vi.fn() };
+    const handle = {
+      createWritable: async () => writer,
+      getFile: async () => {
+        expect(writer.close).toHaveBeenCalledOnce();
+        return new File(chunks, "temporary");
+      },
+    };
+    const directory = { getFileHandle: async () => handle, removeEntry: vi.fn() };
+    vi.stubGlobal("navigator", { storage: { getDirectory: async () => directory } });
+    try {
+      const file = await createStreamingZip([{ path: "source", source: new Blob(["hello"]), compress: false }], "application/zip", true);
+      expect(await (await readZipEntry(file, (await readZipDirectory(file)).get("source")!)).text()).toBe("hello");
+      expect(directory.removeEntry).not.toHaveBeenCalled();
+      await releaseContainerOutput(file);
+      await releaseContainerOutput(file);
+      expect(directory.removeEntry).toHaveBeenCalledOnce();
+    } finally { vi.unstubAllGlobals(); }
+  });
+});

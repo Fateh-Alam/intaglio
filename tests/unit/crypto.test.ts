@@ -12,6 +12,7 @@ describe("streaming SHA-256", () => {
     const bytes = new Uint8Array(2 * 1024 * 1024 + 17);
     for (let index = 0; index < bytes.length; index += 1) bytes[index] = (index * 31 + 7) & 0xff;
     const blob = new Blob([bytes]);
+    Object.defineProperty(blob, "stream", { value: () => { throw new DOMException("File too large", "NotReadableError"); } });
     Object.defineProperty(blob, "arrayBuffer", { value: () => { throw new Error("contiguous allocation forbidden"); } });
     expect(await sha256Hex(blob)).toBe("11dfe296abfa9b1873538ebf1d018e57f7508a5cc08a43a29b512e4bf7d63a2f");
   });

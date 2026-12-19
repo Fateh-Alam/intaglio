@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Silvergrain · Shelf review</title>
+<style nonce="__NONCE__">
+*{box-sizing:border-box}body{margin:0 auto;padding:5vw 20px;max-width:860px;background:#211e23;color:#fff8e9;font:16px/1.45 system-ui,sans-serif}header,footer,article>div{display:flex;gap:10px;align-items:center;flex-wrap:wrap}header{justify-content:space-between;border-bottom:1px solid #fff3;padding-bottom:24px}h1,h2{letter-spacing:-.05em;line-height:1.1;margin:6px 0}h1{font-size:clamp(36px,7vw,64px)}h2{font-size:28px}button,a{font:inherit;font-weight:650;border:0;padding:10px 16px;background:#ece4ff;color:#2c2634;text-decoration:none;border-radius:12px;cursor:pointer;box-shadow:inset 0 -3px #2c1c2926}button:disabled{opacity:.6}article{background:#fff8e9;color:#291d23;border-radius:22px;padding:24px;margin:16px 0;overflow-wrap:anywhere}article p{margin:4px 0 12px}article small,header small{font-weight:700}button:last-child{background:#ff714d}summary{cursor:pointer}details{margin:18px 0}pre{max-height:220px;overflow:auto;background:#231c24;color:#eee7ff;border-radius:10px;padding:12px}footer{justify-content:flex-end}article a{margin-right:auto;background:#e2ebcf}#status{color:#e4dfd5}
+</style>
+<header><div><small>Silvergrain / Private operator session</small><h1>Shelf review</h1></div><button id="refresh">Refresh queue</button></header>
+<p id="status" role="status"></p><main></main><footer><button hidden id="more">Older reports →</button></footer>
+<script nonce="__NONCE__">
+const base="__ORIGIN__";
+const main=document.querySelector("main");
+const statusLine=document.querySelector("#status");
+const more=document.querySelector("#more");
+let busy=false;
+const add=(root,tag,text)=>{
+  const el=document.createElement(tag);
+  el.textContent=text;
+  root.append(el);
+  return el;
+};
+async function request(action,args){
+  const response=await fetch(location.pathname,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,...args})});
+  const result=await response.json();
+  if(!response.ok)throw Error(result.message||"Review unavailable");
+  return result;
+}
+function card({edition,reason,ticket,received}){
+  const item=add(main,"article","");
+  add(item,"small",reason.toUpperCase()+" · "+(received?new Date(received).toLocaleString():"Earlier report"));
+  add(item,"h2",edition.design.title);
+  add(item,"p","by "+edition.author+" · Published "+new Date(edition.published).toLocaleDateString());
+  const details=add(item,"details","");
+  add(details,"summary","Inspect public recipe");
+  add(details,"pre",JSON.stringify(edition,null,2));
+  const row=add(item,"div","");
+  const link=add(row,"a","Open edition ↗");
+  link.href=base+"/recipes?id="+encodeURIComponent(edition.id);
+  link.target="_blank";
+  link.rel="noreferrer noopener";
+  add(row,"button","Dismiss report").onclick=()=>load(null,"dismiss",{id:edition.id,ticket});
+  add(row,"button","Remove edition").onclick=()=>{
+    if(confirm("Permanently remove “"+edition.design.title+"” by "+edition.author+"? Existing remixes and downloads will remain."))load(null,"remove",{id:edition.id,ticket});
+  };
+}
+async function load(before,action,args){
+  if(busy)return;
+  busy=true;
+  statusLine.textContent="Checking the shelf…";
+  try{
+    if(action)await request(action,args);
+    const result=await request("reports",{before});
+    main.replaceChildren();
+    more.hidden=!result.before;
+    more.onclick=()=>load(result.before);
+    statusLine.textContent=(result.total?result.total+" awaiting review":"Queue clear")+" · "+new URL(base).hostname;
+    result.items.forEach(card);
+  }catch(error){statusLine.textContent=error.message}
+  finally{busy=false}
+}
+document.querySelector("#refresh").onclick=()=>load();
+load();
+</script>
+</html>

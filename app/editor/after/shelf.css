@@ -34,3 +34,22 @@
 .shelf-open form{display:grid;gap:10px;margin-top:10px;text-align:left;width:100%}
 .shelf-open summary{cursor:pointer;font-weight:720}
 .shelf-empty .shelf-open input{display:block;padding:10px;background:var(--ed-key);border-radius:var(--ed-button);user-select:text;-webkit-user-select:text}
+
+.sg-shelf .sg-edition-stage .shelf-switch{position:absolute;top:12px;right:12px;min-height:36px;font-size:12px;padding:8px 12px}
+.shelf-compare{position:absolute;inset:56px 16px 14px;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:10px}
+.shelf-compare canvas{width:100%;height:100%;object-fit:contain}
+.shelf-compare label{display:flex;gap:12px;align-items:center;justify-content:center;font-weight:710;font-size:12px}
+.shelf-compare input{width:55%;height:32px;accent-color:#302733;cursor:ew-resize}
+.shelf-facts{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px 16px;border-radius:var(--ed-button);background:var(--ed-key);box-shadow:var(--ed-cast);margin:0}
+.shelf-facts dt{font-size:11px;color:var(--ed-muted);font-weight:600}
+.shelf-facts dd{margin:1px 0 0;font-weight:730;font-variant-numeric:tabular-nums}
+.sg-edition-details select{display:block;width:100%;font:inherit;color:var(--ed-ink);background:var(--ed-key);padding:10px;margin-top:8px;border-radius:var(--ed-button);box-shadow:var(--ed-cast)}
+.shelf-consent bdi{font-weight:850;text-decoration:underline;text-underline-offset:2px}
+.sg-shelf .shelf-index button.shelf-spine{display:grid;justify-items:start;justify-content:start;gap:2px;min-width:100px;max-width:160px;padding:9px 15px 11px 19px;line-height:1.2}
+.shelf-spine bdi{display:block;overflow:hidden;width:100%;text-overflow:ellipsis;white-space:nowrap;text-align:start}
+.shelf-spine bdi+bdi{font-size:11px;font-weight:550}
+.sg-exchange .shelf-spine,.ah-dialog[data-mode=tactile] .shelf-spine{background-image:linear-gradient(90deg,#fff3,transparent 6px,#0002 8px,#fff4 10px,transparent 12px)}
+@media(prefers-reduced-motion:no-preference){
+  .sg-exchange .shelf-spine,.ah-dialog[data-mode=tactile] .shelf-spine{transition:transform .17s ease-out}
+  .sg-exchange .shelf-spine:is(:hover,:focus-visible),.ah-dialog[data-mode=tactile] .shelf-spine:is(:hover,:focus-visible){transform:translateY(-2px)}
+}

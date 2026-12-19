@@ -89,15 +89,13 @@ class StreamingSha256 {
 export async function sha256Hex(input: Blob | ArrayBuffer | Uint8Array | string): Promise<string> {
   const hasher = new StreamingSha256();
   if (input instanceof Blob) {
-    const reader = input.stream().getReader();
-    try {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        hasher.update(value);
-      }
-    } finally {
-      reader.releaseLock();
+    // Some WebKit implementations buffer a large File behind Blob.stream()
+    // and raise NotReadableError before the first chunk. Bound each read.
+    const chunk = 1024 * 1024;
+    for (let at = 0; at < input.size; at += chunk) {
+      const bytes = await input.slice(at, at + chunk).arrayBuffer();
+      if (bytes.byteLength !== Math.min(chunk, input.size - at)) throw new Error("The file changed while reading.");
+      hasher.update(new Uint8Array(bytes));
     }
   } else if (typeof input === "string") {
     hasher.update(new TextEncoder().encode(input));

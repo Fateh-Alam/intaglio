@@ -1,5 +1,6 @@
 import { readPreference, writePreference } from "../../ui/storage";
 import { applyEdition, readBox, type RecipeBox } from "../../lib/editions";
+import { useProjectLaunch } from "./useProjectLaunch";
 import { celebrate } from "../after/saveArtwork";
 import { playEditorSound } from "../../ui/feedback";
 import { removeTitleLayer, resolveTitles } from "../text/titleModel";
@@ -1113,11 +1114,30 @@ function useEditorStateController() {
     watermark,
   ]);
 
+  const [draftStatus, setDraftStatus] = useState("");
+  const [resuming, setResuming] = useState(false);
+  const draftKeys = useRef(new WeakMap<RuntimeAssetStore, DraftKey>());
+  const writes = useRef(Promise.resolve());
+  const failedDrafts = useRef(new WeakSet<RuntimeAssetStore>());
+  const pendingEdits = useRef(new WeakMap<RuntimeAssetStore, number>());
+
+  const manualCopies = useRef(new WeakMap<RuntimeAssetStore, number>());
+  const offeredDownloads = useRef(new WeakMap<RuntimeAssetStore, number>());
   const handleSaveProjectSession = useCallback(async () => {
     try {
+      const sourceRuntime = runtimeAssetsRef.current;
+      const revision = pendingEdits.current.get(sourceRuntime);
       const { snapshot, runtime } = await captureProject();
       const archive = await createIntaglioContainer("project", snapshot.document, runtime);
-      await triggerContainerDownload(archive, toFileStem(imageName) + "_" + createTimestampSlug() + "." + ARCHIVE_FILE_EXTENSION);
+      const saved = await triggerContainerDownload(archive, toFileStem(imageName) + "_" + createTimestampSlug() + "." + ARCHIVE_FILE_EXTENSION);
+      if (saved && revision !== undefined && revision === pendingEdits.current.get(sourceRuntime)) {
+        // An anchor click only requests a download. Keep the unload warning
+        // and ask about the file before replacing an unsaved browser edit.
+        const desktop = isDesktopApp();
+        (desktop ? manualCopies : offeredDownloads).current.set(sourceRuntime, revision);
+        if (failedDrafts.current.has(sourceRuntime) && runtimeAssetsRef.current === sourceRuntime)
+          setDraftStatus(desktop ? "Project saved · autosave unavailable" : "Local save failed — check your download");
+      }
     } catch (error) {
       void showError(error instanceof Error ? error.message : "Could not save the project.");
     }
@@ -1158,7 +1178,7 @@ function useEditorStateController() {
     }
   }, [activeExportRecipeId, assetMetadata, documentAssets, exportFormat, exportProfile, exportQuality, exportScale, gradeGraph, rawDevelop, settings.lutStrength, settings.lutTexture, textOverlay, watermark]);
 
-  const restoreProjectSession = useCallback(async (document: IntaglioDocumentV2, runtime: RuntimeAssetStore) => {
+  const applyProjectSession = useCallback(async (document: IntaglioDocumentV2, runtime: RuntimeAssetStore, signal: AbortSignal) => {
     compileGradeGraph(document.graph);
     const restoredSettings = await hydratePortableAssets(hydrateEditorSettings({
       ...document.editorSettingsSnapshot,
@@ -1172,14 +1192,18 @@ function useEditorStateController() {
     if (document.rawDevelop.enabled) {
       const rawName = source.originalName || "restored.raw";
       const rawFile = new File([runtime.sourceFile], rawName, { type: source.mimeType, lastModified: 0 });
-      const developed = await decodeRawFile(rawFile, document.rawDevelop, undefined, (progress, stage) => setRawProgress({ progress, stage }));
+      signal.throwIfAborted();
+      const developed = await decodeRawFile(rawFile, document.rawDevelop, signal, (progress, stage) => {
+        if (!signal.aborted) setRawProgress({ progress, stage });
+      });
+      signal.throwIfAborted();
       displayUrl = URL.createObjectURL(developed.preview);
       runtime.rawWorkingBuffer = { width: developed.width, height: developed.height, pixels: developed.pixels16 };
       if (runtime.sourceUrl?.startsWith("blob:")) URL.revokeObjectURL(runtime.sourceUrl);
       runtime.sourceUrl = displayUrl;
     }
     if (!displayUrl) throw new Error("This project cannot create a display proxy for its photograph.");
-    rawAbortRef.current?.abort();
+    signal.throwIfAborted();
     endDocumentInteraction();
     setRawSourceEntry(runtime.rawWorkingBuffer ? { imageUrl: displayUrl, buffer: runtime.rawWorkingBuffer } : null);
     setImageSrc((current) => {
@@ -1282,16 +1306,40 @@ function useEditorStateController() {
     setHistoryState(restoredHistory.length > 0
       ? { entries: restoredHistory, index: Math.min(document.historyIndex, restoredHistory.length - 1) }
       : { entries: [createHistoryState(restoredSettings, "Restore Silvergrain Project")], index: 0 });
-    setRawProgress(null);
   }, [hydratePortableAssets, endDocumentInteraction, setSettings, setHistoryState]);
 
-  const [drafts, setDrafts] = useState<DraftSummary[]>([]);
-  const [draftStatus, setDraftStatus] = useState("");
-  const [resuming, setResuming] = useState(false);
-  const draftKeys = useRef(new WeakMap<RuntimeAssetStore, DraftKey>());
-  const writes = useRef(Promise.resolve());
-  const pendingEdits = useRef(new WeakMap<RuntimeAssetStore, number>());
+  const restoringProject = useRef<AbortController | null>(null);
+  const restoreProjectSession = useCallback(async <T extends { document: IntaglioDocumentV2; runtime: RuntimeAssetStore },>(
+    read: () => Promise<T>,
+  ) => {
+    // Claim the open before verification. An edit or a later import can
+    // supersede a slow archive read as well as the RAW decode itself.
+    rawAbortRef.current?.abort();
+    const controller = new AbortController();
+    rawAbortRef.current = controller;
+    restoringProject.current = controller;
+    setRawProgress(null);
+    let incoming: T | undefined;
+    try {
+      incoming = await read();
+      controller.signal.throwIfAborted();
+      await applyProjectSession(incoming.document, incoming.runtime, controller.signal);
+      return incoming;
+    } catch (error) {
+      const runtime = incoming?.runtime;
+      if (runtime && runtimeAssetsRef.current !== runtime && runtime.sourceUrl?.startsWith("blob:")) URL.revokeObjectURL(runtime.sourceUrl);
+      controller.signal.throwIfAborted();
+      throw error;
+    } finally {
+      if (restoringProject.current === controller) restoringProject.current = null;
+      if (rawAbortRef.current === controller) {
+        rawAbortRef.current = null;
+        setRawProgress(null);
+      }
+    }
+  }, [applyProjectSession]);
 
+  const [drafts, setDrafts] = useState<DraftSummary[]>([]);
   useEffect(() => {
     if (!imageSrc) void listDrafts().then(setDrafts).catch(() => setDraftStatus("Device storage unavailable"));
   }, [imageSrc]);
@@ -1299,6 +1347,7 @@ function useEditorStateController() {
   useEffect(() => {
     if (!imageSrc || !imageInfo) return;
     const runtime = runtimeAssetsRef.current;
+    restoringProject.current?.abort();
     const tick = (pendingEdits.current.get(runtime) ?? 0) + 1;
     pendingEdits.current.set(runtime, tick);
     setDraftStatus("Saving edit…");
@@ -1310,25 +1359,39 @@ function useEditorStateController() {
       const key = draftKeys.current.get(runtime) ?? { id: crypto.randomUUID(), revision: 0 };
       const next = await saveDraft(key, snapshot, media);
       draftKeys.current.set(runtime, next);
+      failedDrafts.current.delete(runtime);
       if (runtimeAssetsRef.current === runtime && pendingEdits.current.get(runtime) === tick) {
         setDraftStatus("Saved on this device");
       }
     }).catch(() => {
+      failedDrafts.current.add(runtime);
       if (runtimeAssetsRef.current === runtime) setDraftStatus("Local save failed — use Save as Project");
     });
   }, [captureProject, imageSrc, imageInfo]);
+
+  useEffect(() => {
+    if (!imageSrc || isDesktopApp() || !draftStatus.startsWith("Local save failed")) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [draftStatus, imageSrc]);
 
   const resumeDraft = async (id: string) => {
     if (resuming) return;
     setResuming(true);
     try {
-      const { draft, runtime } = await readDraft(id);
-      draftKeys.current.set(runtime, { id, revision: draft.revision });
-      await restoreProjectSession(draft.document, runtime);
+      const { draft } = await restoreProjectSession(async () => {
+        const { draft, runtime } = await readDraft(id);
+        draftKeys.current.set(runtime, { id, revision: draft.revision });
+        return { draft, runtime, document: draft.document };
+      });
       setTextOverlay(draft.textOverlay);
       setWatermark(draft.watermark);
     } catch (error) {
-      void showError(error instanceof Error ? error.message : "Could not resume this edit.");
+      if (!(error instanceof DOMException && error.name === "AbortError")) void showError(error instanceof Error ? error.message : "Could not resume this edit.");
     } finally { setResuming(false); }
   };
 
@@ -1341,15 +1404,36 @@ function useEditorStateController() {
   const openProjectFile = useCallback(async (file: File) => {
     try {
       if (!isArchiveFilename(file.name)) throw new Error(`Choose a V2 project file (.${FORMAT.archiveExtension}, .etch or .intaglio).`);
-      const { manifest, runtime } = await openIntaglioContainer(file);
-      if (manifest.kind !== "project") throw new Error(`Choose a .${FORMAT.archiveExtension} project file.`);
-      await restoreProjectSession(manifest.document, runtime);
+      await restoreProjectSession(async () => {
+        const { manifest, runtime } = await openIntaglioContainer(file);
+        if (manifest.kind !== "project") throw new Error(`Choose a .${FORMAT.archiveExtension} project file.`);
+        return { document: manifest.document, runtime };
+      });
       playEditorSound("load");
+      return true;
     } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return false;
       console.error("Failed to restore Silvergrain Project:", error);
-      void showError("Invalid or unsupported Silvergrain project file.");
+      await showError("Invalid or unsupported Silvergrain project file.");
+      return false;
     }
   }, [restoreProjectSession]);
+
+  const receiveProject = useProjectLaunch(Boolean(imageSrc), openProjectFile, async () => {
+    const runtime = runtimeAssetsRef.current;
+    // A further edit can enqueue a new checkpoint while the first is in flight.
+    for (;;) {
+      const checkpoint = writes.current;
+      await checkpoint;
+      if (runtimeAssetsRef.current !== runtime) return false;
+      if (checkpoint !== writes.current) continue;
+      const revision = pendingEdits.current.get(runtime);
+      if (!failedDrafts.current.has(runtime) || (revision !== undefined && manualCopies.current.get(runtime) === revision)) return true;
+      if (revision === undefined || offeredDownloads.current.get(runtime) !== revision) return false;
+      if (!await askConfirm("Local save failed. Did you check that the latest .silvergrain file finished downloading? Only continue if you have a copy.")) return false;
+      if (checkpoint === writes.current && runtimeAssetsRef.current === runtime) return true;
+    }
+  }, isExportModalOpen || isBatchExportOpen);
 
   const openProjectPicker = useCallback(() => {
     if (isDesktopApp()) {
@@ -1361,10 +1445,10 @@ function useEditorStateController() {
     input.accept = ARCHIVE_FILE_ACCEPT;
     input.onchange = (event) => {
       const file = (event.target as HTMLInputElement).files?.[0];
-      if (file) void openProjectFile(file);
+      if (file) receiveProject(async () => file);
     };
     input.click();
-  }, [openProjectFile]);
+  }, [receiveProject]);
 
   /** Applies a saved look (.slvr) to the open photo. */
   const openRecipePicker = useCallback(() => {
@@ -1385,12 +1469,12 @@ function useEditorStateController() {
   /** Drag and drop: projects restore, anything else opens as a photo. */
   // One entry point for files dropped on the window or opened from Finder.
   const openDroppedFile = useCallback((file: File) => {
-    if (isArchiveFilename(file.name)) void openProjectFile(file);
+    if (isArchiveFilename(file.name)) receiveProject(async () => file);
     else if (isRecipeFilename(file.name)) {
       if (imageSrc) void applyRecipeFile(file);
       else void showError(`Open a photo first, then open “${file.name}” to apply this look.`);
     } else return loadImageFile(file);
-  }, [openProjectFile, loadImageFile, imageSrc, applyRecipeFile]);
+  }, [receiveProject, loadImageFile, imageSrc, applyRecipeFile]);
 
   const handleCreateVirtualCopy = (requestedName?: string) => {
     const name = requestedName?.trim() || `Version ${settingsSnapshots.length + 1}`;

@@ -1,4 +1,4 @@
-# Intaglio Public-Beta Release Runbook
+# Silvergrain release checks
 
 ## Local automated evidence
 
@@ -10,16 +10,26 @@ For archive evidence, record OPFS availability, reported quota, source/archive b
 
 Qualify current/previous Chrome and Safari on Apple Silicon. Record editor/graph/masks/archives/proofs/exports/batch, keyboard/accessibility, actual Safari WebDriver/manual behavior, Chrome installed PWA, Safari Add to Dock, complete network loss, restart, update without mixed chunks, and local-project preservation.
 
-## Cloudflare cutover
+## Large project recovery
 
-1. Create the `intaglio` Worker and `intaglio-opennext-cache` R2 bucket.
-2. Validate bindings and OpenNext through a non-public preview URL.
-3. Warm the disposable incremental cache and verify routes/assets/offline update.
-4. Switch `intaglio.app` traffic once.
-5. Retain the former Worker/cache for 72 hours as rollback only.
-6. Remove former resources only after live route, asset, error, and offline-update health checks remain clean.
+Start the local production Worker on 127.0.0.1 port 3460. Run one check at a time with several GB of free space. Chrome uses a disposable profile and defaults to Google Chrome Beta on Mac. Set CHROME_BETA for a different binary.
 
-Do not report a public-beta release from a local build or synthetic WebKit result alone.
+```sh
+NEAR_MIB=3 node scripts/check-large-project.mjs chrome
+node scripts/check-large-project.mjs chrome
+node scripts/check-large-project.mjs webkit
+```
+
+The large run pads Firebird to 1,018 MiB, keeps a brush stroke, a title and the Aurora overlay, validates the stored original byte for byte by digest, restarts offline, and compares decoded PNG channels from both reopens. This measures project size independently of sensor resolution. Review the JSON in test-results/large-project. A successful online fallback after a failed offline start still counts as an offline failure.
+
+The project format accepts up to 1 GiB including archive overhead. The settings manifest is limited to 64 MiB and the directory and checksum list to 16 MiB each. Storage quotas and temporary space can impose lower limits. In private WebKit stores that reject Blob values the recovery fallback accepts at most 64 MiB of changed media per checkpoint. Use Save as Project if local storage is unavailable.
+
+## Cloudflare during prelaunch
+
+1. Build and dry-run the silvergrain Worker using wrangler.jsonc. Keep the EDITIONS Durable Object, existing cache bucket and silvergrain prefix.
+2. Follow [Shelf operations](SHELF_OPERATIONS.md) for operator checks and encrypted backups. Keep both credentials outside the repository.
+3. Deploy the tested bundle with OpenNext. Check both the site and silvergrain-prelaunch Worker versions. The poster stays in place until launch approval.
+4. Test the public recipe endpoint from the app. Check that editor, Recipe Shelf pages and Journal still redirect to the poster, and check the legacy recovery route.
 
 ## macOS app (Tauri shell)
 
@@ -64,7 +74,7 @@ ETCH_CHECK_FEED=local cargo test --locked --manifest-path src-tauri/Cargo.toml -
 ETCH_CHECK_FEED=live cargo test --locked --manifest-path src-tauri/Cargo.toml --lib verify_release_download_without_installing -- --ignored
 ```
 
-The local check substitutes loopback URLs for the GitHub URLs. The live check uses the production endpoint unchanged. Both checks use the Tauri updater with a simulated rc.13 installation and the production public key. The disposable installation test checks both the Etch and Silvergrain application paths. They check that the offered version, archive URL, signed version, signature and bytes match the local build. Installation and restart are separate checks.
+The local check substitutes loopback URLs for the GitHub URLs. The live check uses the production endpoint unchanged. Both checks use the Tauri updater with a simulated rc.14 installation and the production public key. The disposable installation test checks both the Etch and Silvergrain application paths. They check that the offered version, archive URL, signed version, signature and bytes match the local build. Installation and restart are separate checks.
 
 
 ### App identity and Dock artwork

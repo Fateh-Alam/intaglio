@@ -4,13 +4,13 @@ Local measurements on 13 December 2026 using Apple M3, Node 24.1.0, Apple RAW 7/
 
 ## Local sample picker
 
-The local preview offers exactly three photographs. It preserves both supplied files byte-for-byte, alongside the existing Firebird.
+The free release candidate offers exactly three photographs. It preserves both supplied files byte-for-byte, alongside the existing Firebird.
 
 | Photograph | Source and use |
 |---|---|
 | [Firebird](../public/demo.jpg) | Existing Silvergrain sample. |
 | [Aurora](../public/samples/aurora.jpg) | Supplied 570 × 375 JPEG thumbnail from NASA image [ISS030-E-122639](https://github.com/letmaik/rawpy/blob/main/test/iss030e122639.NEF), via rawpy. [NASA media guidance](https://www.nasa.gov/nasa-brand-center/images-and-media/) applies. |
-| [Blue hour](../public/samples/blue-hour.png) | Supplied 420 × 280 PNG. The Canon EOS 5D Mark II preproduction original from rawsamples.ch via [rawpy](https://github.com/letmaik/rawpy/blob/main/test/README.txt) was converted and resized with macOS ImageIO. This derivative retains [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), including attribution, noncommercial and share-alike terms. Local preview only. |
+| [Blue hour](../public/samples/blue-hour.png) | Supplied 420 × 280 PNG. The Canon EOS 5D Mark II preproduction original from rawsamples.ch via [rawpy](https://github.com/letmaik/rawpy/blob/main/test/README.txt) was converted and resized with macOS ImageIO. This derivative retains [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), including attribution, noncommercial and share-alike terms. Keep the credit and licence with the sample. Review distribution rights before charging for a release. |
 
 All RAW originals and the iPhone depth fixture remain external to the app. The three sample images are ordinary photographs for editing. To test RAW development or embedded depth, supply separate camera originals.
 

@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { IconArrowLeft,IconArrowRight,IconDownload,IconLink } from "@tabler/icons-react";
 import { applyEdition, editionId, publicLook, type Edition, type Submission } from "../../lib/editions";
 import { FILM_EMULATIONS } from "../../lib/filmEmulations";
@@ -7,7 +7,7 @@ import { DEFAULT_SETTINGS } from "../pageTypes";
 import { Box } from "./Box";
 import { AfterHeading } from "./AfterHeading";
 import { publicPhoto, usePrints } from "./prints";
-import { downloadEdition,flagEdition,getEdition,localShelf,ownerKey,ParentUnavailable,page,publicLink,publish,withdraw } from "./exchange";
+import { downloadEdition,flagEdition,getEdition,localShelf,ownerKey,ParentUnavailable,page,publicLink,publish,withdraw,type ReportReason } from "./exchange";
 import { papers } from "./edition";
 import "./shelf.css";
 
@@ -18,14 +18,43 @@ function stock(look:Submission["look"]){
   return FILM_EMULATIONS.find(f=>f.id===look.filmEmulation && f.id!=="none")?.name ?? "Custom grade";
 }
 
+const originals=[DEFAULT_SETTINGS];
+function ComparePrint({print}:{print:HTMLImageElement}){
+  const {images,error}=usePrints(publicPhoto,originals,960);
+  const original=images[0];
+  const canvas=useRef<HTMLCanvasElement>(null);
+  const [split,setSplit]=useState(50);
+  useEffect(()=>{
+    const surface=canvas.current;
+    const ctx=surface?.getContext("2d");
+    if(!surface || !ctx || !original)return;
+    const w=surface.width,h=surface.height,x=Math.round(w*split/100);
+    ctx.drawImage(print,0,0,w,h);
+    if(x>0)ctx.drawImage(original,0,0,x/w*original.naturalWidth,original.naturalHeight,0,0,x,h);
+    if(x>0 && x<w){
+      ctx.fillStyle="#fffdf2";
+      ctx.fillRect(x-1,0,2,h);
+    }
+  },[original,print,split]);
+  if(!original)return <span role="status">{error || "Developing original…"}</span>;
+  return <div className="shelf-compare">
+    <canvas ref={canvas} width={print.naturalWidth} height={print.naturalHeight} aria-label="Firebird before and after the recipe"/>
+    <label>Original<input type="range" min={0} max={100} value={split}
+      aria-label="Compare original and recipe" aria-valuetext={split+"% original"}
+      onChange={e=>setSplit(e.target.valueAsNumber)}/>Recipe</label>
+  </div>;
+}
+
 function Artwork({draft}:{draft:Submission}){
   const frames=useMemo(()=>[applyEdition(DEFAULT_SETTINGS,draft.look)],[draft.look]);
   const {images,error}=usePrints(publicPhoto,frames,960);
   const ink=papers[draft.design.paper];
+  const [compare,setCompare]=useState(false);
   return <div className="sg-edition-stage" style={{backgroundColor:ink.paper}}>
-    {images[0]?<Box design={draft.design} image={images[0]} look={stock(draft.look)} />:
+    {images[0]?compare?<ComparePrint print={images[0]}/>:<Box design={draft.design} image={images[0]} look={stock(draft.look)} />:
      <span role="status">{error || "Developing Firebird…"}</span>}
-    <small>{localShelf()?"Local preview · ":""}Firebird · Drag to turn</small>
+    {images[0]&&<button className="shelf-switch" onClick={()=>setCompare(!compare)}>{compare?"Back to box":"Compare on Firebird"}</button>}
+    {!compare&&<small>{localShelf()?"Local preview · ":""}Firebird · Drag to turn</small>}
   </div>
 }
 
@@ -64,6 +93,7 @@ function Share({edition}:{edition:Edition}) {
 
 export function Publish({draft,back,show,onBusy}:{draft:Submission;back:()=>void;show:(id:string)=>void;onBusy:(busy:boolean)=>void}) {
   const [author,setAuthor]=useState("");
+  const [reveal,setReveal]=useState(false);
   const [consent,setConsent]=useState(false);
   const [missingParent,setMissingParent]=useState(false);
   const [detached,setDetached]=useState(false);
@@ -81,15 +111,19 @@ export function Publish({draft,back,show,onBusy}:{draft:Submission;back:()=>void
       <AfterHeading name={saved?"On the shelf":"Publish recipe"}/>
       {saved?<><p>{localShelf()?"Anyone using this Mac’s local link can":"Anyone with Silvergrain can use your link in Recipe Shelf to"} download and remix <strong>{saved.edition.design.title}</strong>.</p>
         <Share edition={saved.edition}/>
-        <label>Private removal key<input readOnly onFocus={e=>e.target.select()} value={saved.key}/></label>
-        <p>Keep this key if you change devices or clear local storage. It lets you take this edition down.</p>
+        <label>Private removal key<input type={reveal?"text":"password"} autoComplete="off" readOnly onFocus={e=>e.target.select()} value={saved.key}/></label>
+        <button onClick={()=>setReveal(!reveal)}>{reveal?"Hide removal key":"Show removal key"}</button>
+        <p>Keep a private copy before leaving this screen. Anyone with this key can take your edition down.</p>
         <button className="shelf-action" onClick={()=>show(saved.edition.id)}>View edition <IconArrowRight size={16}/></button>
       </>:<>
         <p><strong>{draft.design.title}</strong> · {stock(draft.look)}{draft.parent?(detached?" · No link to original":" · Remix with credit"):""}</p>
-        <p>{localShelf()?"Local preview · Your box, name and look stay on this Mac. Links work here only.":"Your box design, title, artist name and global look will be public."} The cover uses Silvergrain’s Firebird.</p>
+        <p>{localShelf()?"Local preview · These links work on this Mac only.":"Everyone can see this box, title, byline and global look."} Firebird is the cover photo. Your own photograph stays on this device.</p>
         <details><summary>What’s in the recipe?</summary><p>Colour, curves, film, optics and global effects. Your photograph, metadata, text, masks, custom glyphs, LUT files, layer graph and extra exposures stay here.</p></details>
-        <label>Artist name<input placeholder="Anonymous" value={author} maxLength={32} disabled={busy} onChange={e=>setAuthor(e.target.value)}/></label>
-        <label className="shelf-consent"><input type="checkbox" checked={consent} disabled={busy} onChange={e=>setConsent(e.target.checked)}/>I have permission to share this look and let others use and remix it.</label>
+        <label>Artist name · optional<input placeholder="Anonymous" autoComplete="off" value={author} maxLength={32} disabled={busy}
+          onChange={e=>{setAuthor(e.target.value);setConsent(false)}}/></label>
+        <p>Downloads include the byline. People keep their copies and remixes even if you unpublish.</p>
+        <label className="shelf-consent"><input type="checkbox" checked={consent} disabled={busy} onChange={e=>setConsent(e.target.checked)}/>
+          <span>I can publish as <bdi>{author.trim()||"Anonymous"}</bdi> and give everyone permission to use, download and publish remixes of this look.</span></label>
         {error && <p role="alert">{error}</p>}
         {missingParent && !detached && <button onClick={()=>{setDetached(true);setConsent(false);setError("")}}>Continue without the original link</button>}
         <button className="shelf-action" disabled={!consent||busy||!images[0]||(missingParent&&!detached)} onClick={async()=>{
@@ -123,15 +157,22 @@ function Details({item,choose,select,reload}:{item:Edition;choose?:(item:Edition
   const [busy,setBusy]=useState(false);
   const [key,setKey]=useState(()=>ownerKey(item.id)??"");
   const [reported,setReported]=useState(false);
+  const [reporting,setReporting]=useState(false);
+  const [reason,setReason]=useState<ReportReason>("other");
   const run=async(fn:()=>Promise<void>)=>{
     setBusy(true);setMessage("");
     try{await fn()}catch(e){setMessage(issue(e))}finally{setBusy(false)}
   };
   return <div className="sg-edition-details">
-    <div><h2>{item.design.title}</h2><p>by <strong>{item.author}</strong> · {new Date(item.published).toLocaleDateString()}</p></div>
+    <div><h2><bdi>{item.design.title}</bdi></h2><p>by <strong><bdi>{item.author}</bdi></strong> · {new Date(item.published).toLocaleDateString()}</p></div>
     {choose && <OpenEdition select={select}/>}
     {item.parent && <Credit id={item.parent} select={select}/>}
-    <p>{stock(item.look)} · {papers[item.design.paper].name} paper<br/>Exposure {Number(item.look.brightness).toFixed(2)} EV · {item.look.creativeEffects?.length??0} effects</p>
+    <dl className="shelf-facts">
+      <div><dt>Stock</dt><dd>{stock(item.look)}</dd></div>
+      <div><dt>Paper</dt><dd>{papers[item.design.paper].name}</dd></div>
+      <div><dt>Exposure</dt><dd>{Number(item.look.brightness).toFixed(2)} EV</dd></div>
+      <div><dt>Effects</dt><dd>{item.look.creativeEffects?.length??0}</dd></div>
+    </dl>
     {choose ? <>
       <p>Apply the global look to your photo. Crop, masks and lettering stay in place. Undo takes you back.</p>
       <button className="shelf-action" onClick={()=>choose(item,false)}>Use this look</button>
@@ -145,12 +186,24 @@ function Details({item,choose,select,reload}:{item:Edition;choose?:(item:Edition
       <Share edition={item}/>
     </div>
     <div className="shelf-tools minor">
-      <button onClick={()=>setRemoving(!removing)}>{ownerKey(item.id)?"Unpublish":"Remove with key"}</button>
-      <button disabled={busy||reported} onClick={()=>run(async()=>{await flagEdition(item.id);setReported(true);setMessage("Flagged for review.")})}>{reported?"Reported":"Report"}</button>
+      <button disabled={busy} aria-expanded={removing} onClick={()=>{setRemoving(!removing);setReporting(false);setMessage("")}}>{ownerKey(item.id)?"Unpublish":"Remove with key"}</button>
+      <button disabled={busy||reported} aria-expanded={reporting} onClick={()=>{setReporting(!reporting);setRemoving(false);setMessage("")}}>{reported?"Reported":reporting?"Cancel report":"Report"}</button>
     </div>
+    {reporting && <>
+      <label>What should we review?
+        <select value={reason} disabled={busy} onChange={e=>setReason(e.target.value as ReportReason)}>
+          <option value="other">Other concern</option>
+          <option value="spam">Spam</option>
+          <option value="rights">Credit or permission</option>
+          <option value="abuse">Abusive title or byline</option>
+        </select>
+      </label>
+      <p>A reviewer receives the edition ID and reason. The edition stays visible during review.</p>
+      <button disabled={busy} onClick={()=>run(async()=>{await flagEdition(item.id,reason);setReporting(false);setReported(true);setMessage("Flagged for review.")})}>Send report</button>
+    </>}
     {removing && <><label>Private removal key<input type="password" value={key} onChange={e=>setKey(e.target.value.trim())}/></label>
       <p>Removes this edition. Existing downloads and remixes will stay with their creators.</p>
-      <button disabled={busy||key.length!==32} onClick={()=>run(async()=>{await withdraw(item.id,key);reload()})}>Confirm removal</button></>}
+      <button disabled={busy||!editionId(key)} onClick={()=>run(async()=>{await withdraw(item.id,key);reload()})}>Confirm removal</button></>}
     {message && <p role="status">{message}</p>}
   </div>
 }
@@ -197,6 +250,10 @@ export function Shelf({id,choose,create}:{id?:string;choose?:(item:Edition,remix
   },[cursor]);
   if(data?.cursor!==cursor)return <div className="shelf-empty" role="status">Opening the shelf…</div>;
   const item=data.items[selected];
+  if(!item && !data.error && cursor.before)return <div className="shelf-empty">
+    <h2>End of the shelf</h2><p>These editions are no longer available.</p>
+    <button onClick={refresh}>Browse all editions</button>
+  </div>;
   if(!item && !data.error)return <Starter create={create} select={id=>{setSelected(0);setCursor({id,trail:[]})}}/>;
   if(!item)return <div className="shelf-empty">
     <h2>Shelf unavailable</h2>
@@ -211,8 +268,10 @@ export function Shelf({id,choose,create}:{id?:string;choose?:(item:Edition,remix
       <div className="shelf-index">
         {cursor.id?<button onClick={refresh}><IconArrowLeft size={16}/>All editions</button>:<>
           {!!cursor.trail.length&&<button aria-label="Newer editions" onClick={()=>{setSelected(0);setCursor({before:cursor.trail.at(-1)||undefined,trail:cursor.trail.slice(0,-1)})}}><IconArrowLeft size={16}/></button>}
-          {data.items.map((ed,index)=><button key={ed.id} aria-pressed={selected===index} onClick={()=>setSelected(index)}
-            style={{background:papers[ed.design.paper].paper,color:papers[ed.design.paper].ink}}>{ed.design.title}</button>)}
+          {data.items.map((ed,index)=><button key={ed.id} className="shelf-spine" aria-pressed={selected===index} onClick={()=>setSelected(index)}
+            style={{backgroundColor:papers[ed.design.paper].paper,color:papers[ed.design.paper].ink}}>
+            <bdi>{ed.design.title}</bdi><bdi>{ed.author}</bdi>
+          </button>)}
           {data.before && <button aria-label="Older editions" onClick={()=>{setSelected(0);setCursor({before:data.before!,trail:[...cursor.trail,cursor.before??0]})}}><IconArrowRight size={16}/></button>}
         </>}
       </div>

@@ -7,12 +7,12 @@ export class Editions extends DurableObject {
     initialize(ctx.storage.sql);
   }
   fetch(request) {
-    return operate(this.ctx.storage.sql, request);
+    return operate(this.ctx.storage.sql, request, Date.now(), this.env.SHELF_OPERATOR_KEY);
   }
 }
 
 export function editions(request, env) {
-  return routeEditions(request, req => env.EDITIONS.get(env.EDITIONS.idFromName("shelf-v1")).fetch(req));
+  return routeEditions(request, req => env.EDITIONS.get(env.EDITIONS.idFromName("shelf-v1")).fetch(req), env.SHELF_OPERATOR_KEY);
 }
 
 const localWorker = { fetch: editions };

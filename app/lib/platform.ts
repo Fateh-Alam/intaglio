@@ -2,6 +2,10 @@
 // files and showing system dialogs. The desktop side lives in src-tauri/src/lib.rs.
 
 import type { InvokeArgs, InvokeOptions } from "@tauri-apps/api/core";
+import { MAX_CONTAINER_BYTES } from "../types/document";
+
+// Matches project_io::CHUNK_BYTES. Only one range crosses the bridge at a time.
+const NATIVE_CHUNK_BYTES = 4 * 1024 * 1024;
 
 /** True inside the Tauri desktop app, false in a browser. */
 export function isDesktopApp(): boolean {
@@ -44,8 +48,29 @@ export async function saveFile(blob: Blob, filename: string): Promise<boolean> {
   return saved;
 }
 
+async function writeDesktopChunks(blob: Blob, filename: string): Promise<boolean> {
+  const id = await invokeDesktop<number | null>("save_begin", { filename: encodeURIComponent(filename), total: blob.size });
+  if (id === null) return false;
+  try {
+    for (let offset = 0; offset < blob.size; offset += NATIVE_CHUNK_BYTES) {
+      const block = blob.slice(offset, offset + NATIVE_CHUNK_BYTES);
+      const bytes = new Uint8Array(await block.arrayBuffer());
+      if (bytes.length !== Math.min(NATIVE_CHUNK_BYTES, blob.size - offset)) throw new Error("The source changed while saving.");
+      await invokeDesktop<void>("save_append", bytes, {
+        headers: { "x-save-id": String(id), "x-save-offset": String(offset) },
+      });
+    }
+    await invokeDesktop<void>("save_finish", { id });
+    return true;
+  } catch (error) {
+    await invokeDesktop<void>("save_cancel", { id }).catch(() => {});
+    throw error instanceof Error ? error : new Error(String(error));
+  }
+}
+
 async function writeFile(blob: Blob, filename: string): Promise<boolean> {
   if (isDesktopApp()) {
+    if (blob.size > NATIVE_CHUNK_BYTES) return writeDesktopChunks(blob, filename);
     const bytes = new Uint8Array(await blob.arrayBuffer());
     return invokeDesktop<boolean>("save_file", bytes, { headers: { "x-etch-filename": encodeURIComponent(filename) } });
   }
@@ -115,12 +140,32 @@ export async function onDesktopMenu(handler: (commandId: string) => void): Promi
 const MIME_BY_EXTENSION: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
 
 async function takeOpenedFiles(): Promise<File[]> {
-  const opened = await invokeDesktop<{ path: string; name: string }[]>("take_opened_files");
-  return Promise.all(opened.map(async ({ path, name }) => {
-    const bytes = await invokeDesktop<ArrayBuffer>("read_opened_file", { path });
+  const opened = await invokeDesktop<{ path: string; name: string; size: number | null; identity: string | null }[]>("take_opened_files");
+  const files: File[] = [];
+  for (const { path, name, size, identity } of opened) {
+    if (size == null || !identity) throw new Error("The file is no longer available. Open it again.");
     const extension = name.split(".").pop()?.toLowerCase() ?? "";
-    return new File([bytes], name, { type: MIME_BY_EXTENSION[extension] ?? "" });
-  }));
+    const type = MIME_BY_EXTENSION[extension] ?? "";
+    if (size <= NATIVE_CHUNK_BYTES) {
+      const bytes = await invokeDesktop<ArrayBuffer>("read_opened_file", { path, identity, total: size });
+      if (bytes.byteLength !== size) throw new Error("The file changed while opening.");
+      files.push(new File([bytes], name, { type }));
+      continue;
+    }
+    if (size > MAX_CONTAINER_BYTES && /^(silvergrain|etch|intaglio|slvr|etchlook|int)$/.test(extension))
+      throw new Error("This project exceeds Silvergrain's 1 GB limit.");
+    // Convert each response to immutable backing storage immediately. Never
+    // retain the raw IPC buffers or flatten them into another giant array.
+    const parts: Blob[] = [];
+    for (let offset = 0; offset < size; offset += NATIVE_CHUNK_BYTES) {
+      const length = Math.min(NATIVE_CHUNK_BYTES, size - offset);
+      const bytes = await invokeDesktop<ArrayBuffer>("read_opened_chunk", { path, identity, offset, length, total: size });
+      if (bytes.byteLength !== length) throw new Error("The file changed while opening.");
+      parts.push(new Blob([bytes]));
+    }
+    files.push(new File(parts, name, { type }));
+  }
+  return files;
 }
 
 /**
@@ -133,7 +178,7 @@ export async function onDesktopOpenFiles(handler: (files: File[]) => void): Prom
   const { listen } = await import("@tauri-apps/api/event");
   const deliver = () => takeOpenedFiles()
     .then((files) => { if (files.length > 0) handler(files); })
-    .catch((error) => void showError(error instanceof Error ? error.message : "Could not open that file."));
+    .catch((error) => void showError(error instanceof Error ? error.message : typeof error === "string" ? error : "Could not open that file."));
   const unlisten = await listen("etch:open-files", deliver);
   await deliver();
   return unlisten;

@@ -350,8 +350,35 @@ export function mountBox(host: HTMLElement, compact: boolean) {
       ctx.fillStyle = bg;
       ctx.fill();
       ctx.restore();
-      sign(183, 164, 66, fg, bg);
-      print("Silvergrain", 273, 203, 94, 565, fg, "Grotesk");
+      if (i === 4) {
+        sign(183, 164, 66, fg, bg);
+        print("Silvergrain", 273, 203, 94, 565, fg, "Grotesk");
+      } else {
+        // The underside carries a printer’s mark. The same edition always
+        // gets the same expression, including when a friend opens its link.
+        const mark = (hash >>> 4) % 6;
+        ctx.save();
+        ctx.translate(187, 174);
+        ctx.rotate(-.15);
+        circle(0, 0, 110, fg);
+        circle(0, 0, 99, bg);
+        circle(0, 0, 88, fg);
+        circle(-32, -20, 13, bg);
+        if (mark % 3 === 0) star(31, -20, 29, bg, 4);
+        else if (mark % 3 === 1) rect(14, -26, 36, 12, bg);
+        else circle(32, -20, 13, bg);
+        ctx.beginPath();
+        ctx.moveTo(-44, 18);
+        ctx.quadraticCurveTo(4, 92 - mark * 6, 49, 9);
+        ctx.strokeStyle = bg;
+        ctx.lineWidth = 11;
+        ctx.lineCap = "round";
+        ctx.stroke();
+        ctx.restore();
+        print("Noice.", 340, 207, 144, 450, fg, "Grotesk");
+        print("PRESS CHECK   0" + (mark + 1) + " / 06", 344, 269, 26, 477, fg, "Mono");
+        star(844, 105, 49, fg, mark + 4);
+      }
       finish();
     });
   }
@@ -445,6 +472,15 @@ export function mountBox(host: HTMLElement, compact: boolean) {
     animate();
   }
   stage.addEventListener("keydown", e => {
+    if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.repeat) return;
+      ty = Math.round(ty / 360) * 360 - 8;
+      tx = e.key === "ArrowUp" ? 64 : -14;
+      animate();
+      return;
+    }
     if (e.key === "Enter" || e.key === " " || e.key === "ArrowLeft" || e.key === "ArrowRight") {
       e.preventDefault();
       e.stopPropagation();
@@ -470,7 +506,7 @@ export function mountBox(host: HTMLElement, compact: boolean) {
       return;
     drag.moved = true;
     ry = drag.ay + dx * 153 / width;
-    rx = Math.max(-54, Math.min(47, drag.ax - dy * 108 / height));
+    rx = Math.max(-54, Math.min(64, drag.ax - dy * 108 / height));
     place();
   });
   function end(e: PointerEvent) {
@@ -483,6 +519,12 @@ export function mountBox(host: HTMLElement, compact: boolean) {
       return;
     }
     // Snap the broad panels to a three-quarter view and keep both spines legible.
+    if (e.type === "pointerup" && rx > 45 && Math.abs(delta) < 40) {
+      tx = 64;
+      ty = Math.round(ry / 360) * 360 - 8;
+      animate();
+      return;
+    }
     const turns = Math.round((ry + 25 + Math.sign(delta) * Math.min(19, Math.abs(delta) * .48)) / 90);
     ty = turns * 90 - (turns % 2 ? 8 : 25);
     tx = -14;

@@ -15,7 +15,7 @@ export default function Recipes() {
   return <div className="ui-root edge-public min-h-screen">
     <SiteHeader current="/recipes" />
     <main className="sg-exchange">
-      <header><div><h1>Recipe Shelf</h1><p>Turn a box, try the look, make a remix. Every cover shows the same Firebird photograph.</p></div>
+      <header><div><h1>Recipe Shelf</h1><p>Turn a box or compare the look on Firebird. Download a recipe to keep it, or publish your own spin.</p></div>
         <a href="/editor?sample=1&press=1">Make a box ↗</a></header>
       {selected!==undefined && <Shelf id={selected??undefined}/>}
       <a href="/presets">Browse Silvergrain’s original recipes →</a>
